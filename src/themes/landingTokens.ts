@@ -3,7 +3,12 @@ import type { CSSProperties } from 'react';
 import type { Event, LandingDisplayMode, LandingStyle } from '../types';
 import type { LayoutTemplateId } from '../templates/templates';
 import { isEventCategoryId, resolveEventCategory } from './eventCategories';
-import { resolveLandingFont, resolveLandingFontKey } from './landingFonts';
+import {
+  resolveAvailableWeight,
+  resolveLandingFont,
+  resolveLandingFontKey,
+  type LandingFontKey,
+} from './landingFonts';
 import { resolveTemplateDesignDefaults } from './templateDefaults';
 import { TURNOUT_BRAND } from './brandColors';
 import {
@@ -518,11 +523,30 @@ function applyStyleOverrides(style: LandingStyle, surfaces: LandingSurfaces, pri
   return surfaces;
 }
 
+function roleWeight(
+  fontKey: LandingFontKey,
+  wantBold: boolean | undefined,
+  target: number,
+  role: 'display' | 'body'
+): string | undefined {
+  if (!wantBold) return undefined;
+  const font = resolveLandingFont(fontKey);
+  const weights = role === 'body' ? font.bodyWeights ?? font.weights : font.weights;
+  return String(resolveAvailableWeight(weights, target));
+}
+
 function buildCssVars(
   tokens: ResolvedLandingTokens,
   fonts: ResolvedLandingFonts,
   c: NonNullable<LandingCustomizationInput>,
-  sizes: Record<string, string | undefined>
+  sizes: Record<string, string | undefined>,
+  roleFontKeys: {
+    h1: LandingFontKey;
+    h2: LandingFontKey;
+    h3: LandingFontKey;
+    paragraph: LandingFontKey;
+    button: LandingFontKey;
+  }
 ): CSSProperties {
   return {
     ['--primary' as string]: tokens.primary,
@@ -584,24 +608,34 @@ function buildCssVars(
       ? { ['--landing-button-outline-color' as string]: tokens.buttonOutlineColor }
       : {}),
     ...(tokens.buttonShadow ? { ['--landing-button-shadow' as string]: tokens.buttonShadow } : {}),
-    ...(c.h1Bold ? { ['--landing-h1-weight' as string]: '800' } : {}),
-    ...(c.h1Italic ? { ['--landing-h1-style' as string]: 'italic' } : {}),
-    ...(c.h1Underline ? { ['--landing-h1-decoration' as string]: 'underline' } : {}),
-    ...(c.h2Bold ? { ['--landing-h2-weight' as string]: '700' } : {}),
-    ...(c.h2Italic ? { ['--landing-h2-style' as string]: 'italic' } : {}),
-    ...(c.h2Underline ? { ['--landing-h2-decoration' as string]: 'underline' } : {}),
-    ...(c.h3Bold ? { ['--landing-h3-weight' as string]: '700' } : {}),
-    ...(c.h3Italic ? { ['--landing-h3-style' as string]: 'italic' } : {}),
-    ...(c.h3Underline ? { ['--landing-h3-decoration' as string]: 'underline' } : {}),
-    ...(c.bodyBold ? { ['--landing-body-weight' as string]: '700' } : {}),
-    ...(c.bodyItalic ? { ['--landing-body-style' as string]: 'italic' } : {}),
-    ...(c.bodyUnderline ? { ['--landing-body-decoration' as string]: 'underline' } : {}),
-    ...(c.smallBold ? { ['--landing-small-weight' as string]: '700' } : {}),
-    ...(c.smallItalic ? { ['--landing-small-style' as string]: 'italic' } : {}),
-    ...(c.smallUnderline ? { ['--landing-small-decoration' as string]: 'underline' } : {}),
-    ...(c.buttonTextBold ? { ['--landing-button-weight' as string]: '800' } : {}),
-    ...(c.buttonTextItalic ? { ['--landing-button-style' as string]: 'italic' } : {}),
-    ...(c.buttonTextUnderline ? { ['--landing-button-decoration' as string]: 'underline' } : {}),
+    ...(() => {
+      const h1w = roleWeight(roleFontKeys.h1, c.h1Bold, 800, 'display');
+      const h2w = roleWeight(roleFontKeys.h2, c.h2Bold, 700, 'display');
+      const h3w = roleWeight(roleFontKeys.h3, c.h3Bold, 700, 'display');
+      const bodyW = roleWeight(roleFontKeys.paragraph, c.bodyBold, 700, 'body');
+      const smallW = roleWeight(roleFontKeys.paragraph, c.smallBold, 700, 'body');
+      const btnW = roleWeight(roleFontKeys.button, c.buttonTextBold, 800, 'body');
+      return {
+        ...(h1w ? { ['--landing-h1-weight' as string]: h1w } : {}),
+        ...(c.h1Italic ? { ['--landing-h1-style' as string]: 'italic' } : {}),
+        ...(c.h1Underline ? { ['--landing-h1-decoration' as string]: 'underline' } : {}),
+        ...(h2w ? { ['--landing-h2-weight' as string]: h2w } : {}),
+        ...(c.h2Italic ? { ['--landing-h2-style' as string]: 'italic' } : {}),
+        ...(c.h2Underline ? { ['--landing-h2-decoration' as string]: 'underline' } : {}),
+        ...(h3w ? { ['--landing-h3-weight' as string]: h3w } : {}),
+        ...(c.h3Italic ? { ['--landing-h3-style' as string]: 'italic' } : {}),
+        ...(c.h3Underline ? { ['--landing-h3-decoration' as string]: 'underline' } : {}),
+        ...(bodyW ? { ['--landing-body-weight' as string]: bodyW } : {}),
+        ...(c.bodyItalic ? { ['--landing-body-style' as string]: 'italic' } : {}),
+        ...(c.bodyUnderline ? { ['--landing-body-decoration' as string]: 'underline' } : {}),
+        ...(smallW ? { ['--landing-small-weight' as string]: smallW } : {}),
+        ...(c.smallItalic ? { ['--landing-small-style' as string]: 'italic' } : {}),
+        ...(c.smallUnderline ? { ['--landing-small-decoration' as string]: 'underline' } : {}),
+        ...(btnW ? { ['--landing-button-weight' as string]: btnW } : {}),
+        ...(c.buttonTextItalic ? { ['--landing-button-style' as string]: 'italic' } : {}),
+        ...(c.buttonTextUnderline ? { ['--landing-button-decoration' as string]: 'underline' } : {}),
+      };
+    })(),
   };
 }
 
@@ -713,6 +747,7 @@ export function resolveLandingDesign(
   }
 
   const font = resolveLandingFont(c.fontFamily);
+  const pageFontKey = resolveLandingFontKey(c.fontFamily);
   const resolveRoleFont = (
     roleKey: string | undefined,
     fallbackStack: string,
@@ -722,9 +757,19 @@ export function resolveLandingDesign(
     const resolved = resolveLandingFont(roleKey);
     return preferDisplay ? resolved.display : resolved.body;
   };
+  const resolveRoleKey = (roleKey: string | undefined): LandingFontKey =>
+    roleKey?.trim() ? resolveLandingFontKey(roleKey) : pageFontKey;
+
+  const roleFontKeys = {
+    h1: resolveRoleKey(c.h1FontFamily),
+    h2: resolveRoleKey(c.h2FontFamily),
+    h3: resolveRoleKey(c.h3FontFamily),
+    paragraph: resolveRoleKey(c.bodyFontFamily),
+    button: resolveRoleKey(c.buttonFontFamily),
+  };
 
   const fonts: ResolvedLandingFonts = {
-    pairingKey: resolveLandingFontKey(c.fontFamily),
+    pairingKey: pageFontKey,
     display: font.display,
     body: font.body,
     h1: resolveRoleFont(c.h1FontFamily, font.display, true),
@@ -816,7 +861,7 @@ export function resolveLandingDesign(
     buttonMobile: buttonFontSizeMobile ? `${buttonFontSizeMobile}px` : undefined,
   };
 
-  const cssVars = buildCssVars(tokens, fonts, c, sizes);
+  const cssVars = buildCssVars(tokens, fonts, c, sizes, roleFontKeys);
 
   return {
     isDark,
