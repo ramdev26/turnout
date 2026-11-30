@@ -201,9 +201,14 @@ export function LandingDesignDock({
   const templateValue = templateName(design.templateId);
   const summary = `${templateValue} · ${fontsValue} · ${modeValue} · ${cornerValue}`;
 
+  // Sit in the main content column (sidebar is fixed w-[240px] z-50 at lg+).
+  // z-[60] keeps Mode / dock chrome above the sidebar nav.
+  const dockPosition =
+    'pointer-events-none fixed bottom-0 left-0 right-0 z-[60] flex justify-center px-3 lg:left-[240px] sm:px-4';
+
   if (!expanded) {
     return (
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4">
+      <div className={`${dockPosition} pb-[max(1rem,env(safe-area-inset-bottom))]`}>
         <button
           type="button"
           onClick={() => setExpanded(true)}
@@ -222,7 +227,7 @@ export function LandingDesignDock({
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+      className={`${dockPosition} pb-[max(0.75rem,env(safe-area-inset-bottom))]`}
     >
       <div
         className="landing-fade-in pointer-events-auto w-full max-w-5xl rounded-2xl px-3 pb-3 pt-2 shadow-2xl sm:px-4 sm:pb-4"

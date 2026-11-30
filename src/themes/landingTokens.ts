@@ -15,6 +15,7 @@ import {
   bestTextOn,
   contrastRatio,
   ensureContrast,
+  huesWithinDegrees,
   isNearWhiteOrBlack,
   mixSrgbHex,
   opaqueColorOver,
@@ -46,6 +47,7 @@ export type DesignControl =
   | 'buttonRadius'
   | 'displayFont'
   | 'bodyFont'
+  | 'buttonFont'
   | 'h1Size'
   | 'h1SizeMobile'
   | 'h2Size'
@@ -145,6 +147,7 @@ export const DESIGN_CONTROL_TOKENS: Record<DesignControl, readonly LandingTokenN
   buttonRadius: ['--landing-button-radius'],
   displayFont: ['--landing-font-display', '--landing-h1-font'],
   bodyFont: ['--landing-font-body', '--landing-body-font', '--landing-p-font'],
+  buttonFont: ['--landing-button-font'],
   h1Size: ['--landing-h1-size'],
   h1SizeMobile: ['--landing-h1-size-mobile'],
   h2Size: ['--landing-h2-size'],
@@ -174,6 +177,7 @@ export const CORE_DESIGN_CONTROLS: readonly DesignControl[] = [
   'buttonRadius',
   'displayFont',
   'bodyFont',
+  'buttonFont',
   'h1Size',
   'h1SizeMobile',
   'h2Size',
@@ -720,6 +724,11 @@ export function resolveLandingDesign(
   const surfaceMutedBg = surfaceMutedColor || surfaces.surfaceMutedBg;
   const surfaceSolid =
     opaqueColorOver(surfaceBg, pageBgSolid) || storedHexColor(surfaceBg) || pageBgSolid;
+  // Ticket rows / muted panels: surface-muted composited over the page solid.
+  const surfaceMutedSolid =
+    opaqueColorOver(surfaceMutedBg, pageBgSolid) ||
+    storedHexColor(surfaceMutedBg) ||
+    surfaceSolid;
   const textColor = bodyTextColor || surfaces.text;
   const textMuted = mutedTextColor || surfaces.textMuted;
   const heading = headingColor || textColor;
@@ -728,11 +737,12 @@ export function resolveLandingDesign(
   const footerBg = footerBgColor || `color-mix(in srgb, ${surfaceBg} 55%, transparent)`;
   const buttonText = buttonTextColor || onButton;
 
-  // Defaults must pass against the worst-case page solid and card surface.
-  const ensureOnPageAndSurface = (fg: string, min: number) => {
+  // Defaults must pass against page, card surface, and muted surface (ticket rows).
+  const ensureOnReadingSurfaces = (fg: string, min: number) => {
     let next = fg;
-    if ((contrastRatio(next, pageBgSolid) ?? 99) < min) next = ensureContrast(next, pageBgSolid, min);
-    if ((contrastRatio(next, surfaceSolid) ?? 99) < min) next = ensureContrast(next, surfaceSolid, min);
+    for (const bg of [pageBgSolid, surfaceSolid, surfaceMutedSolid]) {
+      if ((contrastRatio(next, bg) ?? 99) < min) next = ensureContrast(next, bg, min);
+    }
     return next;
   };
 
@@ -743,36 +753,37 @@ export function resolveLandingDesign(
     surfaceSolid;
 
   const ensureOnPageSurfaceAndChip = (fg: string, min: number) => {
-    let next = ensureOnPageAndSurface(fg, min);
+    let next = ensureOnReadingSurfaces(fg, min);
     if ((contrastRatio(next, accentChipBg) ?? 99) < min) {
       next = ensureContrast(next, accentChipBg, min);
     }
     return next;
   };
 
-  // Accent-as-text: pick higher-contrast of primary/secondary vs page (skip near-white/black
-  // secondaries). If neither hits 4.5:1 on page+surface(+chip), push PRIMARY to keep brand hue.
-  const accentTextCandidates = [primary];
-  if (secondary && !isNearWhiteOrBlack(secondary)) accentTextCandidates.push(secondary);
-  let accentPick = primary;
-  let accentPickRatio = contrastRatio(primary, pageBgSolid) ?? 0;
-  for (const candidate of accentTextCandidates) {
-    const ratio = contrastRatio(candidate, pageBgSolid) ?? 0;
-    if (ratio > accentPickRatio) {
-      accentPick = candidate;
-      accentPickRatio = ratio;
-    }
-  }
-  const accentOkPage = (contrastRatio(accentPick, pageBgSolid) ?? 0) >= 4.5;
-  const accentOkSurface = (contrastRatio(accentPick, surfaceSolid) ?? 0) >= 4.5;
-  const accentOkChip = (contrastRatio(accentPick, accentChipBg) ?? 0) >= 4.5;
-  let accentText =
-    accentOkPage && accentOkSurface && accentOkChip
-      ? accentPick
-      : ensureOnPageSurfaceAndChip(primary, 4.5);
+  const passesAccentText = (fg: string) =>
+    (contrastRatio(fg, pageBgSolid) ?? 0) >= 4.5 &&
+    (contrastRatio(fg, surfaceSolid) ?? 0) >= 4.5 &&
+    (contrastRatio(fg, surfaceMutedSolid) ?? 0) >= 4.5 &&
+    (contrastRatio(fg, accentChipBg) ?? 0) >= 4.5;
 
-  const success = ensureOnPageAndSurface('#16a34a', 4.5);
-  const danger = ensureOnPageAndSurface('#dc2626', 4.5);
+  // Brand-first accent text: keep PRIMARY when it already passes. Only consider secondary when
+  // it is hue-similar (~40°) and not near-white/black. Otherwise push PRIMARY.
+  let accentText: string;
+  if (passesAccentText(primary)) {
+    accentText = primary;
+  } else if (
+    secondary &&
+    !isNearWhiteOrBlack(secondary) &&
+    huesWithinDegrees(primary, secondary, 40) &&
+    passesAccentText(secondary)
+  ) {
+    accentText = secondary;
+  } else {
+    accentText = ensureOnPageSurfaceAndChip(primary, 4.5);
+  }
+
+  const success = ensureOnReadingSurfaces('#16a34a', 4.5);
+  const danger = ensureOnReadingSurfaces('#dc2626', 4.5);
 
   const iconTone = iconColor || accentReadable;
   const linkTone = linkColor || accentText;
@@ -781,6 +792,10 @@ export function resolveLandingDesign(
     pushWarning(contrastWarnings, token, fg, pageBgSolid, min);
     if (surfaceSolid.toLowerCase() !== pageBgSolid.toLowerCase()) {
       pushWarning(contrastWarnings, `${token}:surface`, fg, surfaceSolid, min);
+    }
+    if (surfaceMutedSolid.toLowerCase() !== pageBgSolid.toLowerCase() &&
+        surfaceMutedSolid.toLowerCase() !== surfaceSolid.toLowerCase()) {
+      pushWarning(contrastWarnings, `${token}:surfaceMuted`, fg, surfaceMutedSolid, min);
     }
   };
 
@@ -793,9 +808,9 @@ export function resolveLandingDesign(
   let finalText = textColor;
   let finalHeading = heading;
   let finalMuted = textMuted;
-  if (!bodyTextColor) finalText = ensureOnPageAndSurface(finalText, 4.5);
-  if (!headingColor) finalHeading = ensureOnPageAndSurface(finalHeading, 3);
-  if (!mutedTextColor) finalMuted = ensureOnPageAndSurface(finalMuted, 4.5);
+  if (!bodyTextColor) finalText = ensureOnReadingSurfaces(finalText, 4.5);
+  if (!headingColor) finalHeading = ensureOnReadingSurfaces(finalHeading, 3);
+  if (!mutedTextColor) finalMuted = ensureOnReadingSurfaces(finalMuted, 4.5);
 
   const h2Tone = h2Color || finalMuted || finalHeading;
   const h3Tone = h3Color || finalMuted || finalHeading;

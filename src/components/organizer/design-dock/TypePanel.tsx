@@ -23,7 +23,7 @@ type RoleConfig = {
   mobileFallback: number;
   mobileMin: number;
   mobileMax: number;
-  fontControl: 'displayFont' | 'bodyFont';
+  fontControl: 'displayFont' | 'bodyFont' | 'buttonFont';
   deskControl?: 'h1Size' | 'h2Size' | 'bodySize';
   mobileControl?: 'h1SizeMobile' | 'h2SizeMobile' | 'bodySizeMobile';
 };
@@ -52,7 +52,7 @@ const ROLES: RoleConfig[] = [
   {
     id: 'button', title: 'BUTTON TEXT', fontKey: 'buttonFontFamily', bold: 'buttonTextBold', italic: 'buttonTextItalic', underline: 'buttonTextUnderline',
     deskKey: 'buttonFontSize', mobileKey: 'buttonFontSizeMobile', deskFallback: 14, deskMin: 11, deskMax: 24,
-    mobileFallback: 13, mobileMin: 11, mobileMax: 20, fontControl: 'bodyFont',
+    mobileFallback: 13, mobileMin: 11, mobileMax: 20, fontControl: 'buttonFont',
   },
 ];
 

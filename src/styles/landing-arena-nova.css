@@ -24,6 +24,7 @@
   --nova-button-shadow: var(--landing-button-shadow, unset);
   --nova-font-display: var(--landing-font-display);
   --nova-h1-font: var(--landing-h1-font, var(--landing-font-display));
+  --nova-button-font: var(--landing-button-font, var(--landing-font-body));
   --nova-h1-size: var(--landing-h1-size, 1.875rem);
   --nova-h1-size-mobile: var(--landing-h1-size-mobile, 1.5rem);
   --nova-h2-size: var(--landing-h2-size, 1.375rem);
@@ -31,6 +32,11 @@
   --nova-link: var(--landing-link, var(--landing-accent-text, var(--primary)));
   --nova-icon: var(--landing-icon, var(--landing-accent-readable, var(--primary)));
   font-family: var(--landing-font-body);
+}
+
+.landing-arena-nova .landing-type-button,
+.landing-arena-nova .landing-arena-checkout-btn {
+  font-family: var(--nova-button-font, var(--landing-button-font, var(--landing-font-body)));
 }
 
 
@@ -174,7 +180,7 @@
 
 .landing-arena-nova .landing-arena-header-label {
   font-weight: 700;
-  color: var(--arena-text);
+  color: var(--landing-accent-text, var(--nova-accent-text, var(--arena-accent-text)));
   max-width: none;
   overflow: visible;
   text-overflow: clip;

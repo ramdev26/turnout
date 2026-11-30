@@ -19,6 +19,7 @@
   --pulse-icon: var(--landing-icon, var(--pulse-accent));
   --pulse-font-display: var(--landing-h1-font, var(--landing-font-display, "Archivo", ui-sans-serif, system-ui, sans-serif));
   --pulse-font-body: var(--landing-body-font, var(--landing-p-font, var(--landing-font-body, "Archivo", ui-sans-serif, system-ui, sans-serif)));
+  --pulse-button-font: var(--landing-button-font, var(--pulse-font-display));
   --pulse-p-color: var(--landing-p-color, var(--landing-text));
   /* Contract refs so dock type controls affect Pulse */
   --pulse-h1-size: var(--landing-h1-size, 2.5rem);
@@ -1013,7 +1014,7 @@ a.pulse-eyebrow-link:hover {
   padding: 0.85rem 1.45rem;
   background: var(--pulse-accent);
   color: var(--pulse-accent-ink);
-  font-family: var(--pulse-font-display);
+  font-family: var(--pulse-button-font, var(--landing-button-font, var(--pulse-font-display)));
   font-size: 0.95rem;
   font-weight: 800;
   letter-spacing: 0.04em;

@@ -127,6 +127,34 @@ export function isNearWhiteOrBlack(hex: string): boolean {
   return lum >= 0.9 || lum <= 0.08;
 }
 
+/** Hue in degrees 0–360, or null if unparsable. Achromatic → 0. */
+export function hexHueDegrees(hex: string): number | null {
+  const rgb = parseHex(hex);
+  if (!rgb) return null;
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d < 1e-6) return 0;
+  let h = 0;
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  else if (max === g) h = ((b - r) / d + 2) / 6;
+  else h = ((r - g) / d + 4) / 6;
+  return h * 360;
+}
+
+/** True when two colours sit within `degrees` on the hue wheel. */
+export function huesWithinDegrees(a: string, b: string, degrees: number): boolean {
+  const ha = hexHueDegrees(a);
+  const hb = hexHueDegrees(b);
+  if (ha === null || hb === null) return false;
+  let d = Math.abs(ha - hb);
+  if (d > 180) d = 360 - d;
+  return d <= degrees;
+}
+
 function toHex({ r, g, b }: Rgb): string {
   return `#${[r, g, b].map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0')).join('')}`;
 }

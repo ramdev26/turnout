@@ -90,6 +90,54 @@ function assert(cond, msg) {
   assert(r > g && r > 80, `accent text keeps pink brand hue (got ${accent} rgb ${r},${g},${b})`);
 }
 
+// Brand-first accent: yellow secondary far from purple hue must not win on dark page.
+{
+  const { resolveLandingDesign } = await import('../src/themes/landingTokens.ts');
+  const { contrastRatio, hexHueDegrees, opaqueColorOver } = await import('../src/themes/color.ts');
+  const design = resolveLandingDesign(
+    {
+      primaryColor: '#a063e4',
+      secondaryColor: '#eab308',
+      displayMode: 'dark',
+      eventCategory: 'default',
+      themeId: 'minimal',
+      pageBackgroundColor: '#18032c',
+      surfaceColor: '#18032c',
+    },
+    'template-2'
+  );
+  const accent = design.tokens.accentText.toLowerCase();
+  const page = design.tokens.pageBgSolid;
+  const surface = opaqueColorOver(design.tokens.surface, page) || page;
+  const surfaceMuted =
+    opaqueColorOver(design.tokens.surfaceMuted, page) || surface;
+  const chip = design.tokens.accentChipBg;
+  assert(accent !== '#eab308', `accent text is not yellow secondary (got ${accent})`);
+  const hue = hexHueDegrees(accent);
+  const primaryHue = hexHueDegrees('#a063e4');
+  assert(hue !== null && primaryHue !== null, 'accent/primary hues parse');
+  let hueDelta = Math.abs(hue - primaryHue);
+  if (hueDelta > 180) hueDelta = 360 - hueDelta;
+  assert(hueDelta <= 40, `accent stays purple-family (got ${accent}, hue Δ ${hueDelta.toFixed(1)}°)`);
+  assert((contrastRatio(accent, page) ?? 0) >= 4.5, `accent vs page ${(contrastRatio(accent, page) ?? 0).toFixed(2)}:1`);
+  assert((contrastRatio(accent, surface) ?? 0) >= 4.5, `accent vs surface`);
+  assert((contrastRatio(accent, surfaceMuted) ?? 0) >= 4.5, `accent vs surfaceMuted`);
+  assert((contrastRatio(accent, chip) ?? 0) >= 4.5, `accent vs chip`);
+  // Lighter purple than raw primary when primary fails on the dark surfaces.
+  const primaryOk =
+    (contrastRatio('#a063e4', page) ?? 0) >= 4.5 &&
+    (contrastRatio('#a063e4', surface) ?? 0) >= 4.5 &&
+    (contrastRatio('#a063e4', surfaceMuted) ?? 0) >= 4.5 &&
+    (contrastRatio('#a063e4', chip) ?? 0) >= 4.5;
+  if (!primaryOk) {
+    const { relativeLuminance } = await import('../src/themes/color.ts');
+    assert(
+      (relativeLuminance(accent) ?? 0) > (relativeLuminance('#a063e4') ?? 1),
+      `accent is lighter purple than primary (got ${accent})`
+    );
+  }
+}
+
 // Dark default gradient: TURNOUT muted must pass 4.5:1 unchanged vs worst-case page + 6% white card.
 {
   const { resolveLandingDesign } = await import('../src/themes/landingTokens.ts');
@@ -110,8 +158,10 @@ function assert(cond, msg) {
   const body = design.tokens.text;
   const page = design.tokens.pageBgSolid;
   const surface = opaqueColorOver(design.tokens.surface, page) || page;
+  const surfaceMuted = opaqueColorOver(design.tokens.surfaceMuted, page) || surface;
   const mutedPage = contrastRatio(muted, page) ?? 0;
   const mutedSurface = contrastRatio(muted, surface) ?? 0;
+  const mutedSurfaceMuted = contrastRatio(muted, surfaceMuted) ?? 0;
   assert(
     muted.toLowerCase() === TURNOUT_BRAND.textMuted.toLowerCase(),
     `dark defaults keep muted ${TURNOUT_BRAND.textMuted} (got ${muted})`
@@ -120,6 +170,10 @@ function assert(cond, msg) {
   assert(
     mutedSurface >= 4.5,
     `muted vs 6% white card ${mutedSurface.toFixed(2)}:1 (need 4.5, surface ${surface})`
+  );
+  assert(
+    mutedSurfaceMuted >= 4.5,
+    `muted vs surfaceMutedSolid ${mutedSurfaceMuted.toFixed(2)}:1 (need 4.5, surfaceMuted ${surfaceMuted})`
   );
   assert(
     (relativeLuminance(muted) ?? 1) < (relativeLuminance(body) ?? 0),
