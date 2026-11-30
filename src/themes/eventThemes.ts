@@ -263,6 +263,11 @@ export {
 } from './color';
 
 export {
+  LANDING_TOKEN_CONTRACT,
+  CORE_DESIGN_CONTROLS,
+  DESIGN_CONTROL_TOKENS,
+  TEMPLATE_CAPABILITIES,
+  TEMPLATE_STYLE_FILES,
   normalizeLandingCustomization,
   resolveLandingDesign,
   landingCssVars,
@@ -275,6 +280,8 @@ export {
 
 export type {
   ContrastWarning,
+  DesignControl,
+  LandingTokenName,
   ResolvedLandingDesign,
   ResolvedLandingFonts,
   ResolvedLandingTokens,

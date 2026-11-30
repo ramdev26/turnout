@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { Event, LandingDisplayMode, LandingStyle } from '../types';
+import type { LayoutTemplateId } from '../templates/templates';
 import { isEventCategoryId, resolveEventCategory } from './eventCategories';
 import { resolveLandingFont, resolveLandingFontKey } from './landingFonts';
 import { resolveTemplateDesignDefaults } from './templateDefaults';
@@ -19,6 +20,185 @@ import {
   resolveLegacyEventTheme,
   type LandingCustomizationInput,
 } from './eventThemes';
+
+/** Dock / CSS controls that map onto --landing-* tokens. */
+export type DesignControl =
+  | 'pageBackground'
+  | 'surface'
+  | 'surfaceMuted'
+  | 'border'
+  | 'text'
+  | 'mutedText'
+  | 'heading'
+  | 'accent'
+  | 'buttonFill'
+  | 'buttonText'
+  | 'buttonRadius'
+  | 'displayFont'
+  | 'bodyFont'
+  | 'h1Size'
+  | 'h1SizeMobile'
+  | 'h2Size'
+  | 'h2SizeMobile'
+  | 'bodySize'
+  | 'bodySizeMobile'
+  | 'link'
+  | 'icon'
+  | 'bannerOutline'
+  | 'buttonOutline'
+  | 'buttonShadow'
+  | 'underline';
+
+/** Full CSS custom-property contract for public landings. */
+export const LANDING_TOKEN_CONTRACT = [
+  '--landing-page-bg',
+  '--landing-surface',
+  '--landing-surface-muted',
+  '--landing-border',
+  '--landing-text',
+  '--landing-text-muted',
+  '--landing-heading',
+  '--landing-h1-color',
+  '--landing-h2-color',
+  '--landing-h3-color',
+  '--landing-p-color',
+  '--landing-accent',
+  '--landing-accent-readable',
+  '--landing-button',
+  '--landing-on-button',
+  '--landing-button-text',
+  '--landing-on-primary',
+  '--landing-button-radius',
+  '--landing-font-display',
+  '--landing-font-body',
+  '--landing-h1-font',
+  '--landing-h2-font',
+  '--landing-h3-font',
+  '--landing-body-font',
+  '--landing-p-font',
+  '--landing-button-font',
+  '--landing-h1-size',
+  '--landing-h1-size-mobile',
+  '--landing-h2-size',
+  '--landing-h2-size-mobile',
+  '--landing-h3-size',
+  '--landing-h3-size-mobile',
+  '--landing-body-size',
+  '--landing-body-size-mobile',
+  '--landing-small-size',
+  '--landing-button-size',
+  '--landing-button-size-mobile',
+  '--landing-link',
+  '--landing-icon',
+  '--landing-header-bg',
+  '--landing-footer-bg',
+  '--landing-banner-outline',
+  '--landing-banner-outline-width',
+  '--landing-button-outline-color',
+  '--landing-button-outline-width',
+  '--landing-button-shadow',
+  '--landing-radius',
+  '--landing-shadow',
+  '--landing-shadow-hover',
+  '--landing-glow',
+  '--landing-glass-bg',
+  '--landing-glass-border',
+  '--primary',
+  '--secondary',
+  '--primary-on',
+] as const;
+
+export type LandingTokenName = (typeof LANDING_TOKEN_CONTRACT)[number];
+
+export const DESIGN_CONTROL_TOKENS: Record<DesignControl, readonly LandingTokenName[]> = {
+  pageBackground: ['--landing-page-bg'],
+  surface: ['--landing-surface'],
+  surfaceMuted: ['--landing-surface-muted'],
+  border: ['--landing-border'],
+  text: ['--landing-text', '--landing-p-color'],
+  mutedText: ['--landing-text-muted'],
+  heading: ['--landing-heading', '--landing-h1-color'],
+  accent: ['--landing-accent', '--landing-accent-readable', '--primary'],
+  buttonFill: ['--landing-button'],
+  buttonText: ['--landing-button-text', '--landing-on-button'],
+  buttonRadius: ['--landing-button-radius'],
+  displayFont: ['--landing-font-display', '--landing-h1-font'],
+  bodyFont: ['--landing-font-body', '--landing-body-font', '--landing-p-font'],
+  h1Size: ['--landing-h1-size'],
+  h1SizeMobile: ['--landing-h1-size-mobile'],
+  h2Size: ['--landing-h2-size'],
+  h2SizeMobile: ['--landing-h2-size-mobile'],
+  bodySize: ['--landing-body-size'],
+  bodySizeMobile: ['--landing-body-size-mobile'],
+  link: ['--landing-link'],
+  icon: ['--landing-icon'],
+  bannerOutline: ['--landing-banner-outline', '--landing-banner-outline-width'],
+  buttonOutline: ['--landing-button-outline-color', '--landing-button-outline-width'],
+  buttonShadow: ['--landing-button-shadow'],
+  underline: [], // applied via --landing-*-decoration weight toggles
+};
+
+/** Core controls every layout template must visibly honour. */
+export const CORE_DESIGN_CONTROLS: readonly DesignControl[] = [
+  'pageBackground',
+  'surface',
+  'surfaceMuted',
+  'border',
+  'text',
+  'mutedText',
+  'heading',
+  'accent',
+  'buttonFill',
+  'buttonText',
+  'buttonRadius',
+  'displayFont',
+  'bodyFont',
+  'h1Size',
+  'h1SizeMobile',
+  'h2Size',
+  'h2SizeMobile',
+  'bodySize',
+  'bodySizeMobile',
+  'link',
+  'icon',
+] as const;
+
+const ADVANCED_SHARED: readonly DesignControl[] = [
+  'bannerOutline',
+  'buttonOutline',
+  'buttonShadow',
+  'underline',
+] as const;
+
+function caps(...extra: DesignControl[]): ReadonlySet<DesignControl> {
+  return new Set<DesignControl>([...CORE_DESIGN_CONTROLS, ...extra]);
+}
+
+/**
+ * Which design-dock controls each layout reads.
+ * Advanced extras are declared even when optional so the dock can hide unsupported ones later.
+ */
+export const TEMPLATE_CAPABILITIES: Record<LayoutTemplateId, ReadonlySet<DesignControl>> = {
+  'template-2': caps(...ADVANCED_SHARED),
+  'template-5': caps(...ADVANCED_SHARED),
+  'template-6': caps(...ADVANCED_SHARED),
+  'template-7': caps(...ADVANCED_SHARED),
+  'template-8': caps(...ADVANCED_SHARED),
+  'template-10': caps(...ADVANCED_SHARED),
+  'template-11': caps('buttonShadow', 'underline'),
+  'template-12': caps('buttonShadow', 'underline'),
+};
+
+/** CSS file stem → layout template id(s) for the token check script. */
+export const TEMPLATE_STYLE_FILES: Record<string, LayoutTemplateId[]> = {
+  'landing-premium': ['template-2', 'template-5'],
+  'landing-showcase': ['template-2'],
+  'landing-arena': ['template-6'],
+  'landing-arena-nova': ['template-10'],
+  'landing-spotlight': ['template-7'],
+  'landing-gather': ['template-8'],
+  'landing-pulse': ['template-11', 'template-12'],
+};
 
 export type ContrastWarning = {
   token: string;

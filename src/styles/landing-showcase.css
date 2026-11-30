@@ -328,19 +328,19 @@
   align-items: center;
   gap: 0.35rem;
   border-radius: 9999px;
-  background: color-mix(in srgb, #ef4444 18%, transparent);
-  border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
+  background: color-mix(in srgb, var(--landing-danger, #ef4444) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--landing-danger, #ef4444) 35%, transparent);
   padding: 0.2rem 0.65rem;
   font-size: 0.625rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #fca5a5;
+  color: var(--landing-danger-soft, #fca5a5);
 }
 
 .landing-showcase-page[data-landing-tone='light'] .landing-showcase-urgency {
-  color: #b91c1c;
-  background: color-mix(in srgb, #ef4444 12%, #fff);
+  color: var(--landing-danger-strong, #b91c1c);
+  background: color-mix(in srgb, var(--landing-danger, #ef4444) 12%, var(--landing-surface, #fff));
 }
 
 .landing-showcase-countdown-grid {
@@ -457,8 +457,8 @@
 }
 
 .landing-showcase-promo--soldout {
-  border-color: color-mix(in srgb, #ef4444 35%, var(--showcase-border));
-  background: color-mix(in srgb, #ef4444 6%, var(--showcase-card));
+  border-color: color-mix(in srgb, var(--landing-danger, #ef4444) 35%, var(--showcase-border));
+  background: color-mix(in srgb, var(--landing-danger, #ef4444) 6%, var(--showcase-card));
 }
 
 .landing-showcase-promo-badge {

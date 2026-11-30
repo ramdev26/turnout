@@ -8,11 +8,19 @@
   --sp-soft: var(--landing-surface-muted, #f8fafc);
   --sp-accent: var(--landing-accent-readable, var(--primary));
   --sp-on-accent: var(--landing-on-primary, #0a2426);
-  --sp-cta: color-mix(in srgb, var(--sp-accent) 88%, #ea580c 12%);
+  --sp-cta: var(--landing-button, var(--sp-accent));
+  --sp-link: var(--landing-link, var(--sp-accent));
+  --sp-icon: var(--landing-icon, var(--sp-accent));
+  --sp-button-text: var(--landing-button-text, var(--landing-on-button, var(--sp-on-accent)));
+  --sp-h1-mobile: var(--landing-h1-size-mobile, 1.75rem);
+  --sp-h2: var(--landing-h2-size, 1.25rem);
+  --sp-h2-mobile: var(--landing-h2-size-mobile, 1.1rem);
+  --sp-body-mobile: var(--landing-body-size-mobile, 0.9375rem);
   container-type: inline-size;
   container-name: spotlight;
   background: var(--sp-bg);
   color: var(--sp-ink);
+  font-family: var(--landing-font-body);
 }
 
 /* Kill Showcase ambient wash inside Spotlight */
@@ -24,7 +32,7 @@
 .sp-hero {
   width: 100%;
   max-width: 100%;
-  background: #0b1220;
+  background: var(--landing-header-bg, var(--sp-ink, #0b1220));
   line-height: 0;
   overflow: hidden;
 }
@@ -51,8 +59,8 @@
 .sp-hero-fallback {
   height: clamp(200px, 48cqi, 300px);
   background:
-    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in srgb, var(--sp-accent) 40%, #1e293b), transparent 70%),
-    linear-gradient(145deg, #0f172a, #1e293b 55%, #334155);
+    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in srgb, var(--sp-accent) 40%, var(--sp-ink)), transparent 70%),
+    linear-gradient(145deg, var(--sp-ink), color-mix(in srgb, var(--sp-ink) 85%, var(--sp-muted)) 55%, color-mix(in srgb, var(--sp-ink) 70%, var(--sp-muted)));
 }
 
 /* Desktop: preserve previous full-bleed cover crop */
@@ -196,7 +204,7 @@
 .sp-category-chip {
   display: inline-flex;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--sp-accent) 14%, #fff);
+  background: color-mix(in srgb, var(--sp-accent) 14%, var(--landing-surface, #fff));
   padding: 0.35rem 0.7rem;
   font-size: 0.6875rem;
   font-weight: 800;
@@ -266,16 +274,31 @@
 }
 
 .sp-h2 {
-  font-size: 1rem;
+  font-size: var(--sp-h2, var(--landing-h2-size, 1rem));
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 
 .sp-body,
 .sp-muted {
-  font-size: 0.875rem;
+  font-size: var(--landing-body-size, 0.875rem);
   line-height: 1.6;
   color: var(--sp-muted);
+}
+
+@media (max-width: 767px) {
+  .sp-title {
+    font-size: var(--sp-h1-mobile, var(--landing-h1-size-mobile, var(--landing-h1-size, clamp(1.65rem, 4.5vw, 2.35rem))));
+  }
+
+  .sp-h2 {
+    font-size: var(--sp-h2-mobile, var(--landing-h2-size-mobile, var(--sp-h2, 1rem)));
+  }
+
+  .sp-body,
+  .sp-muted {
+    font-size: var(--sp-body-mobile, var(--landing-body-size-mobile, var(--landing-body-size, 0.875rem)));
+  }
 }
 
 .sp-body {
@@ -351,7 +374,7 @@
 .venue-map {
   position: relative;
   width: 100%;
-  background: #eef2f7;
+  background: var(--sp-soft, #eef2f7);
 }
 
 .venue-map-frame {
@@ -378,15 +401,15 @@
     linear-gradient(0deg, rgba(255, 255, 255, 0.2), transparent),
     repeating-linear-gradient(
       90deg,
-      color-mix(in srgb, var(--sp-accent, #0f766e) 10%, #e2e8f0) 0 1px,
+      color-mix(in srgb, var(--sp-accent, #0f766e) 10%, var(--sp-line, #e2e8f0)) 0 1px,
       transparent 1px 28px
     ),
     repeating-linear-gradient(
       0deg,
-      color-mix(in srgb, var(--sp-accent, #0f766e) 10%, #e2e8f0) 0 1px,
+      color-mix(in srgb, var(--sp-accent, #0f766e) 10%, var(--sp-line, #e2e8f0)) 0 1px,
       transparent 1px 28px
     ),
-    #eef2f7;
+  var(--sp-soft, #eef2f7);
 }
 
 .sp-map-caption {
@@ -490,13 +513,13 @@
 }
 
 .sp-badge-sold {
-  background: #0f172a;
-  color: #fff;
+  background: var(--sp-ink, #0f172a);
+  color: var(--landing-surface, #fff);
 }
 
 .sp-badge-low {
-  background: #fff7ed;
-  color: #c2410c;
+  background: color-mix(in srgb, var(--sp-accent) 12%, var(--landing-surface, #fff));
+  color: var(--sp-accent, #c2410c);
 }
 
 .sp-ticket-action {
@@ -545,14 +568,14 @@
 .sp-ticket-add {
   margin-left: auto;
   border: none;
-  border-radius: 0.4rem;
+  border-radius: var(--landing-button-radius, 0.4rem);
   background: var(--sp-ink);
   padding: 0.45rem 0.95rem;
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #fff;
+  color: var(--landing-on-button, #fff);
   cursor: pointer;
 }
 
@@ -628,11 +651,11 @@
   align-items: center;
   gap: 0.3rem;
   border-radius: 9999px;
-  background: #ecfdf5;
+  background: color-mix(in srgb, var(--sp-accent) 10%, var(--sp-soft));
   padding: 0.28rem 0.65rem;
   font-size: 0.6875rem;
   font-weight: 800;
-  color: #047857;
+  color: var(--landing-accent-readable, #047857);
 }
 
 .sp-icon-btn {
@@ -742,12 +765,13 @@
   justify-content: center;
   gap: 0.4rem;
   border: none;
-  border-radius: 9999px;
+  border-radius: var(--landing-button-radius, 9999px);
   background: var(--landing-button, var(--sp-cta));
   padding: 0.7rem 1.1rem;
-  font-size: 0.9rem;
+  font-family: var(--landing-button-font, var(--landing-font-body));
+  font-size: var(--landing-button-size, 0.9rem);
   font-weight: 800;
-  color: var(--landing-on-button, var(--sp-on-accent));
+  color: var(--landing-button-text, var(--landing-on-button, var(--sp-on-accent)));
   cursor: pointer;
   box-shadow: 0 12px 28px color-mix(in srgb, var(--landing-button, var(--sp-cta)) 32%, transparent);
   transition: transform 0.15s ease, filter 0.15s ease;
@@ -802,7 +826,7 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.45rem 0.85rem;
-  background: color-mix(in srgb, var(--sp-accent) 92%, #0f172a);
+  background: color-mix(in srgb, var(--sp-accent) 92%, var(--sp-ink));
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--sp-on-accent);

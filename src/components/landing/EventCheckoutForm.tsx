@@ -654,7 +654,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             )}
           </div>
           {couponError ? (
-            <p className="text-xs font-medium" style={{ color: '#dc2626' }}>
+            <p className="text-xs font-medium" style={{ color: 'var(--landing-danger, #dc2626)' }}>
               {couponError}
             </p>
           ) : null}
@@ -1231,15 +1231,15 @@ export const EventCheckoutForm: React.FC<Props> = ({
           color: 'var(--landing-text, #ffffff)',
         }
       : {
-          background: '#ffffff',
-          color: '#18181b',
+          background: 'var(--landing-page-bg, #ffffff)',
+          color: 'var(--landing-text, #18181b)',
           // Keep event accent (--primary) from parent; force a clean white checkout canvas.
-          ['--landing-page-bg' as string]: '#ffffff',
-          ['--landing-surface' as string]: '#ffffff',
-          ['--landing-surface-muted' as string]: '#f4f4f5',
-          ['--landing-text' as string]: '#18181b',
-          ['--landing-text-muted' as string]: '#71717a',
-          ['--landing-border' as string]: '#e4e4e7',
+          ['--landing-page-bg' as string]: 'var(--checkout-canvas-bg, #ffffff)',
+          ['--landing-surface' as string]: 'var(--checkout-canvas-surface, #ffffff)',
+          ['--landing-surface-muted' as string]: 'var(--checkout-canvas-muted, #f4f4f5)',
+          ['--landing-text' as string]: 'var(--checkout-canvas-text, #18181b)',
+          ['--landing-text-muted' as string]: 'var(--checkout-canvas-text-muted, #71717a)',
+          ['--landing-border' as string]: 'var(--checkout-canvas-border, #e4e4e7)',
           ['--landing-shadow-hover' as string]: '0 10px 30px rgba(24, 24, 27, 0.08)',
         };
 
