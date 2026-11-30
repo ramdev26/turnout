@@ -56,13 +56,18 @@ import {
   resolveEventLocationMode,
   resolveOnlinePlatform,
 } from '../utils/eventLocation';
-import { type LandingDesignValue } from '../components/organizer/LandingCustomizer';
+import { type LandingDesignValue } from '../themes/landingDesign.types';
 import { LandingDesignDock } from '../components/organizer/LandingDesignDock';
 import { EventCategoryPicker } from '../components/organizer/EventCategoryPicker';
 import { EventLandingLivePreview } from '../components/organizer/EventLandingLivePreview';
 import { ArenaGalleryEditor } from '../components/organizer/ArenaGalleryEditor';
 import { normalizeArenaGalleryImages } from '../components/landing/arenaGallery';
-import { normalizeLandingCustomization, type EventThemeId } from '../themes/eventThemes';
+import {
+  contrastWarningSummary,
+  normalizeLandingCustomization,
+  resolveLandingDesign,
+  type EventThemeId,
+} from '../themes/eventThemes';
 import { resolveTemplateDesignDefaults } from '../themes/templateDefaults';
 import { landingCustomizationFromDesign } from '../themes/organizerLiveDesign';
 import { resolveLandingFontKey } from '../themes/landingFonts';
@@ -806,7 +811,14 @@ export const EventSettings: React.FC = () => {
         buttonOutlineColor: res.event.customization?.buttonOutlineColor,
         buttonShadow: res.event.customization?.buttonShadow,
       }));
-      setFeedback('Event details and theme saved.');
+      const contrastNote = contrastWarningSummary(
+        resolveLandingDesign(design, design.templateId).contrastWarnings
+      );
+      setFeedback(
+        contrastNote
+          ? `Event details and theme saved. ${contrastNote}.`
+          : 'Event details and theme saved.'
+      );
     } catch (e: any) {
       setError(e?.message || e?.error || 'Failed to save changes');
     } finally {

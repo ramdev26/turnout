@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Event, OrderItem, Ticket } from '../types';
 import { api } from '../api/client';
-import { landingCssVars, normalizeLandingCustomization } from '../themes/eventThemes';
+import { landingCssVars, resolveLandingDesign } from '../themes/eventThemes';
 import { loadLandingFont } from '../themes/landingFonts';
 import { EventCheckoutForm } from '../components/landing/EventCheckoutForm';
 import { EventAccessGate } from '../components/landing/EventAccessGate';
@@ -120,7 +120,11 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
   useEffect(() => {
     if (!event) return;
     document.title = `Checkout · ${event.title}`;
-    loadLandingFont(normalizeLandingCustomization(event.customization, event.templateId).fontFamily);
+    const design = resolveLandingDesign(event.customization, event.templateId);
+    loadLandingFont(design.fonts.pairingKey);
+    for (const key of Object.values(design.fonts.roleKeys)) {
+      if (key && key !== design.fonts.pairingKey) loadLandingFont(key);
+    }
   }, [event]);
 
   useEffect(() => {

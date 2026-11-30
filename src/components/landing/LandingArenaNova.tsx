@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { Event, Ticket as EventTicket } from '../../types';
 import type { LandingTemplateProps } from '../../templates/templates';
-import { landingCssVars, landingToneIsDark } from '../../themes/eventThemes';
+import { useLandingDesign } from '../../themes/landingTokens';
 import {
   LandingFooter,
   landingShellStyle,
@@ -451,13 +451,14 @@ export function LandingArenaNovaPage({
   isPurchasing,
 }: LandingTemplateProps) {
   const popularId = useMemo(() => popularTicketId(tickets), [tickets]);
-  const tone = landingToneIsDark(event.customization) ? 'dark' : 'light';
+  const design = useLandingDesign(event);
+  const tone = design.isDark ? 'dark' : 'light';
 
   return (
     <div
       className="landing-page landing-showcase landing-arena landing-arena-nova relative isolate"
       data-landing-tone={tone}
-      style={{ ...landingCssVars(event.customization, event.templateId), ...landingShellStyle() }}
+      style={{ ...design.cssVars, ...landingShellStyle() }}
     >
       <ArenaNovaHeader event={event} />
 

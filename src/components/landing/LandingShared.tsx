@@ -13,7 +13,8 @@ import { Event, Ticket as EventTicket } from '../../types';
 import { toApiUrl } from '../../api/client';
 import { formatLKRWhole } from '../../utils/money';
 import { formatEarlyBirdEndsLabel, ticketEffectivePrice, ticketHasEarlyBirdOffer, ticketLineTotal } from '../../utils/ticketPricing';
-import { landingCssVars, landingToneIsDark, resolveEventTheme } from '../../themes/eventThemes';
+import { resolveEventTheme } from '../../themes/eventThemes';
+import { useLandingDesign } from '../../themes/landingTokens';
 import { EventPolicyLink } from './EventPolicyViewer';
 import { isOnlineEvent, resolveEventLocationLabel } from '../../utils/eventLocation';
 
@@ -221,7 +222,10 @@ export function TicketPriceDisplay({
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className={`landing-display ${sizeClass}`} style={{ color: 'var(--showcase-accent)' }}>
+        <span
+          className={`landing-display ${sizeClass}`}
+          style={{ color: 'var(--landing-accent-text)' }}
+        >
           {formatLKRWhole(ticketEffectivePrice(ticket))}
         </span>
         {active && ticketHasEarlyBirdOffer(ticket) ? (
@@ -229,7 +233,10 @@ export function TicketPriceDisplay({
         ) : null}
       </div>
       {active && ticket.earlyBird ? (
-        <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-emerald-600">
+        <p
+          className="mt-1 text-[11px] font-medium uppercase tracking-wide"
+          style={{ color: 'var(--landing-success)' }}
+        >
           Early bird · {ticket.earlyBird.remaining} left
           {ticket.earlyBird.endAt ? ` · ends ${formatEarlyBirdEndsLabel(ticket.earlyBird.endAt)}` : ''}
         </p>
@@ -269,13 +276,14 @@ export function LandingPageShell({
   /** Premium showcase layout (custom header/footer, no default top bar). */
   showcase?: boolean;
 }) {
-  const tone = landingToneIsDark(event.customization) ? 'dark' : 'light';
+  const design = useLandingDesign(event);
+  const tone = design.isDark ? 'dark' : 'light';
 
   return (
     <div
       className={`landing-page landing-showcase relative isolate`}
       data-landing-tone={tone}
-      style={{ ...landingCssVars(event.customization, event.templateId), ...landingShellStyle() }}
+      style={{ ...design.cssVars, ...landingShellStyle() }}
     >
       {children}
       {!showcase ? <LandingFooter event={event} /> : null}
@@ -560,7 +568,7 @@ export function AboutBlock({ event }: { event: Event }) {
             type="button"
             onClick={() => setExpanded((v) => !v)}
             className="mt-3 text-sm font-semibold underline-offset-2 hover:underline sm:hidden"
-            style={{ color: 'var(--landing-link, var(--landing-accent-readable, var(--primary)))' }}
+            style={{ color: 'var(--landing-link, var(--landing-accent-text, var(--primary)))' }}
             aria-expanded={expanded}
           >
             {expanded ? 'Show less' : 'Read more'}
@@ -621,7 +629,7 @@ export function TicketsList({
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
                   style={{
                     background: 'var(--showcase-accent-soft)',
-                    color: 'var(--landing-icon, var(--showcase-accent))',
+                    color: 'var(--landing-icon, var(--landing-accent-text))',
                   }}
                 >
                   <Ticket className="landing-icon h-4 w-4" />
@@ -632,7 +640,10 @@ export function TicketsList({
                       {ticket.name}
                     </h3>
                     {soldOut ? (
-                      <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                        style={{ background: 'var(--landing-text)', color: 'var(--landing-surface)' }}
+                      >
                         Sold out
                       </span>
                     ) : remaining <= 12 ? (
@@ -773,7 +784,7 @@ export function CheckoutPanel({
 function TrustRow({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
     <p className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--landing-text-muted)' }}>
-      <span style={{ color: 'var(--showcase-accent)' }}>{icon}</span>
+      <span style={{ color: 'var(--landing-icon, var(--landing-accent-text))' }}>{icon}</span>
       {text}
     </p>
   );
@@ -788,7 +799,7 @@ export function LandingFooter({ event }: { event: Event }) {
       <div className="landing-showcase-footer-inner">
         <p className="text-xs sm:text-sm" style={{ color: 'var(--landing-text-muted)' }}>
           Powered by{' '}
-          <span className="font-semibold" style={{ color: 'var(--showcase-accent)' }}>
+          <span className="font-semibold" style={{ color: 'var(--landing-accent-text)' }}>
             {brand.name}
           </span>{' '}
           © {year}

@@ -6,11 +6,26 @@
   --gt-line: var(--landing-border, color-mix(in srgb, var(--primary) 18%, #e5e7eb));
   --gt-soft: var(--landing-surface-muted, color-mix(in srgb, var(--primary) 10%, #ffffff));
   --gt-card: var(--landing-surface, color-mix(in srgb, var(--primary) 8%, rgba(255, 255, 255, 0.72)));
-  --gt-accent: var(--landing-accent-readable, var(--primary));
+  --gt-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
+  --gt-accent-text: var(--landing-accent-text, var(--gt-accent));
+  --gt-accent-chip-bg: var(--landing-accent-chip-bg);
   --gt-on-accent: var(--landing-on-primary, #ffffff);
+  --gt-link: var(--landing-link, var(--gt-accent-text));
+  --gt-icon: var(--landing-icon, var(--gt-accent));
+  --gt-button-text: var(--landing-button-text, var(--landing-on-button, var(--gt-on-accent)));
+  --gt-h1-mobile: var(--landing-h1-size-mobile, 1.75rem);
+  --gt-h2: var(--landing-h2-size, 1.25rem);
+  --gt-h2-mobile: var(--landing-h2-size-mobile, 1.1rem);
+  --gt-body: var(--landing-body-size, 1rem);
+  --gt-body-mobile: var(--landing-body-size-mobile, 0.9375rem);
+  --gt-page-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg));
+  --gt-p-color: var(--landing-p-color, var(--landing-text));
+  --gt-h1-color: var(--landing-h1-color, var(--landing-heading));
+  --gt-h1-font: var(--landing-h1-font, var(--landing-font-display));
   container-type: inline-size;
   container-name: gather;
   color: var(--gt-ink);
+  font-family: var(--landing-font-body);
   background: var(
     --landing-page-bg,
     radial-gradient(ellipse 90% 55% at 12% -8%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 58%),
@@ -81,7 +96,7 @@
   width: 100%;
   border-radius: 1.15rem;
   overflow: hidden;
-  background: color-mix(in srgb, var(--primary) 12%, #e5e7eb);
+  background: color-mix(in srgb, var(--primary) 12%, var(--gt-line, #e5e7eb));
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.04),
     0 18px 40px color-mix(in srgb, var(--primary) 16%, rgba(15, 23, 42, 0.08));
@@ -106,7 +121,7 @@
   aspect-ratio: 1 / 1;
   background:
     radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--primary) 45%, white), transparent 55%),
-    linear-gradient(145deg, color-mix(in srgb, var(--primary) 35%, #312e81), color-mix(in srgb, var(--secondary) 40%, #7c3aed));
+    linear-gradient(145deg, color-mix(in srgb, var(--primary) 35%, var(--gt-ink)), color-mix(in srgb, var(--secondary) 40%, var(--gt-accent)));
 }
 
 @container gather (max-width: 959px) {
@@ -173,7 +188,7 @@
   align-items: center;
   gap: 0.55rem;
   margin-top: 0.85rem;
-  color: var(--gt-accent);
+  color: var(--gt-accent-text, var(--landing-accent-text));
   font-size: 0.9rem;
 }
 
@@ -201,9 +216,9 @@
   height: 1.85rem;
   margin-left: -0.4rem;
   border-radius: 9999px;
-  border: 2px solid #fff;
-  background: color-mix(in srgb, var(--primary) 55%, #6366f1);
-  color: #fff;
+  border: 2px solid var(--gt-card, #fff);
+  background: color-mix(in srgb, var(--primary) 55%, var(--gt-accent));
+  color: var(--gt-on-accent, #fff);
   font-size: 0.65rem;
   font-weight: 700;
 }
@@ -242,7 +257,7 @@
   width: fit-content;
   border-radius: 9999px;
   padding: 0.35rem 0.75rem;
-  background: color-mix(in srgb, var(--primary) 10%, #f3f4f6);
+  background: color-mix(in srgb, var(--primary) 10%, var(--gt-soft));
   color: var(--gt-ink);
   font-size: 0.75rem;
   font-weight: 600;
@@ -254,15 +269,25 @@
 
 .gt-title {
   margin: 0;
-  font-family: var(--landing-font-display), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--landing-h1-font, var(--landing-font-display)), ui-sans-serif, system-ui, sans-serif;
   font-size: var(--landing-h1-size, clamp(1.65rem, 4.2cqi, 2.65rem));
   font-weight: var(--landing-h1-weight, 750);
   font-style: var(--landing-h1-style, normal);
   text-decoration: var(--landing-h1-decoration, none);
   letter-spacing: -0.03em;
   line-height: 1.15;
-  color: var(--landing-heading, var(--gt-ink));
+  color: var(--landing-h1-color, var(--landing-heading, var(--gt-ink)));
   text-wrap: balance;
+}
+
+@media (max-width: 959px) {
+  .gt-title {
+    font-size: var(--landing-h1-size-mobile, var(--landing-h1-size, clamp(1.65rem, 4.2cqi, 2.65rem)));
+  }
+
+  .gt-about-body {
+    font-size: var(--landing-body-size-mobile, var(--landing-body-size, 0.95rem));
+  }
 }
 
 .gt-meta {
@@ -284,9 +309,9 @@
   place-items: center;
   width: 3rem;
   height: 3rem;
-  border-radius: 0.85rem;
-  background: color-mix(in srgb, var(--primary) 14%, #fff);
-  color: var(--gt-accent);
+  border-radius: var(--landing-button-radius, 0.85rem);
+  background: var(--landing-accent-chip-bg, color-mix(in srgb, var(--primary) 14%, var(--gt-card, #fff)));
+  color: var(--gt-accent-text, var(--landing-accent-text));
   border: 1px solid var(--gt-line);
   flex-shrink: 0;
 }
@@ -301,7 +326,7 @@
   font-size: 0.58rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: var(--gt-accent);
+  color: var(--gt-accent-text, var(--landing-accent-text));
 }
 
 .gt-date-day {
@@ -338,8 +363,8 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.7rem 1rem;
-  background: color-mix(in srgb, var(--primary) 78%, #312e81);
-  color: #fff;
+  background: color-mix(in srgb, var(--primary) 78%, var(--gt-ink));
+  color: var(--gt-on-accent, #fff);
   font-size: 0.78rem;
   font-weight: 650;
 }
@@ -368,7 +393,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.7rem 0.8rem;
-  border-radius: 0.85rem;
+  border-radius: var(--landing-button-radius, 0.85rem);
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid var(--gt-line);
 }
@@ -430,12 +455,16 @@
 .gt-cta {
   width: 100%;
   min-height: 2.85rem;
-  border: 0;
-  border-radius: 0.85rem;
+  border-style: solid;
+  border-width: var(--landing-button-outline-width, 0);
+  border-color: var(--landing-button-outline-color, transparent);
+  border-radius: var(--landing-button-radius, 0.85rem);
   background: var(--landing-button, var(--gt-accent));
-  color: var(--landing-on-button, var(--gt-on-accent));
-  font-size: 0.95rem;
+  color: var(--landing-button-text, var(--landing-on-button, var(--gt-on-accent)));
+  font-family: var(--landing-button-font, var(--landing-font-body));
+  font-size: var(--landing-button-size, 0.95rem);
   font-weight: 750;
+  box-shadow: var(--landing-button-shadow, unset);
   transition: filter 0.15s ease, transform 0.15s ease;
 }
 
@@ -461,12 +490,12 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gt-accent);
+  color: var(--gt-accent-text, var(--landing-accent-text));
 }
 
 .gt-about-lead {
   margin: 0 0 0.85rem;
-  font-size: 1rem;
+  font-size: var(--landing-h2-size, 1rem);
   font-weight: 700;
   line-height: 1.45;
   color: var(--gt-ink);
@@ -474,10 +503,11 @@
 
 .gt-about-body {
   margin: 0;
+  font-size: var(--landing-body-size, 0.95rem);
   white-space: pre-wrap;
   font-size: 0.95rem;
   line-height: 1.7;
-  color: color-mix(in srgb, var(--gt-ink) 78%, #6b7280);
+  color: color-mix(in srgb, var(--gt-ink) 78%, var(--gt-muted));
 }
 
 .gt-mobile-footer-block {

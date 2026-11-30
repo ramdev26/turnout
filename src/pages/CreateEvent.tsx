@@ -23,7 +23,7 @@ import { Event, EventCustomization, OrganizerPaidEventReadiness, Ticket as Event
 import { api, toApiUrl } from '../api/client';
 import { BannerUploadSquare } from '../components/ui/BannerUploadSquare';
 import { EventLocationFields } from '../components/ui/EventLocationFields';
-import { type LandingDesignValue } from '../components/organizer/LandingCustomizer';
+import { type LandingDesignValue } from '../themes/landingDesign.types';
 import { LandingDesignDock } from '../components/organizer/LandingDesignDock';
 import { EventLandingLivePreview } from '../components/organizer/EventLandingLivePreview';
 import { PaidEventPayoutReminder, PaidEventSetupGate } from '../components/organizer/PaidEventSetupGate';
