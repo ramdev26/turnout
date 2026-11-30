@@ -108,12 +108,12 @@ function hasEventCategory(customization: LandingCustomizationInput): boolean {
  */
 export function needsLegacyLandingMigration(
   customization: LandingCustomizationInput,
-  templateId?: string | null
+  _templateId?: string | null
 ): boolean {
+  // Only legacy themeIds or missing eventCategory. Primary-colour detection runs
+  // inside migrateLegacyCustomization once migration is triggered — never alone.
   if (isLegacyThemeId(customization?.themeId)) return true;
   if (!hasEventCategory(customization)) return true;
-  // Detectable via primary heuristic on Showcase / unknown template only.
-  if (detectLegacyLandingThemeId(customization, templateId)) return true;
   return false;
 }
 

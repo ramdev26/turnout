@@ -104,17 +104,16 @@ function detect_legacy_theme_id(array $customization, array $legacyOverrides, ?s
  * @param array<string, mixed> $customization
  * @param array<string, array<string, string>> $legacyOverrides
  */
-function needs_migration(array $customization, array $legacyOverrides, ?string $templateId = null): bool
+function needs_migration(array $customization, array $legacyOverrides, ?string $_templateId = null): bool
 {
+    // Only legacy themeIds or missing eventCategory. Primary-colour detection runs
+    // inside migrate_customization once migration is triggered — never alone.
     $themeId = $customization['themeId'] ?? null;
     if (is_string($themeId) && isset($legacyOverrides[$themeId])) {
         return true;
     }
     $category = trim((string) ($customization['eventCategory'] ?? ''));
-    if ($category === '') {
-        return true;
-    }
-    return detect_legacy_theme_id($customization, $legacyOverrides, $templateId) !== null;
+    return $category === '';
 }
 
 /**
