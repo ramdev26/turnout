@@ -118,22 +118,64 @@ function assert(cond, msg) {
   assert(hue !== null && primaryHue !== null, 'accent/primary hues parse');
   let hueDelta = Math.abs(hue - primaryHue);
   if (hueDelta > 180) hueDelta = 360 - hueDelta;
-  assert(hueDelta <= 40, `accent stays purple-family (got ${accent}, hue Δ ${hueDelta.toFixed(1)}°)`);
+  assert(hueDelta <= 15, `accent stays purple-family (got ${accent}, hue Δ ${hueDelta.toFixed(1)}°)`);
   assert((contrastRatio(accent, page) ?? 0) >= 4.5, `accent vs page ${(contrastRatio(accent, page) ?? 0).toFixed(2)}:1`);
   assert((contrastRatio(accent, surface) ?? 0) >= 4.5, `accent vs surface`);
-  assert((contrastRatio(accent, surfaceMuted) ?? 0) >= 4.5, `accent vs surfaceMuted`);
-  assert((contrastRatio(accent, chip) ?? 0) >= 4.5, `accent vs chip`);
-  // Lighter purple than raw primary when primary fails on the dark surfaces.
+  // Same page/surface: muted/chip may match; hue must stay on brand either way.
+  const { relativeLuminance } = await import('../src/themes/color.ts');
   const primaryOk =
     (contrastRatio('#a063e4', page) ?? 0) >= 4.5 &&
     (contrastRatio('#a063e4', surface) ?? 0) >= 4.5 &&
     (contrastRatio('#a063e4', surfaceMuted) ?? 0) >= 4.5 &&
     (contrastRatio('#a063e4', chip) ?? 0) >= 4.5;
   if (!primaryOk) {
-    const { relativeLuminance } = await import('../src/themes/color.ts');
     assert(
       (relativeLuminance(accent) ?? 0) > (relativeLuminance('#a063e4') ?? 1),
       `accent is lighter purple than primary (got ${accent})`
+    );
+  }
+}
+
+// Far-apart surfaces (christmas-party style): do not wash accent into unreadable grey.
+{
+  const { resolveLandingDesign, contrastWarningSummary } = await import('../src/themes/landingTokens.ts');
+  const { contrastRatio, hexHueDegrees } = await import('../src/themes/color.ts');
+  const design = resolveLandingDesign(
+    {
+      primaryColor: '#a063e4',
+      secondaryColor: '#eab308',
+      displayMode: 'dark',
+      eventCategory: 'default',
+      themeId: 'minimal',
+      pageBackgroundColor: '#18032c',
+      surfaceColor: '#18032c',
+      surfaceMutedColor: '#b8b8b8',
+    },
+    'template-2'
+  );
+  const accent = design.tokens.accentText.toLowerCase();
+  const page = design.tokens.pageBgSolid;
+  const hue = hexHueDegrees(accent);
+  const primaryHue = hexHueDegrees('#a063e4');
+  assert(hue !== null && primaryHue !== null, 'christmas accent hues parse');
+  let hueDelta = Math.abs(hue - primaryHue);
+  if (hueDelta > 180) hueDelta = 360 - hueDelta;
+  assert(hueDelta <= 15, `christmas accent keeps brand hue (got ${accent}, Δ ${hueDelta.toFixed(1)}°)`);
+  assert(accent !== '#8e8697', `christmas accent is not washed grey (got ${accent})`);
+  assert((contrastRatio(accent, page) ?? 0) >= 4.5, `christmas accent vs page ${(contrastRatio(accent, page) ?? 0).toFixed(2)}:1`);
+  const { opaqueColorOver } = await import('../src/themes/color.ts');
+  const mutedSolid = opaqueColorOver(design.tokens.surfaceMuted, page) || '#b8b8b8';
+  const mutedFail = (contrastRatio(accent, mutedSolid) ?? 0) < 4.5;
+  // Prefer page-readable purple + warning when muted surface is too light.
+  if (mutedFail) {
+    const hasTicketWarn = design.contrastWarnings.some(
+      (w) => w.message.includes('Ticket rows are too light')
+    );
+    assert(hasTicketWarn, 'christmas case warns that ticket rows are too light');
+    const summary = contrastWarningSummary(design.contrastWarnings);
+    assert(
+      summary === 'Ticket rows are too light for your accent and text colours',
+      `dock summary surfaces ticket-row warning (got ${summary})`
     );
   }
 }

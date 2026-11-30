@@ -335,7 +335,8 @@ export function LandingDesignDock({
 
         <TemplatePicker templateId={design.templateId} onSelect={selectTemplate} />
 
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Below xl (~1280) keep 3-up / 2 rows so values stay readable with the sidebar offset. */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           <div className="relative col-span-1">
             <Segment
               icon={<span className="text-[10px] font-bold" style={{ color: TEXT_MUTED }}>Aa</span>}

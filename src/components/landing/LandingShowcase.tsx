@@ -310,7 +310,7 @@ function ShowcaseTickets({
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
                   style={{
                     background: 'var(--showcase-accent-soft)',
-                    color: 'var(--landing-icon, var(--showcase-accent))',
+                    color: 'var(--landing-icon, var(--landing-accent-text))',
                   }}
                 >
                   <Ticket className="h-4 w-4" />
@@ -446,7 +446,7 @@ function ShowcaseCheckout({
               <span className="font-semibold" style={{ color: 'var(--landing-text)' }}>
                 Total
               </span>
-              <span className="landing-display text-2xl" style={{ color: 'var(--showcase-accent-text, var(--landing-accent-text))' }}>
+              <span className="landing-display text-2xl" style={{ color: 'var(--landing-accent-text)' }}>
                 {totalAmount <= 0 ? 'Free' : formatLKRWhole(totalAmount)}
               </span>
             </div>
@@ -522,7 +522,7 @@ function ShowcaseTicketPulse({ tickets, onReserve }: { tickets: EventTicket[]; o
           <Flame className="h-3 w-3" />
           Live availability
         </span>
-        <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--showcase-accent-text, var(--landing-accent-text))' }}>
+        <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--landing-accent-text)' }}>
           {pulse.percentSold}% claimed
         </span>
       </div>
@@ -573,7 +573,7 @@ function ShowcaseTicketPulse({ tickets, onReserve }: { tickets: EventTicket[]; o
 
       {pulse.lowStock.length > 0 ? (
         <div className="mt-4 rounded-lg border px-3 py-2.5" style={{ borderColor: 'var(--showcase-border)', background: 'var(--showcase-card-muted)' }}>
-          <p className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--showcase-accent-text, var(--landing-accent-text))' }}>
+          <p className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--landing-accent-text)' }}>
             <TrendingUp className="h-3.5 w-3.5" />
             Almost gone
           </p>
@@ -620,7 +620,7 @@ function ShowcaseFooter({ event }: { event: Event }) {
       <div className="landing-showcase-footer-inner">
         <p className="text-xs sm:text-sm" style={{ color: 'var(--landing-text-muted)' }}>
           Powered by{' '}
-          <span className="font-semibold" style={{ color: 'var(--showcase-accent-text, var(--landing-accent-text))' }}>
+          <span className="font-semibold" style={{ color: 'var(--landing-accent-text)' }}>
             {brand.name}
           </span>{' '}
           © {year}

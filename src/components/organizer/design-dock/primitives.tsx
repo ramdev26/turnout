@@ -453,7 +453,8 @@ export function Segment({
         {label}
       </span>
       <span className="ml-auto flex min-w-0 items-center gap-1">
-        <span className="truncate text-sm" style={{ color: TEXT_MUTED }}>
+        {/* Value can truncate in 6-col; keep readable from sm–xl (3-col) and show fully at xl+. */}
+        <span className="max-w-[5.5rem] truncate text-sm xl:max-w-none" style={{ color: TEXT_MUTED }} title={value}>
           {value}
         </span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0" style={{ color: TEXT_MUTED }} />

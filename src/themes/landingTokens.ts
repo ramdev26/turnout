@@ -354,7 +354,8 @@ function pushWarning(
   token: string,
   fg: string,
   bg: string,
-  min: number
+  min: number,
+  message?: string
 ): void {
   const ratio = contrastRatio(fg, bg);
   if (ratio === null || ratio >= min) return;
@@ -364,8 +365,61 @@ function pushWarning(
     bg,
     ratio,
     min,
-    message: `Low contrast ${ratio.toFixed(1)}:1, hard to read`,
+    message: message ?? `Low contrast ${ratio.toFixed(1)}:1, hard to read`,
   });
+}
+
+const TICKET_ROW_CONTRAST_MSG =
+  'Ticket rows are too light for your accent and text colours';
+
+/**
+ * Adjust `fg` for readable contrast across reading surfaces without sequential
+ * wash-out: try ensureContrast against each background independently; if one
+ * adjusted colour passes all, use it. Otherwise keep page-adjusted colour and
+ * report the surfaces that still fail.
+ */
+function resolveReadableOnSurfaces(
+  fg: string,
+  surfaces: readonly { token: string; bg: string }[],
+  min: number,
+  opts?: { brandHue?: string; hueDegrees?: number }
+): { color: string; failed: { token: string; bg: string }[] } {
+  if (!surfaces.length) return { color: fg, failed: [] };
+
+  const hueOk = (candidate: string) =>
+    !opts?.brandHue || huesWithinDegrees(opts.brandHue, candidate, opts.hueDegrees ?? 15);
+
+  const passesAll = (candidate: string) =>
+    surfaces.every((s) => (contrastRatio(candidate, s.bg) ?? 0) >= min) && hueOk(candidate);
+
+  if (passesAll(fg)) return { color: fg, failed: [] };
+
+  for (const surface of surfaces) {
+    const adjusted = ensureContrast(fg, surface.bg, min);
+    if (passesAll(adjusted)) return { color: adjusted, failed: [] };
+  }
+
+  const page = surfaces[0];
+  let pageAdjusted = ensureContrast(fg, page.bg, min);
+  if (!hueOk(pageAdjusted) && opts?.brandHue) {
+    pageAdjusted = ensureContrast(opts.brandHue, page.bg, min);
+    if (!hueOk(pageAdjusted)) pageAdjusted = opts.brandHue;
+  }
+
+  const failed = surfaces.filter((s) => (contrastRatio(pageAdjusted, s.bg) ?? 0) < min);
+  return { color: pageAdjusted, failed };
+}
+
+function pushTicketRowFailures(
+  warnings: ContrastWarning[],
+  fg: string,
+  failed: readonly { token: string; bg: string }[],
+  min: number
+): void {
+  for (const item of failed) {
+    if (item.token !== 'surfaceColor' && item.token !== 'surfaceMutedColor') continue;
+    pushWarning(warnings, item.token, fg, item.bg, min, TICKET_ROW_CONTRAST_MSG);
+  }
 }
 
 /**
@@ -737,37 +791,29 @@ export function resolveLandingDesign(
   const footerBg = footerBgColor || `color-mix(in srgb, ${surfaceBg} 55%, transparent)`;
   const buttonText = buttonTextColor || onButton;
 
-  // Defaults must pass against page, card surface, and muted surface (ticket rows).
-  const ensureOnReadingSurfaces = (fg: string, min: number) => {
-    let next = fg;
-    for (const bg of [pageBgSolid, surfaceSolid, surfaceMutedSolid]) {
-      if ((contrastRatio(next, bg) ?? 99) < min) next = ensureContrast(next, bg, min);
-    }
-    return next;
-  };
-
   // Tinted chip / featured-row solid (14% accent over surface) — accent text must pass here too.
   const accentChipBg =
     mixSrgbHex(accentReadable, surfaceSolid, 14) ||
     mixSrgbHex(primary, surfaceSolid, 14) ||
     surfaceSolid;
 
-  const ensureOnPageSurfaceAndChip = (fg: string, min: number) => {
-    let next = ensureOnReadingSurfaces(fg, min);
-    if ((contrastRatio(next, accentChipBg) ?? 99) < min) {
-      next = ensureContrast(next, accentChipBg, min);
-    }
-    return next;
-  };
+  const readingSurfaces = [
+    { token: 'page', bg: pageBgSolid },
+    { token: 'surfaceColor', bg: surfaceSolid },
+    { token: 'surfaceMutedColor', bg: surfaceMutedSolid },
+  ] as const;
+
+  const accentSurfaces = [
+    ...readingSurfaces,
+    { token: 'accentChipBg', bg: accentChipBg },
+  ] as const;
 
   const passesAccentText = (fg: string) =>
-    (contrastRatio(fg, pageBgSolid) ?? 0) >= 4.5 &&
-    (contrastRatio(fg, surfaceSolid) ?? 0) >= 4.5 &&
-    (contrastRatio(fg, surfaceMutedSolid) ?? 0) >= 4.5 &&
-    (contrastRatio(fg, accentChipBg) ?? 0) >= 4.5;
+    accentSurfaces.every((s) => (contrastRatio(fg, s.bg) ?? 0) >= 4.5);
 
   // Brand-first accent text: keep PRIMARY when it already passes. Only consider secondary when
-  // it is hue-similar (~40°) and not near-white/black. Otherwise push PRIMARY.
+  // it is hue-similar (~40°) and not near-white/black. Otherwise adjust PRIMARY per-surface
+  // (never sequential wash-out that greys out the brand hue).
   let accentText: string;
   if (passesAccentText(primary)) {
     accentText = primary;
@@ -779,11 +825,18 @@ export function resolveLandingDesign(
   ) {
     accentText = secondary;
   } else {
-    accentText = ensureOnPageSurfaceAndChip(primary, 4.5);
+    const accentResolved = resolveReadableOnSurfaces(primary, accentSurfaces, 4.5, {
+      brandHue: primary,
+      hueDegrees: 15,
+    });
+    accentText = accentResolved.color;
+    pushTicketRowFailures(contrastWarnings, accentText, accentResolved.failed, 4.5);
   }
 
-  const success = ensureOnReadingSurfaces('#16a34a', 4.5);
-  const danger = ensureOnReadingSurfaces('#dc2626', 4.5);
+  const successResolved = resolveReadableOnSurfaces('#16a34a', readingSurfaces, 4.5);
+  const dangerResolved = resolveReadableOnSurfaces('#dc2626', readingSurfaces, 4.5);
+  const success = successResolved.color;
+  const danger = dangerResolved.color;
 
   const iconTone = iconColor || accentReadable;
   const linkTone = linkColor || accentText;
@@ -808,9 +861,21 @@ export function resolveLandingDesign(
   let finalText = textColor;
   let finalHeading = heading;
   let finalMuted = textMuted;
-  if (!bodyTextColor) finalText = ensureOnReadingSurfaces(finalText, 4.5);
-  if (!headingColor) finalHeading = ensureOnReadingSurfaces(finalHeading, 3);
-  if (!mutedTextColor) finalMuted = ensureOnReadingSurfaces(finalMuted, 4.5);
+  if (!bodyTextColor) {
+    const textResolved = resolveReadableOnSurfaces(finalText, readingSurfaces, 4.5);
+    finalText = textResolved.color;
+    pushTicketRowFailures(contrastWarnings, finalText, textResolved.failed, 4.5);
+  }
+  if (!headingColor) {
+    const headingResolved = resolveReadableOnSurfaces(finalHeading, readingSurfaces, 3);
+    finalHeading = headingResolved.color;
+    pushTicketRowFailures(contrastWarnings, finalHeading, headingResolved.failed, 3);
+  }
+  if (!mutedTextColor) {
+    const mutedResolved = resolveReadableOnSurfaces(finalMuted, readingSurfaces, 4.5);
+    finalMuted = mutedResolved.color;
+    pushTicketRowFailures(contrastWarnings, finalMuted, mutedResolved.failed, 4.5);
+  }
 
   const h2Tone = h2Color || finalMuted || finalHeading;
   const h3Tone = h3Color || finalMuted || finalHeading;
@@ -958,6 +1023,9 @@ export function resolveLandingDesign(
 
 /** Human summary for dock / save: unique colour roles with contrast issues. */
 export function contrastWarningSummary(warnings: readonly ContrastWarning[]): string | null {
+  if (!warnings.length) return null;
+  const ticketRow = warnings.find((w) => w.message === TICKET_ROW_CONTRAST_MSG);
+  if (ticketRow) return TICKET_ROW_CONTRAST_MSG;
   const unique = new Set(
     warnings.map((w) => w.token.replace(/:surface$/, '').replace(/:.*$/, ''))
   );

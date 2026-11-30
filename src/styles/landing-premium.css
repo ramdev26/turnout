@@ -466,7 +466,7 @@
 }
 
 .landing-icon {
-  color: var(--landing-icon, var(--showcase-accent, var(--primary)));
+  color: var(--landing-icon, var(--landing-accent-text, var(--primary)));
 }
 
 @media (min-width: 768px) {

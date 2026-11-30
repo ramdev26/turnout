@@ -224,7 +224,7 @@ export function TicketPriceDisplay({
       <div className="flex flex-wrap items-baseline gap-2">
         <span
           className={`landing-display ${sizeClass}`}
-          style={{ color: 'var(--landing-accent-text, var(--showcase-accent-text, var(--primary)))' }}
+          style={{ color: 'var(--landing-accent-text)' }}
         >
           {formatLKRWhole(ticketEffectivePrice(ticket))}
         </span>
@@ -629,7 +629,7 @@ export function TicketsList({
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
                   style={{
                     background: 'var(--showcase-accent-soft)',
-                    color: 'var(--landing-icon, var(--showcase-accent))',
+                    color: 'var(--landing-icon, var(--landing-accent-text))',
                   }}
                 >
                   <Ticket className="landing-icon h-4 w-4" />
@@ -784,7 +784,7 @@ export function CheckoutPanel({
 function TrustRow({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
     <p className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--landing-text-muted)' }}>
-      <span style={{ color: 'var(--showcase-accent)' }}>{icon}</span>
+      <span style={{ color: 'var(--landing-icon, var(--landing-accent-text))' }}>{icon}</span>
       {text}
     </p>
   );
@@ -799,7 +799,7 @@ export function LandingFooter({ event }: { event: Event }) {
       <div className="landing-showcase-footer-inner">
         <p className="text-xs sm:text-sm" style={{ color: 'var(--landing-text-muted)' }}>
           Powered by{' '}
-          <span className="font-semibold" style={{ color: 'var(--showcase-accent)' }}>
+          <span className="font-semibold" style={{ color: 'var(--landing-accent-text)' }}>
             {brand.name}
           </span>{' '}
           © {year}
