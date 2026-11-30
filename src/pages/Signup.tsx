@@ -9,14 +9,45 @@ import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { FlowAlert, FlowButton, FlowInput, FlowLabel } from '../components/flow/FlowPrimitives';
 import { APP_FLOW_UI } from '../components/flow/FlowPrimitives';
 import { useEmailDeliverability } from '../hooks/useEmailDeliverability';
+import { LEGAL_PATHS, ORGANISER_AGREEMENT_VERSION } from '../legal/versions';
 
 const schema = z.object({
   displayName: z.string().min(2, 'Name is required'),
   email: z.string().email('Enter a valid email'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  acceptedOrganizerAgreement: z
+    .boolean()
+    .refine((v) => v === true, {
+      message: 'Please agree to the Organiser Agreement, Terms, Privacy Policy and Refund Policy.',
+    }),
 });
 
 type FormValues = z.infer<typeof schema>;
+
+function LegalLinks() {
+  const ui = APP_FLOW_UI;
+  const linkClass = 'font-semibold underline underline-offset-2 hover:opacity-90';
+  const linkStyle = { color: ui.accent };
+  return (
+    <>
+      <Link to={LEGAL_PATHS.organiserAgreement} target="_blank" rel="noreferrer" className={linkClass} style={linkStyle}>
+        Organiser Agreement
+      </Link>
+      {', '}
+      <Link to={LEGAL_PATHS.terms} target="_blank" rel="noreferrer" className={linkClass} style={linkStyle}>
+        Terms
+      </Link>
+      {', '}
+      <Link to={LEGAL_PATHS.privacy} target="_blank" rel="noreferrer" className={linkClass} style={linkStyle}>
+        Privacy Policy
+      </Link>
+      {' and '}
+      <Link to={LEGAL_PATHS.refund} target="_blank" rel="noreferrer" className={linkClass} style={linkStyle}>
+        Refund Policy
+      </Link>
+    </>
+  );
+}
 
 export const Signup: React.FC = () => {
   const navigate = useNavigate();
@@ -29,9 +60,13 @@ export const Signup: React.FC = () => {
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { acceptedOrganizerAgreement: false },
+  });
 
   const emailValue = watch('email') || '';
+  const acceptedAgreement = watch('acceptedOrganizerAgreement') === true;
   const emailCheck = useEmailDeliverability(emailValue);
 
   const onSubmit = async (values: FormValues) => {
@@ -48,7 +83,13 @@ export const Signup: React.FC = () => {
         email?: string;
         message?: string;
         error?: string;
-      }>('/api/auth/register', values);
+      }>('/api/auth/register', {
+        displayName: values.displayName,
+        email: values.email,
+        password: values.password,
+        acceptedOrganizerAgreement: true,
+        organizerAgreementVersion: ORGANISER_AGREEMENT_VERSION,
+      });
 
       if (res.requiresEmailVerification || res.ok) {
         const email = encodeURIComponent((res.email || values.email).trim().toLowerCase());
@@ -106,6 +147,20 @@ export const Signup: React.FC = () => {
           {errors.password?.message && <span className="text-xs text-red-600">{errors.password.message}</span>}
         </label>
 
+        <label className="flex items-start gap-3 rounded-xl border px-3 py-3" style={{ borderColor: ui.borderColor }}>
+          <input
+            type="checkbox"
+            className="mt-1 h-4 w-4 shrink-0 rounded border"
+            {...register('acceptedOrganizerAgreement')}
+          />
+          <span className="text-sm leading-6" style={{ color: ui.text }}>
+            I have read and agree to the Turnout <LegalLinks>.
+          </span>
+        </label>
+        {errors.acceptedOrganizerAgreement?.message && (
+          <span className="text-xs text-red-600">{errors.acceptedOrganizerAgreement.message}</span>
+        )}
+
         {serverError && <FlowAlert variant="error">{serverError}</FlowAlert>}
         <FlowButton
           type="submit"
@@ -119,7 +174,16 @@ export const Signup: React.FC = () => {
       <GoogleSignInButton
         role="organizer"
         label="Or sign up with Google"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !acceptedAgreement}
+        requireOrganizerAgreement
+        organizerAgreementAccepted={acceptedAgreement}
+        extraBody={{
+          acceptedOrganizerAgreement: true,
+          organizerAgreementVersion: ORGANISER_AGREEMENT_VERSION,
+        }}
+        onBlocked={() => {
+          setServerError('Please agree to the Organiser Agreement, Terms, Privacy Policy and Refund Policy before continuing with Google.');
+        }}
         onSuccess={() => {
           navigate('/dashboard', { replace: true });
         }}

@@ -21,6 +21,13 @@ type Props = {
   /** Optional label above the button divider context. */
   label?: string;
   disabled?: boolean;
+  /** Extra JSON fields merged into POST /api/auth/google (e.g. agreement acceptance). */
+  extraBody?: Record<string, unknown>;
+  /** When true, organizer Google signup requires agreement acceptance first. */
+  requireOrganizerAgreement?: boolean;
+  organizerAgreementAccepted?: boolean;
+  /** Called when Google is blocked because agreement is not accepted. */
+  onBlocked?: () => void;
 };
 
 type TokenClient = {
@@ -55,6 +62,10 @@ export const GoogleSignInButton: React.FC<Props> = ({
   onSuccess,
   label = 'Or continue with Google',
   disabled = false,
+  extraBody,
+  requireOrganizerAgreement = false,
+  organizerAgreementAccepted = false,
+  onBlocked,
 }) => {
   const ui = APP_FLOW_UI;
   const { setUser } = useAuthStore();
@@ -65,15 +76,29 @@ export const GoogleSignInButton: React.FC<Props> = ({
   const [error, setError] = useState<string | null>(null);
   const roleRef = useRef(role);
   roleRef.current = role;
+  const extraBodyRef = useRef(extraBody);
+  extraBodyRef.current = extraBody;
+  const requireAgreementRef = useRef(requireOrganizerAgreement);
+  requireAgreementRef.current = requireOrganizerAgreement;
+  const agreementAcceptedRef = useRef(organizerAgreementAccepted);
+  agreementAcceptedRef.current = organizerAgreementAccepted;
+  const onBlockedRef = useRef(onBlocked);
+  onBlockedRef.current = onBlocked;
 
   const finishWithAccessToken = async (accessToken: string) => {
     if (!accessToken || disabled) return;
+    if (requireAgreementRef.current && roleRef.current === 'organizer' && !agreementAcceptedRef.current) {
+      onBlockedRef.current?.();
+      setError('Please agree to the Organiser Agreement and policies before continuing.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const raw = await api.post<unknown>('/api/auth/google', {
         accessToken,
         role: roleRef.current,
+        ...(extraBodyRef.current || {}),
       });
       const res = parseAuthPayload(raw);
       persistAuthTokenFromResponse(res);
@@ -148,6 +173,11 @@ export const GoogleSignInButton: React.FC<Props> = ({
 
   const startGoogleSignIn = () => {
     if (disabled || busy || !tokenClientRef.current) return;
+    if (requireOrganizerAgreement && role === 'organizer' && !organizerAgreementAccepted) {
+      onBlocked?.();
+      setError('Please agree to the Organiser Agreement and policies before continuing.');
+      return;
+    }
     setError(null);
     setBusy(true);
     try {

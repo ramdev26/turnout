@@ -180,10 +180,12 @@ function normalize_google_auth_role(string $role): string {
 }
 
 /**
- * Find or create a user from a verified Google profile, then return user id.
+ * Find or create a user from a verified Google profile.
  * Links google_sub to an existing email account when roles match.
+ *
+ * @return array{userId:int,created:bool}
  */
-function find_or_create_user_from_google(PDO $pdo, array $google, string $role): int {
+function find_or_create_user_from_google(PDO $pdo, array $google, string $role): array {
   ensure_google_auth_columns($pdo);
   ensure_email_verification_support($pdo);
 
@@ -196,7 +198,10 @@ function find_or_create_user_from_google(PDO $pdo, array $google, string $role):
   $bySub->execute([$sub]);
   $row = $bySub->fetch();
   if (is_array($row)) {
-    return complete_google_user_login_row($pdo, $row, $role, $sub, $name);
+    return [
+      'userId' => complete_google_user_login_row($pdo, $row, $role, $sub, $name),
+      'created' => false,
+    ];
   }
 
   $byEmail = $pdo->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
@@ -237,7 +242,7 @@ function find_or_create_user_from_google(PDO $pdo, array $google, string $role):
     if (trim((string)($row['display_name'] ?? '')) === '' && $name !== '') {
       $pdo->prepare('UPDATE users SET display_name = ? WHERE id = ?')->execute([$name, $userId]);
     }
-    return $userId;
+    return ['userId' => $userId, 'created' => false];
   }
 
   // New account — Google email is already verified.
@@ -272,7 +277,7 @@ function find_or_create_user_from_google(PDO $pdo, array $google, string $role):
     }
   }
 
-  return $userId;
+  return ['userId' => $userId, 'created' => true];
 }
 
 /**
