@@ -154,7 +154,7 @@ export const Signup: React.FC = () => {
             {...register('acceptedOrganizerAgreement')}
           />
           <span className="text-sm leading-6" style={{ color: ui.text }}>
-            I have read and agree to the Turnout <LegalLinks>.
+            I have read and agree to the Turnout <LegalLinks />.
           </span>
         </label>
         {errors.acceptedOrganizerAgreement?.message && (
