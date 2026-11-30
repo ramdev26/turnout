@@ -1,5 +1,5 @@
 import { resolveTemplateDesignDefaults } from '../../../themes/templateDefaults';
-import type { LandingDesignValue } from '../LandingCustomizer';
+import type { LandingDesignValue } from '../../../themes/landingDesign.types';
 
 /** Every LandingDesignValue field that lives under the Advanced section. */
 export const ADVANCED_DESIGN_KEYS: readonly (keyof LandingDesignValue)[] = [

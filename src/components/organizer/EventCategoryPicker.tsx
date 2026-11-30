@@ -1,7 +1,7 @@
 import React from 'react';
 import { EVENT_CATEGORIES, resolveEventCategory } from '../../themes/eventCategories';
 import { cn } from '../../utils/cn';
-import type { LandingDesignValue } from './LandingCustomizer';
+import type { LandingDesignValue } from '../../themes/landingDesign.types';
 
 type EventCategoryPickerProps = {
   value: string | undefined;

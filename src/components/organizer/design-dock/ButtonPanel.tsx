@@ -1,4 +1,4 @@
-import type { LandingDesignValue } from '../LandingCustomizer';
+import type { LandingDesignValue } from '../../../themes/landingDesign.types';
 import { templateSupports } from './capabilities';
 import { ACTIVE_BG, ACTIVE_BORDER, ACTIVE_TEXT, BUTTON_SHADOWS, ROW_BORDER, TEXT, TEXT_MUTED, TEXT_SUBTLE } from './constants';
 import { ColorRow, FontSizeRow, Gated } from './primitives';

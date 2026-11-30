@@ -3,7 +3,7 @@ import {
   LANDING_DESIGN_OVERRIDE_RESET,
   isPulseFamilyTemplate,
   type LandingDesignValue,
-} from '../LandingCustomizer';
+} from '../../../themes/landingDesign.types';
 
 /** Reset colours/fonts/sizes to the selected template defaults. */
 export const applyTemplate = (

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { resolveLandingFontKey } from '../../../themes/landingFonts';
 import { cn } from '../../../utils/cn';
-import type { LandingDesignValue } from '../LandingCustomizer';
+import type { LandingDesignValue } from '../../../themes/landingDesign.types';
 import { fontSupportsBold, fontSupportsItalic, resolveRoleFontKey, templateSupports } from './capabilities';
 import { TEXT, TEXT_MUTED } from './constants';
 import { Gated, RoleFontPicker, RoleTypeBlock, SectionLabel, TypeStyleRow, FontSizeRow, type TypeStylePatch } from './primitives';

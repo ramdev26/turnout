@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import type { LandingDesignValue } from '../components/organizer/LandingCustomizer';
+import type { LandingDesignValue } from './landingDesign.types';
 import type { LandingStyle } from '../types';
 import { loadLandingFont, resolveLandingFont, resolveLandingFontKey } from './landingFonts';
 import { EVENT_THEMES, type CreateThemeUI, type EventThemeId } from './eventThemes';

@@ -1,4 +1,4 @@
-import type { LandingDesignValue } from '../components/organizer/LandingCustomizer';
+import type { LandingDesignValue } from '../themes/landingDesign.types';
 
 const DRAFT_KEY = 'turnout_create_event_draft_v1';
 

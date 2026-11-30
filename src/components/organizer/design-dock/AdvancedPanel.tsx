@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { cn } from '../../../utils/cn';
-import type { LandingDesignValue } from '../LandingCustomizer';
+import type { LandingDesignValue } from '../../../themes/landingDesign.types';
 import { hasAdvancedOverrides } from './advancedOverrides';
 import { templateSupports } from './capabilities';
 import { ButtonPanel } from './ButtonPanel';

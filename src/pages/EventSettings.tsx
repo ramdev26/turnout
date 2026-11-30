@@ -56,7 +56,7 @@ import {
   resolveEventLocationMode,
   resolveOnlinePlatform,
 } from '../utils/eventLocation';
-import { type LandingDesignValue } from '../components/organizer/LandingCustomizer';
+import { type LandingDesignValue } from '../themes/landingDesign.types';
 import { LandingDesignDock } from '../components/organizer/LandingDesignDock';
 import { EventCategoryPicker } from '../components/organizer/EventCategoryPicker';
 import { EventLandingLivePreview } from '../components/organizer/EventLandingLivePreview';

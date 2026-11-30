@@ -19,12 +19,13 @@ import {
 } from './color';
 import {
   EVENT_THEMES,
-  isEventThemeId,
-  isLegacyLandingCustomization,
   resolveEventTheme,
-  resolveLegacyEventTheme,
   type LandingCustomizationInput,
 } from './eventThemes';
+import {
+  migrateLegacyCustomization,
+  needsLegacyLandingMigration,
+} from './migrateLegacyLanding';
 
 /** Dock / CSS controls that map onto --landing-* tokens. */
 export type DesignControl =
@@ -266,6 +267,7 @@ export type ResolvedLandingDesign = {
   isDark: boolean;
   mode: LandingDisplayMode;
   style: LandingStyle;
+  /** Always false after Stage 4; kept for callers that still read the flag. */
   isLegacy: boolean;
   templateId: string | null | undefined;
   fonts: ResolvedLandingFonts;
@@ -323,69 +325,49 @@ function pushWarning(
 /**
  * Maps stored customization to what the public landing should render.
  * Missing design fields fall back to the selected template's defaults.
- * Decide legacy from the RAW input before calling this (eventCategory may be filled).
+ * Legacy neo-green/midnight/sunset (and pre-category events) are migrated to
+ * explicit colour overrides before defaults are applied.
  */
 export function normalizeLandingCustomization(
   customization: LandingCustomizationInput,
   templateId?: string | null
 ): NonNullable<LandingCustomizationInput> {
+  const migrated = needsLegacyLandingMigration(customization)
+    ? migrateLegacyCustomization(customization)
+    : { ...(customization ?? {}) };
+
   const category = resolveEventCategory(
-    isEventCategoryId(customization?.eventCategory) ? customization.eventCategory : 'default'
+    isEventCategoryId(migrated.eventCategory) ? migrated.eventCategory : 'default'
   );
   const defaults = resolveTemplateDesignDefaults(templateId);
-  const legacy = isLegacyLandingCustomization(customization);
-
-  if (legacy) {
-    const landingStyle = customization?.landingStyle;
-    return {
-      ...(customization ?? {}),
-      themeId: isEventThemeId(customization?.themeId) ? customization.themeId : 'minimal',
-      eventCategory: 'default',
-      primaryColor: storedHexColor(customization?.primaryColor) ?? defaults.primaryColor,
-      secondaryColor: storedHexColor(customization?.secondaryColor) ?? defaults.secondaryColor,
-      fontFamily: customization?.fontFamily?.trim()
-        ? resolveLandingFontKey(customization.fontFamily)
-        : defaults.fontFamily,
-      landingStyle:
-        landingStyle === 'minimal' || landingStyle === 'bold' || landingStyle === 'glass'
-          ? landingStyle
-          : defaults.landingStyle,
-      displayMode:
-        customization?.displayMode === 'light' ||
-        customization?.displayMode === 'dark' ||
-        customization?.displayMode === 'auto'
-          ? customization.displayMode
-          : defaults.displayMode,
-    };
-  }
 
   return {
-    ...(customization ?? {}),
+    ...migrated,
     themeId: 'minimal',
     eventCategory: category.id,
-    primaryColor: customization?.primaryColor ?? defaults.primaryColor,
-    secondaryColor: customization?.secondaryColor ?? defaults.secondaryColor,
-    fontFamily: customization?.fontFamily ?? defaults.fontFamily,
+    primaryColor: storedHexColor(migrated.primaryColor) ?? defaults.primaryColor,
+    secondaryColor: storedHexColor(migrated.secondaryColor) ?? defaults.secondaryColor,
+    fontFamily: migrated.fontFamily?.trim()
+      ? resolveLandingFontKey(migrated.fontFamily)
+      : defaults.fontFamily,
     landingStyle:
-      customization?.landingStyle === 'minimal' ||
-      customization?.landingStyle === 'bold' ||
-      customization?.landingStyle === 'glass'
-        ? customization.landingStyle
+      migrated.landingStyle === 'minimal' ||
+      migrated.landingStyle === 'bold' ||
+      migrated.landingStyle === 'glass'
+        ? migrated.landingStyle
         : defaults.landingStyle,
     displayMode:
-      customization?.displayMode === 'light' ||
-      customization?.displayMode === 'dark' ||
-      customization?.displayMode === 'auto'
-        ? customization.displayMode
+      migrated.displayMode === 'light' ||
+      migrated.displayMode === 'dark' ||
+      migrated.displayMode === 'auto'
+        ? migrated.displayMode
         : defaults.displayMode,
   };
 }
 
 function resolveModeAndTone(
   c: NonNullable<LandingCustomizationInput>,
-  templateId: string | null | undefined,
-  isLegacy: boolean,
-  raw: LandingCustomizationInput
+  templateId: string | null | undefined
 ): { mode: LandingDisplayMode; isDark: boolean } {
   const mode: LandingDisplayMode =
     c.displayMode === 'light' || c.displayMode === 'dark' ? c.displayMode : 'auto';
@@ -393,14 +375,11 @@ function resolveModeAndTone(
   if (mode === 'dark') return { mode, isDark: true };
   if (mode === 'light') return { mode, isDark: false };
 
-  // auto → template default (or legacy theme native tone)
+  // auto → template default, else minimal app tone
   const templateDefault = resolveTemplateDesignDefaults(templateId).displayMode;
   if (templateDefault === 'dark') return { mode, isDark: true };
   if (templateDefault === 'light') return { mode, isDark: false };
 
-  if (isLegacy) {
-    return { mode, isDark: resolveLegacyEventTheme(raw).ui.isDark };
-  }
   return { mode, isDark: EVENT_THEMES.minimal.ui.isDark };
 }
 
@@ -444,35 +423,11 @@ function generatedLightSurfaces(primary: string, secondary?: string): LandingSur
 
 function resolveLandingSurfaces(
   c: NonNullable<LandingCustomizationInput>,
-  isDark: boolean,
-  isLegacy: boolean,
-  raw: LandingCustomizationInput
+  isDark: boolean
 ): LandingSurfaces {
   const theme = resolveEventTheme(c);
   const primary = c.primaryColor || theme.primary;
   const secondary = c.secondaryColor || theme.secondary;
-
-  if (isLegacy) {
-    const legacyTheme = resolveLegacyEventTheme(raw);
-    const themeIsDark = legacyTheme.ui.isDark;
-    if (isDark === themeIsDark) {
-      const landing = legacyTheme.landing;
-      return {
-        isDark,
-        pageBg: landing.pageBg,
-        pageBgSolid: themeIsDark ? '#0f172a' : '#ecfdf5',
-        surfaceBg: landing.surfaceBg,
-        surfaceMutedBg: landing.surfaceMutedBg,
-        text: landing.text,
-        textMuted: landing.textMuted,
-        borderColor: landing.borderColor,
-        cardShadow: landing.cardShadow,
-        glassBg: themeIsDark ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255, 255, 255, 0.72)',
-        glassBorder: themeIsDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.65)',
-      };
-    }
-    return isDark ? generatedDarkSurfaces(primary, secondary) : generatedLightSurfaces(primary, secondary);
-  }
 
   const themeIsDark = theme.ui.isDark;
   const tinted = isDark ? generatedDarkSurfaces(primary, secondary) : generatedLightSurfaces(primary, secondary);
@@ -482,7 +437,7 @@ function resolveLandingSurfaces(
     return {
       ...tinted,
       // Prefer tinted page (brand-aware); keep text/border from theme landing for native tone.
-      pageBg: isDark ? tinted.pageBg : tinted.pageBg,
+      pageBg: tinted.pageBg,
       pageBgSolid: tinted.pageBgSolid,
       text: landing.text,
       textMuted: landing.textMuted,
@@ -646,19 +601,14 @@ export function resolveLandingDesign(
   customization: LandingCustomizationInput,
   templateId?: string | null
 ): ResolvedLandingDesign {
-  const isLegacy = isLegacyLandingCustomization(customization);
   const c = normalizeLandingCustomization(customization, templateId);
-  const { mode, isDark } = resolveModeAndTone(c, templateId, isLegacy, customization);
+  const { mode, isDark } = resolveModeAndTone(c, templateId);
   const style = resolveLandingStyle(c);
   const theme = resolveEventTheme(c);
   const primary = c.primaryColor || theme.primary;
   const secondary = c.secondaryColor || theme.secondary;
 
-  const surfaces = applyStyleOverrides(
-    style,
-    resolveLandingSurfaces(c, isDark, isLegacy, customization),
-    primary
-  );
+  const surfaces = applyStyleOverrides(style, resolveLandingSurfaces(c, isDark), primary);
 
   const pageBackgroundColor = storedHexColor(c.pageBackgroundColor);
   const pageBg = pageBackgroundColor || surfaces.pageBg;
@@ -867,7 +817,7 @@ export function resolveLandingDesign(
     isDark,
     mode,
     style,
-    isLegacy,
+    isLegacy: false,
     templateId,
     fonts,
     tokens,

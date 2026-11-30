@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-import { LANDING_LAYOUT_TEMPLATES, type LandingDesignValue } from '../LandingCustomizer';
+import { LANDING_LAYOUT_TEMPLATES, type LandingDesignValue } from '../../../themes/landingDesign.types';
 import { cn } from '../../../utils/cn';
 import { DOCK_BG, TEXT, TEXT_MUTED } from './constants';
 

@@ -7,7 +7,7 @@ import {
 } from '../../../themes/landingFonts';
 import { ensureContrast, isLightHex } from '../../../themes/color';
 import { resolveLandingDesign } from '../../../themes/landingTokens';
-import { LANDING_LAYOUT_TEMPLATES, type LandingDesignValue } from '../LandingCustomizer';
+import { LANDING_LAYOUT_TEMPLATES, type LandingDesignValue } from '../../../themes/landingDesign.types';
 import type { LandingDisplayMode, LandingStyle } from '../../../types';
 import { AdvancedPanel } from './AdvancedPanel';
 import { applyTemplate } from './applyTemplate';

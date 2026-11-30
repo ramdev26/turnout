@@ -1,5 +1,5 @@
 import { useCallback, useReducer, useRef } from 'react';
-import type { LandingDesignValue } from '../LandingCustomizer';
+import type { LandingDesignValue } from '../../../themes/landingDesign.types';
 
 export const MAX_DESIGN_HISTORY = 50;
 const COALESCE_WINDOW_MS = 800;
