@@ -68,7 +68,7 @@ export function LandingDesignDock({
   const { commit, undo, redo, canUndo, canRedo } = useDesignHistory(design, onDesignChange);
 
   const update = (patch: Partial<LandingDesignValue>, coalesceKey?: string) => {
-    commit({ ...design, ...patch }, coalesceKey ? { coalesceKey } : undefined);
+    commit((cur) => ({ ...cur, ...patch }), coalesceKey ? { coalesceKey } : undefined);
   };
 
   const toggle = (control: DockControl) => setOpen((cur) => (cur === control ? null : control));
@@ -149,22 +149,32 @@ export function LandingDesignDock({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const meta = e.metaKey || e.ctrlKey;
-      if (!meta) return;
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const t = e.target;
+      if (
+        t instanceof HTMLElement &&
+        (t.isContentEditable ||
+          t instanceof HTMLTextAreaElement ||
+          (t instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'color'].includes(t.type)))
+      ) {
+        return;
+      }
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) {
+        if (!canUndo) return;
         e.preventDefault();
         undo();
         return;
       }
       if ((key === 'z' && e.shiftKey) || key === 'y') {
+        if (!canRedo) return;
         e.preventDefault();
         redo();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
+  }, [undo, redo, canUndo, canRedo]);
 
   const warnings = useMemo(() => buildWarningMap(design), [design]);
   const resolved = useMemo(() => resolveLandingDesign(design, design.templateId), [design]);
