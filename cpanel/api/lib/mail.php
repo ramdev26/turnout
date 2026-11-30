@@ -578,6 +578,64 @@ function send_email_verification_email(PDO $pdo, string $toEmail, string $token,
   return send_email($toEmail, $subject, mail_turnout_layout('Verify your email', $inner), $pdo);
 }
 
+/** Platform ops inbox for new organizer signups (default admin@bigturnout.co). */
+function mail_admin_notify_address(): string {
+  $email = strtolower(trim((string)(getenv('ADMIN_NOTIFY_EMAIL') ?: 'admin@bigturnout.co')));
+  if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    return 'admin@bigturnout.co';
+  }
+  return $email;
+}
+
+/**
+ * Notify platform admin when a new organizer registers (email or Google).
+ * Failures must never block signup — callers should wrap in try/catch.
+ */
+function send_admin_new_organizer_registration_email(
+  PDO $pdo,
+  string $organizerEmail,
+  string $displayName = '',
+  string $signupMethod = 'email',
+  ?int $userId = null
+): bool {
+  $to = mail_admin_notify_address();
+  $orgEmail = strtolower(trim($organizerEmail));
+  if ($orgEmail === '' || !filter_var($orgEmail, FILTER_VALIDATE_EMAIL)) {
+    return false;
+  }
+
+  $name = trim($displayName);
+  $safeName = htmlspecialchars($name !== '' ? $name : '—', ENT_QUOTES, 'UTF-8');
+  $safeEmail = htmlspecialchars($orgEmail, ENT_QUOTES, 'UTF-8');
+  $methodLabel = strtolower(trim($signupMethod)) === 'google' ? 'Google' : 'Email & password';
+  $safeMethod = htmlspecialchars($methodLabel, ENT_QUOTES, 'UTF-8');
+  $when = htmlspecialchars(gmdate('Y-m-d H:i') . ' UTC', ENT_QUOTES, 'UTF-8');
+
+  $row = static function (string $label, string $value): string {
+    return '<tr>' .
+      '<td style="padding:8px 0;font-size:13px;color:#93b5b7;vertical-align:top;width:38%;">' .
+      htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</td>' .
+      '<td style="padding:8px 0;font-size:14px;color:#ffffff;font-weight:600;vertical-align:top;">' .
+      $value . '</td></tr>';
+  };
+
+  $inner =
+    '<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#e9f4ee;">A new organizer just signed up on Turnout.</p>' .
+    '<table width="100%" cellpadding="0" cellspacing="0" style="background:rgba(5,46,48,0.45);border-radius:10px;border:1px solid rgba(192,255,114,0.18);margin:0 0 18px;">' .
+    '<tr><td style="padding:14px 16px;">' .
+    '<table width="100%" cellpadding="0" cellspacing="0">' .
+    $row('Name', $safeName) .
+    $row('Email', $safeEmail) .
+    $row('Sign-up method', $safeMethod) .
+    ($userId !== null && $userId > 0 ? $row('User ID', htmlspecialchars((string)$userId, ENT_QUOTES, 'UTF-8')) : '') .
+    $row('Registered at', $when) .
+    '</table></td></tr></table>' .
+    '<p style="margin:0;font-size:13px;color:#93b5b7;line-height:1.5;">Open the admin dashboard to review or verify this organizer.</p>';
+
+  $subject = 'New organizer registration — ' . $orgEmail;
+  return send_email($to, $subject, mail_turnout_layout('New organizer registration', $inner), $pdo);
+}
+
 function send_organizer_team_invite_email(
   PDO $pdo,
   string $toEmail,
