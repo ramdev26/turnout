@@ -19,6 +19,7 @@ require __DIR__ . '/lib/bank_transfer.php';
 require __DIR__ . '/lib/user_migrations.php';
 require __DIR__ . '/lib/email_verification.php';
 require __DIR__ . '/lib/google_auth.php';
+require __DIR__ . '/lib/organizer_agreement.php';
 require __DIR__ . '/lib/super_admin.php';
 require __DIR__ . '/lib/admin_analytics.php';
 require __DIR__ . '/lib/core_schema.php';
@@ -1277,6 +1278,7 @@ run_boot_schema_guard('ensure_organizer_workspace_tables', static fn () => ensur
 run_boot_schema_guard('ensure_organizer_payment_tables', static fn () => ensure_organizer_payment_tables(db()));
 run_boot_schema_guard('ensure_event_reminders_table', static fn () => ensure_event_reminders_table(db()));
 run_boot_schema_guard('ensure_order_extra_fee_columns', static fn () => ensure_order_extra_fee_columns(db()));
+run_boot_schema_guard('ensure_organizer_agreement_acceptances_table', static fn () => ensure_organizer_agreement_acceptances_table(db()));
 enforce_write_request_integrity($path, $method);
 
 if ($path === '/health' && $method === 'GET') {
@@ -1644,6 +1646,7 @@ if ($path === '/auth/register' && $method === 'POST') {
   $email = require_deliverable_email((string)($body['email'] ?? ''));
   $password = (string)($body['password'] ?? '');
   $displayName = trim((string)($body['displayName'] ?? ''));
+  $agreement = require_organizer_agreement_acceptance($body);
 
   if (strlen($password) < 8) json_response(400, ['error' => 'password_too_short']);
   if ($displayName === '') $displayName = 'User';
@@ -1656,6 +1659,17 @@ if ($path === '/auth/register' && $method === 'POST') {
 
   $hash = password_hash($password, PASSWORD_DEFAULT);
   $result = register_user_pending_verification($pdo, $email, $hash, $displayName, 'organizer');
+
+  try {
+    record_organizer_agreement_acceptance(
+      $pdo,
+      (int)$result['userId'],
+      'email',
+      (string)$agreement['agreementVersion']
+    );
+  } catch (Throwable $e) {
+    error_log('[turnout] record organizer agreement: ' . $e->getMessage());
+  }
 
   json_response(201, [
     'ok' => true,
@@ -1800,7 +1814,45 @@ if ($path === '/auth/google' && $method === 'POST') {
   }
 
   ensure_google_auth_columns($pdo);
-  $userId = find_or_create_user_from_google($pdo, $google, $role);
+
+  // New organizer Google accounts require click-to-accept; existing logins do not.
+  $needsAgreement = false;
+  if ($role === 'organizer') {
+    $sub = (string)($google['sub'] ?? '');
+    $gEmail = (string)($google['email'] ?? '');
+    $existing = null;
+    if ($sub !== '') {
+      $q = $pdo->prepare('SELECT id FROM users WHERE google_sub = ? LIMIT 1');
+      $q->execute([$sub]);
+      $existing = $q->fetch();
+    }
+    if (!$existing && $gEmail !== '') {
+      $q = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+      $q->execute([$gEmail]);
+      $existing = $q->fetch();
+    }
+    $needsAgreement = !$existing;
+    if ($needsAgreement) {
+      require_organizer_agreement_acceptance($body);
+    }
+  }
+
+  $googleResult = find_or_create_user_from_google($pdo, $google, $role);
+  $userId = (int)$googleResult['userId'];
+  $created = !empty($googleResult['created']);
+
+  if ($created && $role === 'organizer') {
+    try {
+      $version = trim((string)(
+        $body['organizerAgreementVersion']
+          ?? $body['organiserAgreementVersion']
+          ?? organizer_agreement_current_version()
+      ));
+      record_organizer_agreement_acceptance($pdo, $userId, 'google', $version !== '' ? $version : null);
+    } catch (Throwable $e) {
+      error_log('[turnout] record organizer google agreement: ' . $e->getMessage());
+    }
+  }
 
   $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ? LIMIT 1');
   $stmt->execute([$userId]);
@@ -7789,6 +7841,13 @@ if (preg_match('#^/admin/organizers/(\\d+)$#', $path, $m) && $method === 'GET') 
     ];
   }
 
+  $agreementAcceptances = [];
+  try {
+    $agreementAcceptances = fetch_organizer_agreement_acceptances($pdo, $organizerId);
+  } catch (Throwable $e) {
+    error_log('[turnout] fetch organizer agreement acceptances: ' . $e->getMessage());
+  }
+
   json_response(200, [
     'user' => [
       'id' => (string)$user['id'],
@@ -7809,6 +7868,7 @@ if (preg_match('#^/admin/organizers/(\\d+)$#', $path, $m) && $method === 'GET') 
     ],
     'events' => $events,
     'payouts' => $payouts,
+    'agreementAcceptances' => $agreementAcceptances,
   ]);
 }
 

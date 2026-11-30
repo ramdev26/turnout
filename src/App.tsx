@@ -15,6 +15,7 @@ import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
 import { Signup } from './pages/Signup';
 import { VerifyEmail } from './pages/VerifyEmail';
+import { LegalDocumentPage } from './pages/LegalDocumentPage';
 import { api } from './api/client';
 import { parseAuthPayload } from './api/authResponse';
 import { clearAuthToken, getAuthToken } from './api/authToken';
@@ -510,6 +511,13 @@ export default function App() {
             }
           />
           <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/legal/:docSlug" element={<LegalDocumentPage />} />
+          <Route path="/organiser-agreement" element={<Navigate to="/legal/organiser-agreement" replace />} />
+          <Route path="/organizer-agreement" element={<Navigate to="/legal/organiser-agreement" replace />} />
+          <Route path="/terms" element={<Navigate to="/legal/terms" replace />} />
+          <Route path="/privacy" element={<Navigate to="/legal/privacy" replace />} />
+          <Route path="/refund" element={<Navigate to="/legal/refund" replace />} />
+          <Route path="/refund-policy" element={<Navigate to="/legal/refund" replace />} />
           <Route
             path="/reset-password"
             element={
