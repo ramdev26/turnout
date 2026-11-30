@@ -66,14 +66,25 @@ function pick_hex($current, string $fallback): string
     return is_hex6(is_string($current) ? $current : null) ? $current : $fallback;
 }
 
+/** Primary-colour heuristic only for Showcase (template-2) or missing template. */
+function allow_primary_heuristic(?string $templateId): bool
+{
+    return $templateId === null || $templateId === '' || $templateId === 'template-2';
+}
+
 /**
+ * @param array<string, mixed> $customization
  * @param array<string, array<string, string>> $legacyOverrides
  */
-function detect_legacy_theme_id(array $customization, array $legacyOverrides): ?string
+function detect_legacy_theme_id(array $customization, array $legacyOverrides, ?string $templateId = null): ?string
 {
     $themeId = $customization['themeId'] ?? null;
     if (is_string($themeId) && isset($legacyOverrides[$themeId])) {
         return $themeId;
+    }
+
+    if (!allow_primary_heuristic($templateId)) {
+        return null;
     }
 
     $primary = strtolower(trim((string) ($customization['primaryColor'] ?? '')));
@@ -90,24 +101,29 @@ function detect_legacy_theme_id(array $customization, array $legacyOverrides): ?
 }
 
 /**
+ * @param array<string, mixed> $customization
  * @param array<string, array<string, string>> $legacyOverrides
  */
-function needs_migration(array $customization, array $legacyOverrides): bool
+function needs_migration(array $customization, array $legacyOverrides, ?string $templateId = null): bool
 {
     $themeId = $customization['themeId'] ?? null;
     if (is_string($themeId) && isset($legacyOverrides[$themeId])) {
         return true;
     }
     $category = trim((string) ($customization['eventCategory'] ?? ''));
-    return $category === '';
+    if ($category === '') {
+        return true;
+    }
+    return detect_legacy_theme_id($customization, $legacyOverrides, $templateId) !== null;
 }
 
 /**
+ * @param array<string, mixed> $customization
  * @param array<string, array<string, string>> $legacyOverrides
  */
-function migrate_customization(array $customization, array $legacyOverrides): array
+function migrate_customization(array $customization, array $legacyOverrides, ?string $templateId = null): array
 {
-    $detected = detect_legacy_theme_id($customization, $legacyOverrides);
+    $detected = detect_legacy_theme_id($customization, $legacyOverrides, $templateId);
 
     if ($detected !== null) {
         $look = $legacyOverrides[$detected];
@@ -138,8 +154,8 @@ function migrate_customization(array $customization, array $legacyOverrides): ar
 
 $pdo = db();
 
-// customization JSON lives on events.customization_json.
-$stmt = $pdo->query('SELECT id, slug, customization_json FROM events');
+// customization JSON + template_id (primary heuristic is Showcase-only).
+$stmt = $pdo->query('SELECT id, slug, template_id, customization_json FROM events');
 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $scanned = 0;
@@ -162,17 +178,19 @@ foreach ($rows as $row) {
         $customization = $decoded;
     }
 
-    if (!needs_migration($customization, $LEGACY_OVERRIDES)) {
+    $templateId = isset($row['template_id']) ? (string) $row['template_id'] : null;
+
+    if (!needs_migration($customization, $LEGACY_OVERRIDES, $templateId)) {
         continue;
     }
 
-    $next = migrate_customization($customization, $LEGACY_OVERRIDES);
+    $next = migrate_customization($customization, $LEGACY_OVERRIDES, $templateId);
     if ($next == $customization) {
         continue;
     }
 
     $wouldUpdate++;
-    $themeHint = detect_legacy_theme_id($customization, $LEGACY_OVERRIDES) ?? 'category-only';
+    $themeHint = detect_legacy_theme_id($customization, $LEGACY_OVERRIDES, $templateId) ?? 'category-only';
     $label = $row['slug'] ?: $row['id'];
     echo ($apply ? 'UPDATE' : 'DRY') . " {$label} ({$themeHint})\n";
 

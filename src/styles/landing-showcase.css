@@ -1,11 +1,15 @@
 /* Showcase landing layout — all colours from --primary / --landing-* tokens */
 
 .landing-showcase {
-  --showcase-accent: var(--landing-accent-readable, var(--primary));
+  --showcase-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --showcase-accent-soft: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
   --showcase-card: var(--landing-surface);
   --showcase-card-muted: var(--landing-surface-muted);
   --showcase-border: var(--landing-border);
+  --showcase-page-bg: var(--landing-page-bg);
+  --showcase-page-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg));
+  --showcase-body-font: var(--landing-body-font, var(--landing-font-body));
+  --showcase-icon: var(--landing-icon, var(--showcase-accent));
 }
 
 .landing-showcase > *:not(.landing-showcase-header) {

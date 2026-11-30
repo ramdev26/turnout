@@ -120,6 +120,69 @@ export function isLightHex(hex: string): boolean {
   return lum !== null && lum >= 0.62;
 }
 
+function toHex({ r, g, b }: Rgb): string {
+  return `#${[r, g, b].map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Resolve CSS `color-mix(in srgb, a P%, b)` to an opaque #RRGGBB.
+ * `percentA` is the percentage of colour `a` (0–100).
+ */
+export function mixSrgbHex(a: string, b: string, percentA: number): string | null {
+  const ca = parseHex(a);
+  const cb = parseHex(b);
+  if (!ca || !cb) return null;
+  const t = Math.max(0, Math.min(100, percentA)) / 100;
+  return toHex({
+    r: Math.round(ca.r * t + cb.r * (1 - t)),
+    g: Math.round(ca.g * t + cb.g * (1 - t)),
+    b: Math.round(ca.b * t + cb.b * (1 - t)),
+  });
+}
+
+/** Parse `rgba(r,g,b,a)` / `rgb(r,g,b)` into channels + alpha (0–1). */
+export function parseCssRgb(value: string): (Rgb & { a: number }) | null {
+  const m = value
+    .trim()
+    .match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (!m) return null;
+  return {
+    r: Math.round(Number(m[1])),
+    g: Math.round(Number(m[2])),
+    b: Math.round(Number(m[3])),
+    a: m[4] === undefined ? 1 : Number(m[4]),
+  };
+}
+
+/** Composite a (possibly translucent) CSS colour over an opaque hex background. */
+export function opaqueColorOver(fg: string, bgHex: string): string | null {
+  const bg = parseHex(bgHex);
+  if (!bg) return null;
+  const hexFg = parseHex(fg);
+  if (hexFg) return toHex(hexFg);
+  const rgba = parseCssRgb(fg);
+  if (!rgba) return null;
+  const a = Math.max(0, Math.min(1, rgba.a));
+  return toHex({
+    r: Math.round(rgba.r * a + bg.r * (1 - a)),
+    g: Math.round(rgba.g * a + bg.g * (1 - a)),
+    b: Math.round(rgba.b * a + bg.b * (1 - a)),
+  });
+}
+
+/**
+ * Worst-case solid for contrast against a gradient:
+ * dark pages → lightest stop; light pages → darkest stop.
+ */
+export function worstCaseSolid(isDark: boolean, stops: readonly string[], fallback: string): string {
+  const parsed = stops
+    .map((s) => ({ hex: s, lum: relativeLuminance(s) }))
+    .filter((s): s is { hex: string; lum: number } => s.lum !== null);
+  if (!parsed.length) return fallback;
+  parsed.sort((a, b) => a.lum - b.lum);
+  return isDark ? parsed[parsed.length - 1].hex : parsed[0].hex;
+}
+
 /** Lighter companion for custom primary picks (#RRGGBB). */
 export function companionSecondaryColor(primaryHex: string): string {
   const rgb = parseHex(primaryHex);

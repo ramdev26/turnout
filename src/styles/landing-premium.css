@@ -10,11 +10,12 @@
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
   max-width: 100vw;
-  --showcase-accent: var(--landing-accent-readable, var(--primary));
+  --showcase-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --showcase-accent-soft: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
   --showcase-card: var(--landing-surface);
   --showcase-card-muted: var(--landing-surface-muted);
   --showcase-border: var(--landing-border);
+  --showcase-link: var(--landing-link, var(--showcase-accent));
 }
 
 .landing-page::before {
@@ -396,7 +397,7 @@
 }
 
 .landing-checkout-footer {
-  box-shadow: 0 -10px 28px color-mix(in srgb, var(--landing-page-bg, #000) 18%, transparent);
+  box-shadow: 0 -10px 28px color-mix(in srgb, var(--landing-page-bg-solid, #000) 18%, transparent);
 }
 
 .landing-checkout-confirm {

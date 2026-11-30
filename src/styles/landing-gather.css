@@ -6,7 +6,7 @@
   --gt-line: var(--landing-border, color-mix(in srgb, var(--primary) 18%, #e5e7eb));
   --gt-soft: var(--landing-surface-muted, color-mix(in srgb, var(--primary) 10%, #ffffff));
   --gt-card: var(--landing-surface, color-mix(in srgb, var(--primary) 8%, rgba(255, 255, 255, 0.72)));
-  --gt-accent: var(--landing-accent-readable, var(--primary));
+  --gt-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --gt-on-accent: var(--landing-on-primary, #ffffff);
   --gt-link: var(--landing-link, var(--gt-accent));
   --gt-icon: var(--landing-icon, var(--gt-accent));
@@ -16,6 +16,10 @@
   --gt-h2-mobile: var(--landing-h2-size-mobile, 1.1rem);
   --gt-body: var(--landing-body-size, 1rem);
   --gt-body-mobile: var(--landing-body-size-mobile, 0.9375rem);
+  --gt-page-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg));
+  --gt-p-color: var(--landing-p-color, var(--landing-text));
+  --gt-h1-color: var(--landing-h1-color, var(--landing-heading));
+  --gt-h1-font: var(--landing-h1-font, var(--landing-font-display));
   container-type: inline-size;
   container-name: gather;
   color: var(--gt-ink);
@@ -263,14 +267,14 @@
 
 .gt-title {
   margin: 0;
-  font-family: var(--landing-font-display), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--landing-h1-font, var(--landing-font-display)), ui-sans-serif, system-ui, sans-serif;
   font-size: var(--landing-h1-size, clamp(1.65rem, 4.2cqi, 2.65rem));
   font-weight: var(--landing-h1-weight, 750);
   font-style: var(--landing-h1-style, normal);
   text-decoration: var(--landing-h1-decoration, none);
   letter-spacing: -0.03em;
   line-height: 1.15;
-  color: var(--landing-heading, var(--gt-ink));
+  color: var(--landing-h1-color, var(--landing-heading, var(--gt-ink)));
   text-wrap: balance;
 }
 
@@ -449,13 +453,16 @@
 .gt-cta {
   width: 100%;
   min-height: 2.85rem;
-  border: 0;
+  border-style: solid;
+  border-width: var(--landing-button-outline-width, 0);
+  border-color: var(--landing-button-outline-color, transparent);
   border-radius: var(--landing-button-radius, 0.85rem);
   background: var(--landing-button, var(--gt-accent));
   color: var(--landing-button-text, var(--landing-on-button, var(--gt-on-accent)));
   font-family: var(--landing-button-font, var(--landing-font-body));
   font-size: var(--landing-button-size, 0.95rem);
   font-weight: 750;
+  box-shadow: var(--landing-button-shadow, unset);
   transition: filter 0.15s ease, transform 0.15s ease;
 }
 

@@ -15,7 +15,10 @@ import {
   bestTextOn,
   contrastRatio,
   ensureContrast,
+  mixSrgbHex,
+  opaqueColorOver,
   readableAccent,
+  worstCaseSolid,
 } from './color';
 import {
   EVENT_THEMES,
@@ -58,6 +61,7 @@ export type DesignControl =
 /** Full CSS custom-property contract for public landings. */
 export const LANDING_TOKEN_CONTRACT = [
   '--landing-page-bg',
+  '--landing-page-bg-solid',
   '--landing-surface',
   '--landing-surface-muted',
   '--landing-border',
@@ -117,7 +121,7 @@ export const LANDING_TOKEN_CONTRACT = [
 export type LandingTokenName = (typeof LANDING_TOKEN_CONTRACT)[number];
 
 export const DESIGN_CONTROL_TOKENS: Record<DesignControl, readonly LandingTokenName[]> = {
-  pageBackground: ['--landing-page-bg'],
+  pageBackground: ['--landing-page-bg', '--landing-page-bg-solid'],
   surface: ['--landing-surface'],
   surfaceMuted: ['--landing-surface-muted'],
   border: ['--landing-border'],
@@ -169,15 +173,30 @@ export const CORE_DESIGN_CONTROLS: readonly DesignControl[] = [
   'icon',
 ] as const;
 
-const ADVANCED_SHARED: readonly DesignControl[] = [
+const ADVANCED_FULL: readonly DesignControl[] = [
   'bannerOutline',
   'buttonOutline',
   'buttonShadow',
   'underline',
 ] as const;
 
-function caps(...extra: DesignControl[]): ReadonlySet<DesignControl> {
-  return new Set<DesignControl>([...CORE_DESIGN_CONTROLS, ...extra]);
+/** Arena / Spotlight / Gather / Nova: no .landing-type-p or .landing-poster-frame. */
+const NO_BODY_TYPE_OR_BANNER: readonly DesignControl[] = [
+  'bodyFont',
+  'bodySize',
+  'bodySizeMobile',
+  'bannerOutline',
+];
+
+function caps(
+  extra: readonly DesignControl[] = [],
+  omit: readonly DesignControl[] = []
+): ReadonlySet<DesignControl> {
+  const skip = new Set(omit);
+  return new Set<DesignControl>([
+    ...CORE_DESIGN_CONTROLS.filter((c) => !skip.has(c)),
+    ...extra.filter((c) => !skip.has(c)),
+  ]);
 }
 
 /**
@@ -185,14 +204,14 @@ function caps(...extra: DesignControl[]): ReadonlySet<DesignControl> {
  * Advanced extras are declared even when optional so the dock can hide unsupported ones later.
  */
 export const TEMPLATE_CAPABILITIES: Record<LayoutTemplateId, ReadonlySet<DesignControl>> = {
-  'template-2': caps(...ADVANCED_SHARED),
-  'template-5': caps(...ADVANCED_SHARED),
-  'template-6': caps(...ADVANCED_SHARED),
-  'template-7': caps(...ADVANCED_SHARED),
-  'template-8': caps(...ADVANCED_SHARED),
-  'template-10': caps(...ADVANCED_SHARED),
-  'template-11': caps('buttonShadow', 'underline'),
-  'template-12': caps('buttonShadow', 'underline'),
+  'template-2': caps(ADVANCED_FULL),
+  'template-5': caps(ADVANCED_FULL),
+  'template-6': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-7': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-8': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-10': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-11': caps(['buttonShadow', 'underline']),
+  'template-12': caps(['buttonShadow', 'underline']),
 };
 
 /** CSS file stem → layout template id(s) for the token check script. */
@@ -216,7 +235,15 @@ export type ContrastWarning = {
 };
 
 export type ResolvedLandingFonts = {
-  pairingKey: string;
+  pairingKey: LandingFontKey;
+  /** Google Font keys for each typographic role (load these on public pages). */
+  roleKeys: {
+    h1: LandingFontKey;
+    h2: LandingFontKey;
+    h3: LandingFontKey;
+    paragraph: LandingFontKey;
+    button: LandingFontKey;
+  };
   display: string;
   body: string;
   h1: string;
@@ -267,8 +294,6 @@ export type ResolvedLandingDesign = {
   isDark: boolean;
   mode: LandingDisplayMode;
   style: LandingStyle;
-  /** Always false after Stage 4; kept for callers that still read the flag. */
-  isLegacy: boolean;
   templateId: string | null | undefined;
   fonts: ResolvedLandingFonts;
   tokens: ResolvedLandingTokens;
@@ -332,8 +357,8 @@ export function normalizeLandingCustomization(
   customization: LandingCustomizationInput,
   templateId?: string | null
 ): NonNullable<LandingCustomizationInput> {
-  const migrated = needsLegacyLandingMigration(customization)
-    ? migrateLegacyCustomization(customization)
+  const migrated = needsLegacyLandingMigration(customization, templateId)
+    ? migrateLegacyCustomization(customization, templateId)
     : { ...(customization ?? {}) };
 
   const category = resolveEventCategory(
@@ -389,10 +414,15 @@ function resolveLandingStyle(c: NonNullable<LandingCustomizationInput>): Landing
 
 function generatedDarkSurfaces(primary: string, secondary?: string): LandingSurfaces {
   const accent = secondary || primary;
+  const stopA = mixSrgbHex(accent, TURNOUT_BRAND.teal900, 18) || TURNOUT_BRAND.teal900;
+  const stopB = mixSrgbHex(primary, TURNOUT_BRAND.teal700, 16) || TURNOUT_BRAND.teal700;
+  const stopC = TURNOUT_BRAND.teal800;
+  // Radial accent over the darkest base (opaque approx of color-mix with transparent).
+  const radial = mixSrgbHex(primary, TURNOUT_BRAND.teal900, 24) || TURNOUT_BRAND.teal900;
   return {
     isDark: true,
     pageBg: `radial-gradient(ellipse 70% 50% at 50% -10%, color-mix(in srgb, ${primary} 24%, transparent) 0%, transparent 60%), linear-gradient(165deg, color-mix(in srgb, ${accent} 18%, ${TURNOUT_BRAND.teal900}) 0%, color-mix(in srgb, ${primary} 16%, ${TURNOUT_BRAND.teal700}) 52%, ${TURNOUT_BRAND.teal800} 100%)`,
-    pageBgSolid: TURNOUT_BRAND.teal900,
+    pageBgSolid: worstCaseSolid(true, [stopA, stopB, stopC, radial], TURNOUT_BRAND.teal900),
     surfaceBg: 'rgba(255, 255, 255, 0.06)',
     surfaceMutedBg: 'rgba(255, 255, 255, 0.04)',
     text: TURNOUT_BRAND.text,
@@ -406,10 +436,14 @@ function generatedDarkSurfaces(primary: string, secondary?: string): LandingSurf
 
 function generatedLightSurfaces(primary: string, secondary?: string): LandingSurfaces {
   const accent = secondary || primary;
+  const stopA = '#fafaf9';
+  const stopB = mixSrgbHex(accent, '#f1f5f9', 6) || '#f1f5f9';
+  const stopC = '#eef2f7';
+  const radial = mixSrgbHex(primary, '#fafaf9', 12) || '#fafaf9';
   return {
     isDark: false,
     pageBg: `radial-gradient(ellipse 90% 60% at 50% -8%, color-mix(in srgb, ${primary} 12%, transparent) 0%, transparent 55%), linear-gradient(180deg, #fafaf9 0%, color-mix(in srgb, ${accent} 6%, #f1f5f9) 48%, #eef2f7 100%)`,
-    pageBgSolid: '#fafaf9',
+    pageBgSolid: worstCaseSolid(false, [stopA, stopB, stopC, radial], '#fafaf9'),
     surfaceBg: '#ffffff',
     surfaceMutedBg: '#f4f6fa',
     text: '#0c1222',
@@ -512,6 +546,7 @@ function buildCssVars(
     ['--landing-on-button' as string]: tokens.onButton,
     ['--landing-button-text' as string]: tokens.buttonText,
     ['--landing-page-bg' as string]: tokens.pageBg,
+    ['--landing-page-bg-solid' as string]: tokens.pageBgSolid,
     ['--landing-surface' as string]: tokens.surface,
     ['--landing-surface-muted' as string]: tokens.surfaceMuted,
     ['--landing-text' as string]: tokens.text,
@@ -651,50 +686,57 @@ export function resolveLandingDesign(
   }
 
   const onPrimary = bestTextOn(primary);
-  // Primary-on for accent chips when no custom button colour
+  // Keep --primary as organiser/template primary; only adjust on-primary text.
   let resolvedOnPrimary = buttonColor ? onButton : onPrimary;
   if (!buttonColor && (contrastRatio(resolvedOnPrimary, primary) ?? 0) < 4.5) {
-    const adjustedPrimaryFill = ensureContrast(primary, resolvedOnPrimary, 4.5);
-    // Keep --primary as organiser/template primary; only adjust on-primary text.
     resolvedOnPrimary = ensureContrast(resolvedOnPrimary, primary, 4.5);
-    void adjustedPrimaryFill;
   }
 
   const surfaceBg = surfaceColor || surfaces.surfaceBg;
   const surfaceMutedBg = surfaceMutedColor || surfaces.surfaceMutedBg;
+  const surfaceSolid =
+    opaqueColorOver(surfaceBg, pageBgSolid) || storedHexColor(surfaceBg) || pageBgSolid;
   const textColor = bodyTextColor || surfaces.text;
   const textMuted = mutedTextColor || surfaces.textMuted;
   const heading = headingColor || textColor;
   const border = borderColor || surfaces.borderColor;
   const headerBg = headerBgColor || surfaceBg;
   const footerBg = footerBgColor || `color-mix(in srgb, ${surfaceBg} 55%, transparent)`;
-  const h2Tone = h2Color || textMuted || heading;
-  const h3Tone = h3Color || textMuted || heading;
   const buttonText = buttonTextColor || onButton;
 
   const defaultLink = readableAccent(primary, secondary, pageBgSolid, isDark);
   const iconTone = iconColor || defaultLink;
   const linkTone = linkColor || defaultLink;
 
-  if (bodyTextColor) pushWarning(contrastWarnings, 'bodyTextColor', bodyTextColor, pageBgSolid, 4.5);
-  if (headingColor) pushWarning(contrastWarnings, 'headingColor', headingColor, pageBgSolid, 3);
-  if (mutedTextColor) pushWarning(contrastWarnings, 'mutedTextColor', mutedTextColor, pageBgSolid, 4.5);
+  const warnText = (token: string, fg: string, min: number) => {
+    pushWarning(contrastWarnings, token, fg, pageBgSolid, min);
+    if (surfaceSolid.toLowerCase() !== pageBgSolid.toLowerCase()) {
+      pushWarning(contrastWarnings, `${token}:surface`, fg, surfaceSolid, min);
+    }
+  };
+
+  if (bodyTextColor) warnText('bodyTextColor', bodyTextColor, 4.5);
+  if (headingColor) warnText('headingColor', headingColor, 3);
+  if (mutedTextColor) warnText('mutedTextColor', mutedTextColor, 4.5);
   if (iconColor) pushWarning(contrastWarnings, 'iconColor', iconColor, pageBgSolid, 3);
   if (linkColor) pushWarning(contrastWarnings, 'linkColor', linkColor, pageBgSolid, 3);
 
-  // Defaults must pass — nudge default body/heading text if generated surfaces fail (rare).
+  // Defaults must pass against the worst-case page solid and card surface.
   let finalText = textColor;
   let finalHeading = heading;
   let finalMuted = textMuted;
-  if (!bodyTextColor && (contrastRatio(finalText, pageBgSolid) ?? 99) < 4.5) {
-    finalText = ensureContrast(finalText, pageBgSolid, 4.5);
-  }
-  if (!headingColor && (contrastRatio(finalHeading, pageBgSolid) ?? 99) < 3) {
-    finalHeading = ensureContrast(finalHeading, pageBgSolid, 3);
-  }
-  if (!mutedTextColor && (contrastRatio(finalMuted, pageBgSolid) ?? 99) < 4.5) {
-    finalMuted = ensureContrast(finalMuted, pageBgSolid, 4.5);
-  }
+  const ensureOnPageAndSurface = (fg: string, min: number) => {
+    let next = fg;
+    if ((contrastRatio(next, pageBgSolid) ?? 99) < min) next = ensureContrast(next, pageBgSolid, min);
+    if ((contrastRatio(next, surfaceSolid) ?? 99) < min) next = ensureContrast(next, surfaceSolid, min);
+    return next;
+  };
+  if (!bodyTextColor) finalText = ensureOnPageAndSurface(finalText, 4.5);
+  if (!headingColor) finalHeading = ensureOnPageAndSurface(finalHeading, 3);
+  if (!mutedTextColor) finalMuted = ensureOnPageAndSurface(finalMuted, 4.5);
+
+  const h2Tone = h2Color || finalMuted || finalHeading;
+  const h3Tone = h3Color || finalMuted || finalHeading;
 
   const font = resolveLandingFont(c.fontFamily);
   const pageFontKey = resolveLandingFontKey(c.fontFamily);
@@ -720,6 +762,13 @@ export function resolveLandingDesign(
 
   const fonts: ResolvedLandingFonts = {
     pairingKey: pageFontKey,
+    roleKeys: {
+      h1: roleFontKeys.h1,
+      h2: roleFontKeys.h2,
+      h3: roleFontKeys.h3,
+      paragraph: roleFontKeys.paragraph,
+      button: roleFontKeys.button,
+    },
     display: font.display,
     body: font.body,
     h1: resolveRoleFont(c.h1FontFamily, font.display, true),
@@ -817,7 +866,6 @@ export function resolveLandingDesign(
     isDark,
     mode,
     style,
-    isLegacy: false,
     templateId,
     fonts,
     tokens,

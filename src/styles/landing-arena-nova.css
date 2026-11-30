@@ -1,10 +1,31 @@
 /* Arena Nova — refined Arena duplicate with stronger mobile UX */
 
 .landing-arena-nova {
-  /* Inherit Arena --landing-* aliases; expose accent for Nova chrome. */
-  --nova-accent: var(--landing-accent-readable, var(--showcase-accent, var(--primary)));
-  --nova-on-accent: var(--landing-on-button, var(--landing-on-primary, #fff));
+  /* Standalone contract aliases (checked without merging Arena/Premium). */
+  --nova-page-bg: var(--landing-page-bg);
+  --nova-page-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg));
   --nova-surface: var(--landing-surface, #fff);
+  --nova-surface-muted: var(--landing-surface-muted, #f7f7f7);
+  --nova-border: var(--landing-border, #eeeeee);
+  --nova-text: var(--landing-text, #111111);
+  --nova-text-muted: var(--landing-text-muted, #666666);
+  --nova-heading: var(--landing-heading, var(--landing-h1-color, var(--nova-text)));
+  --nova-h1-color: var(--landing-h1-color, var(--landing-heading));
+  --nova-p-color: var(--landing-p-color, var(--landing-text));
+  --nova-accent: var(--landing-accent-readable, var(--landing-accent, var(--showcase-accent, var(--primary))));
+  --nova-on-accent: var(--landing-on-button, var(--landing-on-primary, #fff));
+  --nova-button: var(--landing-button, var(--nova-accent));
+  --nova-button-text: var(--landing-button-text, var(--landing-on-button, #fff));
+  --nova-button-radius: var(--landing-button-radius, 0.5rem);
+  --nova-button-outline-color: var(--landing-button-outline-color, transparent);
+  --nova-button-outline-width: var(--landing-button-outline-width, 0);
+  --nova-button-shadow: var(--landing-button-shadow, unset);
+  --nova-font-display: var(--landing-font-display);
+  --nova-h1-font: var(--landing-h1-font, var(--landing-font-display));
+  --nova-h1-size: var(--landing-h1-size, 1.875rem);
+  --nova-h1-size-mobile: var(--landing-h1-size-mobile, 1.5rem);
+  --nova-h2-size: var(--landing-h2-size, 1.375rem);
+  --nova-h2-size-mobile: var(--landing-h2-size-mobile, 1.15rem);
   --nova-link: var(--landing-link, var(--landing-accent-readable, var(--primary)));
   --nova-icon: var(--landing-icon, var(--landing-accent-readable, var(--primary)));
   font-family: var(--landing-font-body);

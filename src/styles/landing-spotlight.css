@@ -2,11 +2,12 @@
 
 .landing-spotlight {
   --sp-bg: var(--landing-page-bg, #ffffff);
+  --sp-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg, #ffffff));
   --sp-ink: var(--landing-text, #0f172a);
   --sp-muted: var(--landing-text-muted, #64748b);
   --sp-line: var(--landing-border, #e2e8f0);
   --sp-soft: var(--landing-surface-muted, #f8fafc);
-  --sp-accent: var(--landing-accent-readable, var(--primary));
+  --sp-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --sp-on-accent: var(--landing-on-primary, #0a2426);
   --sp-cta: var(--landing-button, var(--sp-accent));
   --sp-link: var(--landing-link, var(--sp-accent));
@@ -16,6 +17,9 @@
   --sp-h2: var(--landing-h2-size, 1.25rem);
   --sp-h2-mobile: var(--landing-h2-size-mobile, 1.1rem);
   --sp-body-mobile: var(--landing-body-size-mobile, 0.9375rem);
+  --sp-p-color: var(--landing-p-color, var(--landing-text));
+  --sp-h1-color: var(--landing-h1-color, var(--landing-heading));
+  --sp-h1-font: var(--landing-h1-font, var(--landing-font-display));
   container-type: inline-size;
   container-name: spotlight;
   background: var(--sp-bg);
@@ -118,7 +122,7 @@
 
 .sp-title {
   margin-top: 0.55rem;
-  font-family: var(--landing-font-display), var(--landing-font-body), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--landing-h1-font, var(--landing-font-display)), var(--landing-font-body), ui-sans-serif, system-ui, sans-serif;
   font-size: var(--landing-h1-size, clamp(1.65rem, 4.5vw, 2.35rem));
   font-weight: var(--landing-h1-weight, 800);
   font-style: var(--landing-h1-style, normal);
@@ -126,7 +130,7 @@
   line-height: 1.12;
   letter-spacing: -0.03em;
   text-transform: uppercase;
-  color: var(--landing-heading, var(--sp-ink));
+  color: var(--landing-h1-color, var(--landing-heading, var(--sp-ink)));
 }
 
 .sp-teaser {
@@ -764,7 +768,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: none;
+  border-style: solid;
+  border-width: var(--landing-button-outline-width, 0);
+  border-color: var(--landing-button-outline-color, transparent);
   border-radius: var(--landing-button-radius, 9999px);
   background: var(--landing-button, var(--sp-cta));
   padding: 0.7rem 1.1rem;
@@ -773,7 +779,10 @@
   font-weight: 800;
   color: var(--landing-button-text, var(--landing-on-button, var(--sp-on-accent)));
   cursor: pointer;
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--landing-button, var(--sp-cta)) 32%, transparent);
+  box-shadow: var(
+    --landing-button-shadow,
+    0 12px 28px color-mix(in srgb, var(--landing-button, var(--sp-cta)) 32%, transparent)
+  );
   transition: transform 0.15s ease, filter 0.15s ease;
 }
 

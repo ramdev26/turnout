@@ -65,12 +65,24 @@ function isLegacyThemeId(value: string | undefined | null): value is LegacyLandi
   return !!value && LEGACY_THEME_IDS.has(value);
 }
 
-/** Same primary-colour heuristic formerly in resolveLegacyEventTheme. */
+/** Primary-colour heuristic only for Showcase (template-2) or missing template. */
+function allowPrimaryHeuristic(templateId?: string | null): boolean {
+  return !templateId || templateId === 'template-2';
+}
+
+/**
+ * Detect legacy palette. Explicit themeId always wins.
+ * Primary-colour heuristic runs only when templateId is template-2 or missing
+ * (#059669 / #7c3aed are Classic / Gather defaults).
+ */
 export function detectLegacyLandingThemeId(
-  customization: LandingCustomizationInput
+  customization: LandingCustomizationInput,
+  templateId?: string | null
 ): LegacyLandingThemeId | null {
   const themeId = customization?.themeId;
   if (isLegacyThemeId(themeId)) return themeId;
+
+  if (!allowPrimaryHeuristic(templateId)) return null;
 
   const primary = customization?.primaryColor?.trim().toLowerCase();
   if (primary === '#34d399' || primary === '#10b981' || primary === '#059669') {
@@ -94,9 +106,14 @@ function hasEventCategory(customization: LandingCustomizationInput): boolean {
  * True when stored customization still needs the legacy → token migration path.
  * (Missing eventCategory, or an old neo-green/midnight/sunset themeId.)
  */
-export function needsLegacyLandingMigration(customization: LandingCustomizationInput): boolean {
+export function needsLegacyLandingMigration(
+  customization: LandingCustomizationInput,
+  templateId?: string | null
+): boolean {
   if (isLegacyThemeId(customization?.themeId)) return true;
   if (!hasEventCategory(customization)) return true;
+  // Detectable via primary heuristic on Showcase / unknown template only.
+  if (detectLegacyLandingThemeId(customization, templateId)) return true;
   return false;
 }
 
@@ -111,10 +128,11 @@ function pickHex(current: string | undefined, fallback: string): string {
  * Does not rename or remove stored fields; fills missing optional overrides only where needed.
  */
 export function migrateLegacyCustomization(
-  customization: LandingCustomizationInput
+  customization: LandingCustomizationInput,
+  templateId?: string | null
 ): NonNullable<LandingCustomizationInput> {
   const base = { ...(customization ?? {}) };
-  const detected = detectLegacyLandingThemeId(customization);
+  const detected = detectLegacyLandingThemeId(customization, templateId);
 
   if (detected) {
     const look = LEGACY_LANDING_THEME_OVERRIDES[detected];
@@ -140,7 +158,7 @@ export function migrateLegacyCustomization(
   // Pre-category events with no detectable legacy palette → just stamp category.
   return {
     ...base,
-    themeId: base.themeId === 'minimal' || !base.themeId ? 'minimal' : 'minimal',
+    themeId: 'minimal',
     eventCategory: 'default',
   };
 }

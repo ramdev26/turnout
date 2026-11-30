@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Stage 2 guard: no raw hex outside var() fallbacks in landing CSS/TSX,
- * and each template style file references the core --landing-* contract.
+ * Guard: no raw hex outside var() fallbacks in landing CSS/TSX,
+ * and each template style file references the vars required by its
+ * TEMPLATE_CAPABILITIES (via DESIGN_CONTROL_TOKENS).
  *
- * Keep CORE_VARS / TEMPLATE_FILES in sync with src/themes/landingTokens.ts
- * (LANDING_TOKEN_CONTRACT + TEMPLATE_STYLE_FILES + CORE_DESIGN_CONTROLS).
+ * Keep in sync with src/themes/landingTokens.ts
+ * (DESIGN_CONTROL_TOKENS + TEMPLATE_CAPABILITIES + TEMPLATE_STYLE_FILES).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,41 +13,103 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const CORE_VARS = [
-  '--landing-page-bg',
-  '--landing-surface',
-  '--landing-surface-muted',
-  '--landing-border',
-  '--landing-text',
-  '--landing-text-muted',
-  '--landing-heading',
-  '--landing-accent-readable',
-  '--landing-button',
-  '--landing-on-button',
-  '--landing-button-text',
-  '--landing-button-radius',
-  '--landing-font-display',
-  '--landing-font-body',
-  '--landing-h1-size',
-  '--landing-h1-size-mobile',
-  '--landing-h2-size',
-  '--landing-h2-size-mobile',
-  '--landing-body-size',
-  '--landing-body-size-mobile',
-  '--landing-link',
-  '--landing-icon',
+/** Mirrors DESIGN_CONTROL_TOKENS in landingTokens.ts */
+const DESIGN_CONTROL_TOKENS = {
+  pageBackground: ['--landing-page-bg', '--landing-page-bg-solid'],
+  surface: ['--landing-surface'],
+  surfaceMuted: ['--landing-surface-muted'],
+  border: ['--landing-border'],
+  text: ['--landing-text', '--landing-p-color'],
+  mutedText: ['--landing-text-muted'],
+  heading: ['--landing-heading', '--landing-h1-color'],
+  accent: ['--landing-accent', '--landing-accent-readable', '--primary'],
+  buttonFill: ['--landing-button'],
+  buttonText: ['--landing-button-text', '--landing-on-button'],
+  buttonRadius: ['--landing-button-radius'],
+  displayFont: ['--landing-font-display', '--landing-h1-font'],
+  bodyFont: ['--landing-font-body', '--landing-body-font', '--landing-p-font'],
+  h1Size: ['--landing-h1-size'],
+  h1SizeMobile: ['--landing-h1-size-mobile'],
+  h2Size: ['--landing-h2-size'],
+  h2SizeMobile: ['--landing-h2-size-mobile'],
+  bodySize: ['--landing-body-size'],
+  bodySizeMobile: ['--landing-body-size-mobile'],
+  link: ['--landing-link'],
+  icon: ['--landing-icon'],
+  bannerOutline: ['--landing-banner-outline', '--landing-banner-outline-width'],
+  buttonOutline: ['--landing-button-outline-color', '--landing-button-outline-width'],
+  buttonShadow: ['--landing-button-shadow'],
+  underline: [],
+};
+
+const CORE = [
+  'pageBackground',
+  'surface',
+  'surfaceMuted',
+  'border',
+  'text',
+  'mutedText',
+  'heading',
+  'accent',
+  'buttonFill',
+  'buttonText',
+  'buttonRadius',
+  'displayFont',
+  'bodyFont',
+  'h1Size',
+  'h1SizeMobile',
+  'h2Size',
+  'h2SizeMobile',
+  'bodySize',
+  'bodySizeMobile',
+  'link',
+  'icon',
 ];
 
-/** Style file → required core vars (union across templates that share the file). */
-const TEMPLATE_FILES = {
-  'landing-premium.css': CORE_VARS,
-  'landing-showcase.css': CORE_VARS,
-  'landing-arena.css': CORE_VARS,
-  'landing-arena-nova.css': CORE_VARS,
-  'landing-spotlight.css': CORE_VARS,
-  'landing-gather.css': CORE_VARS,
-  'landing-pulse.css': CORE_VARS,
+const ADVANCED_FULL = ['bannerOutline', 'buttonOutline', 'buttonShadow', 'underline'];
+const NO_BODY_TYPE_OR_BANNER = ['bodyFont', 'bodySize', 'bodySizeMobile', 'bannerOutline'];
+
+function caps(extra = [], omit = []) {
+  const skip = new Set(omit);
+  return new Set([...CORE.filter((c) => !skip.has(c)), ...extra.filter((c) => !skip.has(c))]);
+}
+
+/** Mirrors TEMPLATE_CAPABILITIES in landingTokens.ts */
+const TEMPLATE_CAPABILITIES = {
+  'template-2': caps(ADVANCED_FULL),
+  'template-5': caps(ADVANCED_FULL),
+  'template-6': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-7': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-8': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-10': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
+  'template-11': caps(['buttonShadow', 'underline']),
+  'template-12': caps(['buttonShadow', 'underline']),
 };
+
+/** Mirrors TEMPLATE_STYLE_FILES — each file checked alone (no parent merges). */
+const TEMPLATE_STYLE_FILES = {
+  'landing-premium.css': ['template-2', 'template-5'],
+  'landing-showcase.css': ['template-2'],
+  'landing-arena.css': ['template-6'],
+  'landing-arena-nova.css': ['template-10'],
+  'landing-spotlight.css': ['template-7'],
+  'landing-gather.css': ['template-8'],
+  'landing-pulse.css': ['template-11', 'template-12'],
+};
+
+function requiredVarsForTemplates(templateIds) {
+  const controls = new Set();
+  for (const id of templateIds) {
+    const set = TEMPLATE_CAPABILITIES[id];
+    if (!set) continue;
+    for (const c of set) controls.add(c);
+  }
+  const vars = new Set();
+  for (const c of controls) {
+    for (const v of DESIGN_CONTROL_TOKENS[c] ?? []) vars.add(v);
+  }
+  return [...vars].sort();
+}
 
 const HEX_RE = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
 
@@ -57,7 +120,7 @@ function stripVarFunctions(src) {
   while (i < src.length) {
     if (src.startsWith('var(', i)) {
       let depth = 0;
-      let j = i + 3; // index of '('
+      let j = i + 3;
       for (; j < src.length; j += 1) {
         if (src[j] === '(') depth += 1;
         else if (src[j] === ')') {
@@ -130,36 +193,27 @@ if (hexHits.length) {
 }
 
 console.log('');
-for (const [fileName, required] of Object.entries(TEMPLATE_FILES)) {
+for (const [fileName, templateIds] of Object.entries(TEMPLATE_STYLE_FILES)) {
   const filePath = path.join(styleDir, fileName);
   if (!fs.existsSync(filePath)) {
-    // Premium covers Classic via shared components; showcase optional for classic.
     if (fileName === 'landing-showcase.css') continue;
     failed = true;
     console.error(`Missing style file: ${fileName}`);
     continue;
   }
   const src = fs.readFileSync(filePath, 'utf8');
-  // Arena Nova inherits Arena aliases — also accept parent file refs when checking nova.
-  let corpus = src;
-  if (fileName === 'landing-arena-nova.css') {
-    corpus += '\n' + fs.readFileSync(path.join(styleDir, 'landing-arena.css'), 'utf8');
-    corpus += '\n' + fs.readFileSync(path.join(styleDir, 'landing-premium.css'), 'utf8');
-  }
-  if (fileName === 'landing-showcase.css' || fileName === 'landing-premium.css') {
-    corpus +=
-      '\n' +
-      fs.readFileSync(path.join(styleDir, 'landing-premium.css'), 'utf8') +
-      '\n' +
-      fs.readFileSync(path.join(styleDir, 'landing-showcase.css'), 'utf8');
-  }
-  const missing = required.filter((v) => !corpus.includes(v));
+  const required = requiredVarsForTemplates(templateIds);
+  const missing = required.filter((v) => {
+    // Avoid `--landing-accent` matching `--landing-accent-readable`.
+    const re = new RegExp(`${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-zA-Z0-9_-])`);
+    return !re.test(src);
+  });
   if (missing.length) {
     failed = true;
-    console.error(`${fileName} missing contract vars (${missing.length}):`);
+    console.error(`${fileName} missing capability vars (${missing.length}) for ${templateIds.join(', ')}:`);
     for (const v of missing) console.error(`  ${v}`);
   } else {
-    console.log(`OK: ${fileName} references core contract`);
+    console.log(`OK: ${fileName} references capability vars (${templateIds.join(', ')})`);
   }
 }
 

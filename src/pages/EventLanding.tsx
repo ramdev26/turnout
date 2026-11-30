@@ -3,8 +3,8 @@ import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'reac
 import { Event, Ticket, OrderItem } from '../types';
 import { api } from '../api/client';
 import { getLandingTemplateForEvent } from '../templates/templates';
-import { landingCssVars, normalizeLandingCustomization } from '../themes/eventThemes';
-import { preloadLandingDisplayFont } from '../themes/landingFonts';
+import { landingCssVars, resolveLandingDesign } from '../themes/eventThemes';
+import { loadLandingFont, preloadLandingDisplayFont } from '../themes/landingFonts';
 import { formatLKRWhole } from '../utils/money';
 import { ticketRemaining, useLandingDocumentHead } from '../components/landing/LandingShared';
 import { ticketEffectivePrice, ticketLineTotal } from '../utils/ticketPricing';
@@ -167,7 +167,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
 
   useEffect(() => {
     if (!event) return;
-    const normalized = normalizeLandingCustomization(event.customization, event.templateId);
+    const design = resolveLandingDesign(event.customization, event.templateId);
     const needItalic = !!(
       event.customization?.h1Italic ||
       event.customization?.h2Italic ||
@@ -176,7 +176,13 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
       event.customization?.smallItalic ||
       event.customization?.buttonTextItalic
     );
-    preloadLandingDisplayFont(normalized.fontFamily, { italic: needItalic });
+    preloadLandingDisplayFont(design.fonts.pairingKey, { italic: needItalic });
+    const roleKeys = Object.values(design.fonts.roleKeys);
+    for (const key of roleKeys) {
+      if (key && key !== design.fonts.pairingKey) {
+        loadLandingFont(key, { italic: needItalic });
+      }
+    }
   }, [event]);
 
   useEffect(() => {
