@@ -29,7 +29,7 @@ import {
 import type { LandingButtonShadow } from '../../types';
 import { cn } from '../../utils/cn';
 import { TurnoutColorPicker } from '../ui/TurnoutColorPicker';
-import { isLightHex } from '../../themes/eventThemes';
+import { isLightHex } from '../../themes/color';
 
 type DockControl = 'pageColors' | 'textColors' | 'fonts' | 'textStyle' | 'buttonStyle' | null;
 

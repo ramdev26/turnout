@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react';
 import { cn } from '../utils/cn';
 import type { CreateThemeUI } from './eventThemes';
 
+export type { CreateThemeUI };
+
 export function fieldClassFor(ui: CreateThemeUI): string {
   return cn(
     'w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:outline-none focus:ring-2',

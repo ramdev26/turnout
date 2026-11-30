@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CanvasElement, CanvasDesign, Event, SectionBlock, SectionDesign, Ticket } from '../types';
 import { api } from '../api/client';
 import type { Speaker, Session } from '../types';
-import { resolveTemplateId } from '../themes/eventThemes';
 import { LandingShowcasePage } from '../components/landing/LandingShowcase';
 import { LandingClassicPage } from '../components/landing/LandingClassic';
 import { LandingArenaPage } from '../components/landing/LandingArena';
@@ -40,6 +39,22 @@ export type TemplateId =
 /** Layout templates organizers can pick in the design console (excludes custom canvas). */
 export type LayoutTemplateId = Exclude<TemplateId, 'template-canvas'>;
 
+/** Canonical list of layout template IDs (single source of truth). */
+export const LAYOUT_TEMPLATE_IDS: readonly LayoutTemplateId[] = [
+  'template-2',
+  'template-5',
+  'template-6',
+  'template-7',
+  'template-8',
+  'template-10',
+  'template-11',
+  'template-12',
+] as const;
+
+export function isLayoutTemplateId(id?: string | null): id is LayoutTemplateId {
+  return !!id && (LAYOUT_TEMPLATE_IDS as readonly string[]).includes(id);
+}
+
 /** Pulse (pink) + Ctrl (Club Ctrl red) share the same poster landing layout. */
 export function isPulseFamilyTemplate(id?: string | null): boolean {
   return id === 'template-11' || id === 'template-12';
@@ -63,20 +78,15 @@ export const LANDING_LAYOUT_TEMPLATES: {
 const LEGACY_TEMPLATE_IDS = new Set(['template-1', 'template-3', 'template-4']);
 
 export function resolveLayoutTemplateId(id?: string | null): LayoutTemplateId {
-  if (
-    id === 'template-2' ||
-    id === 'template-5' ||
-    id === 'template-6' ||
-    id === 'template-10' ||
-    id === 'template-7' ||
-    id === 'template-8' ||
-    id === 'template-11' ||
-    id === 'template-12'
-  ) {
-    return id;
-  }
+  if (isLayoutTemplateId(id)) return id;
   if (id && LEGACY_TEMPLATE_IDS.has(id)) return 'template-2';
   return 'template-2';
+}
+
+/** Respect stored layout template; canvas layouts are preserved. Legacy templates map to Showcase. */
+export function resolveTemplateId(event: Pick<Event, 'templateId' | 'customization'>): TemplateId {
+  if (event.templateId === 'template-canvas') return 'template-canvas';
+  return resolveLayoutTemplateId(event.templateId);
 }
 
 export type LandingTemplate = {

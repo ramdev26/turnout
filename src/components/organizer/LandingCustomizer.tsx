@@ -415,7 +415,7 @@ export function LandingDesignPreview({
     loadLandingFont(value.fontFamily);
   }, [value.fontFamily]);
 
-  const vars = landingCssVars(value);
+  const vars = landingCssVars(value, value.templateId);
 
   return (
     <div

@@ -13,7 +13,8 @@ import { Event, Ticket as EventTicket } from '../../types';
 import { toApiUrl } from '../../api/client';
 import { formatLKRWhole } from '../../utils/money';
 import { formatEarlyBirdEndsLabel, ticketEffectivePrice, ticketHasEarlyBirdOffer, ticketLineTotal } from '../../utils/ticketPricing';
-import { landingCssVars, landingToneIsDark, resolveEventTheme } from '../../themes/eventThemes';
+import { resolveEventTheme } from '../../themes/eventThemes';
+import { useLandingDesign } from '../../themes/landingTokens';
 import { EventPolicyLink } from './EventPolicyViewer';
 import { isOnlineEvent, resolveEventLocationLabel } from '../../utils/eventLocation';
 
@@ -269,13 +270,14 @@ export function LandingPageShell({
   /** Premium showcase layout (custom header/footer, no default top bar). */
   showcase?: boolean;
 }) {
-  const tone = landingToneIsDark(event.customization) ? 'dark' : 'light';
+  const design = useLandingDesign(event);
+  const tone = design.isDark ? 'dark' : 'light';
 
   return (
     <div
       className={`landing-page landing-showcase relative isolate`}
       data-landing-tone={tone}
-      style={{ ...landingCssVars(event.customization, event.templateId), ...landingShellStyle() }}
+      style={{ ...design.cssVars, ...landingShellStyle() }}
     >
       {children}
       {!showcase ? <LandingFooter event={event} /> : null}
