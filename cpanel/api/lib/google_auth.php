@@ -264,6 +264,14 @@ function find_or_create_user_from_google(PDO $pdo, array $google, string $role):
     json_response(500, ['error' => 'google_register_failed', 'message' => 'Could not create your account. Please try again.']);
   }
 
+  if ($role === 'organizer' && function_exists('send_admin_new_organizer_registration_email')) {
+    try {
+      send_admin_new_organizer_registration_email($pdo, $email, $name, 'google', $userId);
+    } catch (Throwable $e) {
+      error_log('[turnout] admin organizer google signup notify: ' . $e->getMessage());
+    }
+  }
+
   return $userId;
 }
 
