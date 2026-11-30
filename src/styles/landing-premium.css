@@ -11,11 +11,12 @@
   overflow-x: clip;
   max-width: 100vw;
   --showcase-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
+  --showcase-accent-text: var(--landing-accent-text, var(--showcase-accent));
   --showcase-accent-soft: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
   --showcase-card: var(--landing-surface);
   --showcase-card-muted: var(--landing-surface-muted);
   --showcase-border: var(--landing-border);
-  --showcase-link: var(--landing-link, var(--showcase-accent));
+  --showcase-link: var(--landing-link, var(--showcase-accent-text));
 }
 
 .landing-page::before {
@@ -401,7 +402,7 @@
 }
 
 .landing-checkout-confirm {
-  color: var(--landing-on-button, var(--landing-on-primary, var(--primary-on, #ffffff))) !important;
+  color: var(--landing-button-text, var(--landing-on-button, var(--landing-on-primary, var(--primary-on, #ffffff)))) !important;
   background: var(--landing-button, var(--landing-accent-readable, var(--primary))) !important;
   box-shadow: 0 8px 22px color-mix(in srgb, var(--landing-button, var(--primary)) 35%, transparent);
 }
@@ -455,7 +456,7 @@
   font-weight: var(--landing-button-weight, inherit);
   font-style: var(--landing-button-style, normal);
   text-decoration: var(--landing-button-decoration, none);
-  color: var(--landing-on-button, inherit);
+  color: var(--landing-button-text, var(--landing-on-button, inherit));
   border-radius: var(--landing-button-radius, var(--landing-radius, 1.25rem));
   border-width: var(--landing-button-outline-width, 0);
   border-style: solid;

@@ -129,6 +129,7 @@ export {
   resolveLandingDesign,
   landingCssVars,
   useLandingDesign,
+  contrastWarningSummary,
   /** @deprecated Prefer resolveLandingDesign(...).isDark */
   landingToneIsDark,
   /** @deprecated Prefer resolveLandingDesign(...).mode / .isDark */

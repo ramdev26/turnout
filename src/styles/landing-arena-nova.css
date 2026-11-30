@@ -13,9 +13,10 @@
   --nova-h1-color: var(--landing-h1-color, var(--landing-heading));
   --nova-p-color: var(--landing-p-color, var(--landing-text));
   --nova-accent: var(--landing-accent-readable, var(--landing-accent, var(--showcase-accent, var(--primary))));
-  --nova-on-accent: var(--landing-on-button, var(--landing-on-primary, #fff));
+  --nova-on-accent: var(--landing-button-text, var(--landing-on-button, var(--landing-on-primary, #fff)));
   --nova-button: var(--landing-button, var(--nova-accent));
   --nova-button-text: var(--landing-button-text, var(--landing-on-button, #fff));
+  --nova-accent-text: var(--landing-accent-text, var(--nova-accent));
   --nova-button-radius: var(--landing-button-radius, 0.5rem);
   --nova-button-outline-color: var(--landing-button-outline-color, transparent);
   --nova-button-outline-width: var(--landing-button-outline-width, 0);
@@ -26,7 +27,7 @@
   --nova-h1-size-mobile: var(--landing-h1-size-mobile, 1.5rem);
   --nova-h2-size: var(--landing-h2-size, 1.375rem);
   --nova-h2-size-mobile: var(--landing-h2-size-mobile, 1.15rem);
-  --nova-link: var(--landing-link, var(--landing-accent-readable, var(--primary)));
+  --nova-link: var(--landing-link, var(--landing-accent-text, var(--primary)));
   --nova-icon: var(--landing-icon, var(--landing-accent-readable, var(--primary)));
   font-family: var(--landing-font-body);
 }
@@ -60,7 +61,7 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--nova-accent, #0f766e);
+  color: var(--nova-accent-text, var(--landing-accent-text, #0f766e));
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-hint {
@@ -129,7 +130,7 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  color: var(--nova-accent, #0f766e);
+  color: var(--nova-accent-text, var(--landing-accent-text, #0f766e));
   justify-self: end;
 }
 
@@ -138,7 +139,7 @@
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--landing-accent-readable, #047857);
+  color: var(--landing-accent-text, #047857);
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-save--muted {
@@ -150,12 +151,12 @@
   margin: 0.55rem 0 0;
   font-size: 0.6875rem;
   font-weight: 700;
-  color: var(--landing-accent-readable, #047857);
+  color: var(--landing-accent-text, #047857);
 }
 
 .landing-arena-nova .landing-arena-nova-summary-save {
   font-weight: 700;
-  color: var(--landing-accent-readable, #047857);
+  color: var(--landing-accent-text, #047857);
 }
 
 @media (min-width: 480px) {

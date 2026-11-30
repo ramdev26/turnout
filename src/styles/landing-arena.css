@@ -8,9 +8,10 @@
   --arena-text: var(--landing-text, #111111);
   --arena-muted: var(--landing-text-muted, #666666);
   --arena-popular: var(--landing-accent-readable, var(--landing-accent, var(--landing-button, #e11d48)));
+  --arena-accent-text: var(--landing-accent-text, var(--arena-popular));
   --arena-surface: var(--landing-surface-muted, #f7f7f7);
   --arena-card: var(--landing-surface, #ffffff);
-  --arena-link: var(--landing-link, var(--landing-accent-readable, var(--primary)));
+  --arena-link: var(--landing-link, var(--landing-accent-text, var(--primary)));
   --arena-icon: var(--landing-icon, var(--landing-accent-readable, var(--primary)));
   --arena-h1-mobile: var(--landing-h1-size-mobile, 1.5rem);
   --arena-h2-mobile: var(--landing-h2-size-mobile, 1.15rem);
@@ -721,7 +722,7 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--landing-on-button, #fff);
+  color: var(--landing-button-text, var(--landing-on-button, #fff));
 }
 
 .landing-arena-ticket-top {

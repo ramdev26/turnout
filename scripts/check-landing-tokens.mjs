@@ -22,7 +22,7 @@ const DESIGN_CONTROL_TOKENS = {
   text: ['--landing-text', '--landing-p-color'],
   mutedText: ['--landing-text-muted'],
   heading: ['--landing-heading', '--landing-h1-color'],
-  accent: ['--landing-accent', '--landing-accent-readable', '--primary'],
+  accent: ['--landing-accent', '--landing-accent-readable', '--landing-accent-text', '--primary'],
   buttonFill: ['--landing-button'],
   buttonText: ['--landing-button-text', '--landing-on-button'],
   buttonRadius: ['--landing-button-radius'],

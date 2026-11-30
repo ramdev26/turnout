@@ -8,9 +8,10 @@
   --sp-line: var(--landing-border, #e2e8f0);
   --sp-soft: var(--landing-surface-muted, #f8fafc);
   --sp-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
+  --sp-accent-text: var(--landing-accent-text, var(--sp-accent));
   --sp-on-accent: var(--landing-on-primary, #0a2426);
   --sp-cta: var(--landing-button, var(--sp-accent));
-  --sp-link: var(--landing-link, var(--sp-accent));
+  --sp-link: var(--landing-link, var(--sp-accent-text));
   --sp-icon: var(--landing-icon, var(--sp-accent));
   --sp-button-text: var(--landing-button-text, var(--landing-on-button, var(--sp-on-accent)));
   --sp-h1-mobile: var(--landing-h1-size-mobile, 1.75rem);
@@ -150,7 +151,7 @@
   padding: 0;
   font: inherit;
   font-weight: 700;
-  color: var(--sp-accent);
+  color: var(--sp-accent-text, var(--landing-accent-text));
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -212,7 +213,7 @@
   padding: 0.35rem 0.7rem;
   font-size: 0.6875rem;
   font-weight: 800;
-  color: var(--sp-accent);
+  color: var(--sp-accent-text, var(--landing-accent-text));
 }
 
 .sp-org-mobile {
@@ -350,7 +351,7 @@
   gap: 0.3rem;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--sp-accent);
+  color: var(--sp-accent-text, var(--landing-accent-text));
 }
 
 .sp-map {
@@ -523,7 +524,7 @@
 
 .sp-badge-low {
   background: color-mix(in srgb, var(--sp-accent) 12%, var(--landing-surface, #fff));
-  color: var(--sp-accent, #c2410c);
+  color: var(--sp-accent-text, var(--landing-accent-text, #c2410c));
 }
 
 .sp-ticket-action {
@@ -579,7 +580,7 @@
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--landing-on-button, #fff);
+  color: var(--landing-button-text, var(--landing-on-button, #fff));
   cursor: pointer;
 }
 
@@ -659,7 +660,7 @@
   padding: 0.28rem 0.65rem;
   font-size: 0.6875rem;
   font-weight: 800;
-  color: var(--landing-accent-readable, #047857);
+  color: var(--landing-accent-text, #047857);
 }
 
 .sp-icon-btn {

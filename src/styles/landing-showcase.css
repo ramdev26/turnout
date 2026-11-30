@@ -2,6 +2,7 @@
 
 .landing-showcase {
   --showcase-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
+  --showcase-accent-text: var(--landing-accent-text, var(--showcase-accent));
   --showcase-accent-soft: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
   --showcase-card: var(--landing-surface);
   --showcase-card-muted: var(--landing-surface-muted);
@@ -187,7 +188,7 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--showcase-accent);
+  color: var(--showcase-accent-text, var(--landing-accent-text));
 }
 
 .landing-showcase-hero-accent {
@@ -198,7 +199,7 @@
   text-decoration: var(--landing-h1-decoration, none);
   letter-spacing: -0.02em;
   line-height: 1.05;
-  color: var(--landing-h1-color, var(--landing-heading, var(--showcase-accent)));
+  color: var(--landing-h1-color, var(--landing-heading, var(--showcase-accent-text, var(--landing-accent-text))));
   max-width: 56rem;
   margin-inline: auto;
 }
@@ -273,7 +274,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--showcase-accent);
+  color: var(--showcase-accent-text, var(--landing-accent-text));
 }
 
 .landing-showcase-info-card .value {
@@ -383,7 +384,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--showcase-accent);
+  color: var(--showcase-accent-text, var(--landing-accent-text));
 }
 
 .landing-showcase-section-title {
@@ -393,7 +394,7 @@
   font-style: var(--landing-h2-style, normal);
   text-decoration: var(--landing-h2-decoration, none);
   letter-spacing: -0.02em;
-  color: var(--landing-h2-color, var(--showcase-accent));
+  color: var(--landing-h2-color, var(--showcase-accent-text, var(--landing-accent-text)));
 }
 
 @media (min-width: 768px) {
@@ -477,7 +478,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--showcase-accent);
+  color: var(--showcase-accent-text, var(--landing-accent-text));
 }
 
 .landing-showcase-promo-meter {
@@ -564,7 +565,7 @@
 }
 
 .landing-showcase-footer-links a:hover {
-  color: var(--landing-link, var(--showcase-accent));
+  color: var(--landing-link, var(--showcase-accent-text, var(--landing-accent-text)));
   filter: brightness(1.08);
 }
 

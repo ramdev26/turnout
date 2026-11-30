@@ -74,6 +74,7 @@ export const LANDING_TOKEN_CONTRACT = [
   '--landing-p-color',
   '--landing-accent',
   '--landing-accent-readable',
+  '--landing-accent-text',
   '--landing-button',
   '--landing-on-button',
   '--landing-button-text',
@@ -128,7 +129,7 @@ export const DESIGN_CONTROL_TOKENS: Record<DesignControl, readonly LandingTokenN
   text: ['--landing-text', '--landing-p-color'],
   mutedText: ['--landing-text-muted'],
   heading: ['--landing-heading', '--landing-h1-color'],
-  accent: ['--landing-accent', '--landing-accent-readable', '--primary'],
+  accent: ['--landing-accent', '--landing-accent-readable', '--landing-accent-text', '--primary'],
   buttonFill: ['--landing-button'],
   buttonText: ['--landing-button-text', '--landing-on-button'],
   buttonRadius: ['--landing-button-radius'],
@@ -257,6 +258,8 @@ export type ResolvedLandingTokens = {
   primary: string;
   secondary: string;
   accentReadable: string;
+  /** Accent pushed to 4.5:1 for prices, kickers, chips, links, host names. */
+  accentText: string;
   onPrimary: string;
   buttonFill: string;
   onButton: string;
@@ -415,13 +418,16 @@ function resolveLandingStyle(c: NonNullable<LandingCustomizationInput>): Landing
 function generatedDarkSurfaces(primary: string, secondary?: string): LandingSurfaces {
   const accent = secondary || primary;
   const stopA = mixSrgbHex(accent, TURNOUT_BRAND.teal900, 18) || TURNOUT_BRAND.teal900;
-  const stopB = mixSrgbHex(primary, TURNOUT_BRAND.teal700, 16) || TURNOUT_BRAND.teal700;
-  const stopC = TURNOUT_BRAND.teal800;
+  // Mid/radial tints stay on teal900 (not teal700) so the lightest stop remains dark enough
+  // for TURNOUT muted (#93B5B7) at 4.5:1 on the page and on a 6% white card.
+  const stopB = mixSrgbHex(primary, TURNOUT_BRAND.teal900, 6) || TURNOUT_BRAND.teal900;
+  const stopC = TURNOUT_BRAND.teal900;
   // Radial accent over the darkest base (opaque approx of color-mix with transparent).
-  const radial = mixSrgbHex(primary, TURNOUT_BRAND.teal900, 24) || TURNOUT_BRAND.teal900;
+  // Cap at 6%: 10% lime on teal900 fails muted vs the 6% white card.
+  const radial = mixSrgbHex(primary, TURNOUT_BRAND.teal900, 6) || TURNOUT_BRAND.teal900;
   return {
     isDark: true,
-    pageBg: `radial-gradient(ellipse 70% 50% at 50% -10%, color-mix(in srgb, ${primary} 24%, transparent) 0%, transparent 60%), linear-gradient(165deg, color-mix(in srgb, ${accent} 18%, ${TURNOUT_BRAND.teal900}) 0%, color-mix(in srgb, ${primary} 16%, ${TURNOUT_BRAND.teal700}) 52%, ${TURNOUT_BRAND.teal800} 100%)`,
+    pageBg: `radial-gradient(ellipse 70% 50% at 50% -10%, color-mix(in srgb, ${primary} 6%, transparent) 0%, transparent 60%), linear-gradient(165deg, color-mix(in srgb, ${accent} 18%, ${TURNOUT_BRAND.teal900}) 0%, color-mix(in srgb, ${primary} 6%, ${TURNOUT_BRAND.teal900}) 52%, ${TURNOUT_BRAND.teal900} 100%)`,
     pageBgSolid: worstCaseSolid(true, [stopA, stopB, stopC, radial], TURNOUT_BRAND.teal900),
     surfaceBg: 'rgba(255, 255, 255, 0.06)',
     surfaceMutedBg: 'rgba(255, 255, 255, 0.04)',
@@ -541,6 +547,7 @@ function buildCssVars(
     ['--primary' as string]: tokens.primary,
     ['--secondary' as string]: tokens.secondary,
     ['--landing-accent-readable' as string]: tokens.accentReadable,
+    ['--landing-accent-text' as string]: tokens.accentText,
     ['--landing-on-primary' as string]: tokens.onPrimary,
     ['--landing-button' as string]: tokens.buttonFill,
     ['--landing-on-button' as string]: tokens.onButton,
@@ -704,9 +711,31 @@ export function resolveLandingDesign(
   const footerBg = footerBgColor || `color-mix(in srgb, ${surfaceBg} 55%, transparent)`;
   const buttonText = buttonTextColor || onButton;
 
-  const defaultLink = readableAccent(primary, secondary, pageBgSolid, isDark);
-  const iconTone = iconColor || defaultLink;
-  const linkTone = linkColor || defaultLink;
+  // Defaults must pass against the worst-case page solid and card surface.
+  const ensureOnPageAndSurface = (fg: string, min: number) => {
+    let next = fg;
+    if ((contrastRatio(next, pageBgSolid) ?? 99) < min) next = ensureContrast(next, pageBgSolid, min);
+    if ((contrastRatio(next, surfaceSolid) ?? 99) < min) next = ensureContrast(next, surfaceSolid, min);
+    return next;
+  };
+
+  // Accent-as-text (prices, kickers, chips, links): 4.5:1 on page + surface.
+  // Accent-readable (icons/borders/dots) stays at 3:1 via readableAccent.
+  const accentTextCandidates = [primary, secondary].filter(Boolean) as string[];
+  let accentText = primary;
+  for (const candidate of accentTextCandidates) {
+    const okPage = (contrastRatio(candidate, pageBgSolid) ?? 0) >= 4.5;
+    const okSurface = (contrastRatio(candidate, surfaceSolid) ?? 0) >= 4.5;
+    if (okPage && okSurface) {
+      accentText = candidate;
+      break;
+    }
+    accentText = candidate;
+  }
+  accentText = ensureOnPageAndSurface(accentText, 4.5);
+
+  const iconTone = iconColor || accentReadable;
+  const linkTone = linkColor || accentText;
 
   const warnText = (token: string, fg: string, min: number) => {
     pushWarning(contrastWarnings, token, fg, pageBgSolid, min);
@@ -721,16 +750,9 @@ export function resolveLandingDesign(
   if (iconColor) pushWarning(contrastWarnings, 'iconColor', iconColor, pageBgSolid, 3);
   if (linkColor) pushWarning(contrastWarnings, 'linkColor', linkColor, pageBgSolid, 3);
 
-  // Defaults must pass against the worst-case page solid and card surface.
   let finalText = textColor;
   let finalHeading = heading;
   let finalMuted = textMuted;
-  const ensureOnPageAndSurface = (fg: string, min: number) => {
-    let next = fg;
-    if ((contrastRatio(next, pageBgSolid) ?? 99) < min) next = ensureContrast(next, pageBgSolid, min);
-    if ((contrastRatio(next, surfaceSolid) ?? 99) < min) next = ensureContrast(next, surfaceSolid, min);
-    return next;
-  };
   if (!bodyTextColor) finalText = ensureOnPageAndSurface(finalText, 4.5);
   if (!headingColor) finalHeading = ensureOnPageAndSurface(finalHeading, 3);
   if (!mutedTextColor) finalMuted = ensureOnPageAndSurface(finalMuted, 4.5);
@@ -812,6 +834,7 @@ export function resolveLandingDesign(
     primary,
     secondary,
     accentReadable: buttonColor || accentReadable,
+    accentText,
     onPrimary: resolvedOnPrimary,
     buttonFill,
     onButton,
@@ -873,6 +896,16 @@ export function resolveLandingDesign(
     cssVars,
     customization: c,
   };
+}
+
+/** Human summary for dock / save: unique colour roles with contrast issues. */
+export function contrastWarningSummary(warnings: readonly ContrastWarning[]): string | null {
+  const unique = new Set(
+    warnings.map((w) => w.token.replace(/:surface$/, '').replace(/:.*$/, ''))
+  );
+  const n = unique.size;
+  if (!n) return null;
+  return n === 1 ? '1 colour is hard to read' : `${n} colours are hard to read`;
 }
 
 /** Thin wrapper — prefer resolveLandingDesign / useLandingDesign. */

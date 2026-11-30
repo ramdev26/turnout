@@ -66,6 +66,43 @@ function assert(cond, msg) {
   );
 }
 
+// Dark default gradient: TURNOUT muted must pass 4.5:1 unchanged vs worst-case page + 6% white card.
+{
+  const { resolveLandingDesign } = await import('../src/themes/landingTokens.ts');
+  const { TURNOUT_BRAND } = await import('../src/themes/brandColors.ts');
+  const { contrastRatio, opaqueColorOver, relativeLuminance } = await import('../src/themes/color.ts');
+
+  const design = resolveLandingDesign(
+    {
+      primaryColor: TURNOUT_BRAND.lime500,
+      secondaryColor: TURNOUT_BRAND.teal700,
+      displayMode: 'dark',
+      eventCategory: 'default',
+      themeId: 'minimal',
+    },
+    'template-2'
+  );
+  const muted = design.tokens.textMuted;
+  const body = design.tokens.text;
+  const page = design.tokens.pageBgSolid;
+  const surface = opaqueColorOver(design.tokens.surface, page) || page;
+  const mutedPage = contrastRatio(muted, page) ?? 0;
+  const mutedSurface = contrastRatio(muted, surface) ?? 0;
+  assert(
+    muted.toLowerCase() === TURNOUT_BRAND.textMuted.toLowerCase(),
+    `dark defaults keep muted ${TURNOUT_BRAND.textMuted} (got ${muted})`
+  );
+  assert(mutedPage >= 4.5, `muted vs pageBgSolid ${mutedPage.toFixed(2)}:1 (need 4.5, page ${page})`);
+  assert(
+    mutedSurface >= 4.5,
+    `muted vs 6% white card ${mutedSurface.toFixed(2)}:1 (need 4.5, surface ${surface})`
+  );
+  assert(
+    (relativeLuminance(muted) ?? 1) < (relativeLuminance(body) ?? 0),
+    'muted stays visibly dimmer than body text'
+  );
+}
+
 if (process.exitCode) {
   console.error('\ncheck-legacy-migration: FAILED');
   process.exit(1);

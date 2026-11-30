@@ -6,7 +6,7 @@ import {
   resolveLandingFontKey,
 } from '../../../themes/landingFonts';
 import { ensureContrast, isLightHex } from '../../../themes/color';
-import { resolveLandingDesign } from '../../../themes/landingTokens';
+import { contrastWarningSummary, resolveLandingDesign } from '../../../themes/landingTokens';
 import { LANDING_LAYOUT_TEMPLATES, type LandingDesignValue } from '../../../themes/landingDesign.types';
 import type { LandingDisplayMode, LandingStyle } from '../../../types';
 import { AdvancedPanel } from './AdvancedPanel';
@@ -178,6 +178,10 @@ export function LandingDesignDock({
 
   const warnings = useMemo(() => buildWarningMap(design), [design]);
   const resolved = useMemo(() => resolveLandingDesign(design, design.templateId), [design]);
+  const warningSummary = useMemo(
+    () => contrastWarningSummary(resolved.contrastWarnings),
+    [resolved.contrastWarnings]
+  );
 
   const fixContrast = (token: ContrastToken) => {
     const warning = warnings[token];
@@ -241,6 +245,20 @@ export function LandingDesignDock({
         >
           <span className="h-1 w-9 rounded-full transition group-hover:w-12" style={{ background: 'rgba(255,255,255,0.25)' }} />
         </button>
+
+        {warningSummary ? (
+          <div
+            className="mb-2 rounded-xl border px-3 py-2 text-xs font-semibold"
+            style={{
+              borderColor: 'rgba(251, 191, 36, 0.45)',
+              background: 'rgba(251, 191, 36, 0.12)',
+              color: '#fde68a',
+            }}
+            role="status"
+          >
+            {warningSummary}
+          </div>
+        ) : null}
 
         <div className="mb-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

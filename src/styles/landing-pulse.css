@@ -10,7 +10,8 @@
   --pulse-line: var(--landing-border, #2a2a2a);
   --pulse-line-strong: color-mix(in srgb, var(--landing-border, #2a2a2a) 70%, var(--landing-text, #fff));
   --pulse-accent: var(--landing-button, var(--landing-accent-readable, var(--landing-accent, var(--primary, #ff2d8f))));
-  --pulse-accent-ink: var(--landing-on-button, var(--landing-button-text, #000000));
+  --pulse-accent-ink: var(--landing-button-text, var(--landing-on-button, #000000));
+  --pulse-accent-text: var(--landing-accent-text, var(--landing-accent-readable, var(--pulse-accent)));
   --pulse-card-border: var(--landing-border, #2f2f2f);
   --pulse-highlight: color-mix(in srgb, var(--pulse-accent) 16%, var(--landing-surface, #0a0a0a));
   --pulse-link: var(--landing-link, var(--pulse-accent));
@@ -93,7 +94,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
   line-height: 1.35;
 }
 
@@ -104,14 +105,14 @@
   justify-content: flex-end;
   gap: 0.35rem;
   /* Pulse page: Access Club Ctrl uses Club Ctrl red */
-  color: var(--landing-accent-readable, #e8342a);
+  color: var(--landing-accent-text, var(--landing-accent-readable, #e8342a));
   text-decoration: none;
 }
 
 /* Ctrl page: Access Take My Bass uses Take My Bass pink */
 .landing-pulse--ctrl .pulse-eyebrow.pulse-eyebrow-link,
 .landing-pulse--ctrl .pulse-eyebrow-link {
-  color: var(--landing-accent-readable, #ff2d8f);
+  color: var(--landing-accent-text, var(--landing-accent-readable, #ff2d8f));
 }
 
 a.pulse-eyebrow-link:hover {
@@ -236,7 +237,7 @@ a.pulse-eyebrow-link:hover {
 }
 
 .pulse-headline-accent {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-tagline {
@@ -348,7 +349,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-venue-value {
@@ -400,7 +401,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-story-title {
@@ -484,7 +485,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 800;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-beat-label {
@@ -554,7 +555,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-room-title {
@@ -569,7 +570,7 @@ a.pulse-eyebrow-link:hover {
 }
 
 .pulse-room--accent .pulse-room-title {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-room-body {
@@ -610,7 +611,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-safe-title {
@@ -662,7 +663,7 @@ a.pulse-eyebrow-link:hover {
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 /* ── Closing band ── */
@@ -828,7 +829,7 @@ a.pulse-eyebrow-link:hover {
 }
 
 .pulse-row--featured .pulse-row-name {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-row--featured td {
@@ -861,7 +862,7 @@ a.pulse-eyebrow-link:hover {
 
 .pulse-price-btn:hover .pulse-price,
 .pulse-price-btn:focus-visible .pulse-price {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-price-select {
@@ -894,7 +895,7 @@ a.pulse-eyebrow-link:hover {
 
 .pulse-qty button:hover:not(:disabled) {
   border-color: var(--pulse-accent);
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-qty button:disabled {
