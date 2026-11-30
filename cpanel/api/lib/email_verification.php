@@ -128,5 +128,13 @@ function register_user_pending_verification(
     }
   }
 
+  if ($role === 'organizer' && function_exists('send_admin_new_organizer_registration_email')) {
+    try {
+      send_admin_new_organizer_registration_email($pdo, $email, $displayName, 'email', $userId);
+    } catch (Throwable $e) {
+      error_log('[turnout] admin organizer signup notify: ' . $e->getMessage());
+    }
+  }
+
   return ['userId' => $userId, 'emailSent' => $emailSent];
 }
