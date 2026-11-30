@@ -17,6 +17,7 @@
   --nova-button: var(--landing-button, var(--nova-accent));
   --nova-button-text: var(--landing-button-text, var(--landing-on-button, #fff));
   --nova-accent-text: var(--landing-accent-text, var(--nova-accent));
+  --nova-accent-chip-bg: var(--landing-accent-chip-bg, var(--nova-surface-muted));
   --nova-button-radius: var(--landing-button-radius, 0.5rem);
   --nova-button-outline-color: var(--landing-button-outline-color, transparent);
   --nova-button-outline-width: var(--landing-button-outline-width, 0);

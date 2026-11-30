@@ -12,8 +12,9 @@
   --pulse-accent: var(--landing-button, var(--landing-accent-readable, var(--landing-accent, var(--primary, #ff2d8f))));
   --pulse-accent-ink: var(--landing-button-text, var(--landing-on-button, #000000));
   --pulse-accent-text: var(--landing-accent-text, var(--landing-accent-readable, var(--pulse-accent)));
+  --pulse-accent-chip-bg: var(--landing-accent-chip-bg);
   --pulse-card-border: var(--landing-border, #2f2f2f);
-  --pulse-highlight: color-mix(in srgb, var(--pulse-accent) 16%, var(--landing-surface, #0a0a0a));
+  --pulse-highlight: var(--landing-accent-chip-bg, color-mix(in srgb, var(--pulse-accent) 16%, var(--landing-surface, #0a0a0a)));
   --pulse-link: var(--landing-link, var(--pulse-accent));
   --pulse-icon: var(--landing-icon, var(--pulse-accent));
   --pulse-font-display: var(--landing-h1-font, var(--landing-font-display, "Archivo", ui-sans-serif, system-ui, sans-serif));

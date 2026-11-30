@@ -120,6 +120,13 @@ export function isLightHex(hex: string): boolean {
   return lum !== null && lum >= 0.62;
 }
 
+/** Near-white / near-black — unsuitable as a brand accent for text roles. */
+export function isNearWhiteOrBlack(hex: string): boolean {
+  const lum = relativeLuminance(hex);
+  if (lum === null) return false;
+  return lum >= 0.9 || lum <= 0.08;
+}
+
 function toHex({ r, g, b }: Rgb): string {
   return `#${[r, g, b].map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0')).join('')}`;
 }

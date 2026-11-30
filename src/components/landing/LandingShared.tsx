@@ -222,7 +222,10 @@ export function TicketPriceDisplay({
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className={`landing-display ${sizeClass}`} style={{ color: 'var(--showcase-accent)' }}>
+        <span
+          className={`landing-display ${sizeClass}`}
+          style={{ color: 'var(--landing-accent-text, var(--showcase-accent-text, var(--primary)))' }}
+        >
           {formatLKRWhole(ticketEffectivePrice(ticket))}
         </span>
         {active && ticketHasEarlyBirdOffer(ticket) ? (
@@ -230,7 +233,10 @@ export function TicketPriceDisplay({
         ) : null}
       </div>
       {active && ticket.earlyBird ? (
-        <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-emerald-600">
+        <p
+          className="mt-1 text-[11px] font-medium uppercase tracking-wide"
+          style={{ color: 'var(--landing-success)' }}
+        >
           Early bird · {ticket.earlyBird.remaining} left
           {ticket.earlyBird.endAt ? ` · ends ${formatEarlyBirdEndsLabel(ticket.earlyBird.endAt)}` : ''}
         </p>
@@ -562,7 +568,7 @@ export function AboutBlock({ event }: { event: Event }) {
             type="button"
             onClick={() => setExpanded((v) => !v)}
             className="mt-3 text-sm font-semibold underline-offset-2 hover:underline sm:hidden"
-            style={{ color: 'var(--landing-link, var(--landing-accent-readable, var(--primary)))' }}
+            style={{ color: 'var(--landing-link, var(--landing-accent-text, var(--primary)))' }}
             aria-expanded={expanded}
           >
             {expanded ? 'Show less' : 'Read more'}
@@ -634,7 +640,10 @@ export function TicketsList({
                       {ticket.name}
                     </h3>
                     {soldOut ? (
-                      <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                        style={{ background: 'var(--landing-text)', color: 'var(--landing-surface)' }}
+                      >
                         Sold out
                       </span>
                     ) : remaining <= 12 ? (

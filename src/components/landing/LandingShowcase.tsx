@@ -321,7 +321,10 @@ function ShowcaseTickets({
                       {ticket.name}
                     </h3>
                     {soldOut ? (
-                      <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                        style={{ background: 'var(--landing-text)', color: 'var(--landing-surface)' }}
+                      >
                         Sold out
                       </span>
                     ) : remaining <= 12 ? (
@@ -555,7 +558,7 @@ function ShowcaseTicketPulse({ tickets, onReserve }: { tickets: EventTicket[]; o
           <ul className="space-y-1">
             {pulse.soldOutNames.slice(0, 4).map((name) => (
               <li key={name} className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--landing-text-muted)' }}>
-                <span className="h-1.5 w-1.5 rounded-full bg-red-500/80" />
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--landing-danger)' }} />
                 <span className="line-through opacity-80">{name}</span>
               </li>
             ))}

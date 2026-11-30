@@ -9,6 +9,7 @@
   --sp-soft: var(--landing-surface-muted, #f8fafc);
   --sp-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --sp-accent-text: var(--landing-accent-text, var(--sp-accent));
+  --sp-accent-chip-bg: var(--landing-accent-chip-bg);
   --sp-on-accent: var(--landing-on-primary, #0a2426);
   --sp-cta: var(--landing-button, var(--sp-accent));
   --sp-link: var(--landing-link, var(--sp-accent-text));
@@ -209,7 +210,7 @@
 .sp-category-chip {
   display: inline-flex;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--sp-accent) 14%, var(--landing-surface, #fff));
+  background: var(--landing-accent-chip-bg, color-mix(in srgb, var(--sp-accent) 14%, var(--landing-surface, #fff)));
   padding: 0.35rem 0.7rem;
   font-size: 0.6875rem;
   font-weight: 800;
@@ -523,7 +524,7 @@
 }
 
 .sp-badge-low {
-  background: color-mix(in srgb, var(--sp-accent) 12%, var(--landing-surface, #fff));
+  background: var(--landing-accent-chip-bg, color-mix(in srgb, var(--sp-accent) 12%, var(--landing-surface, #fff)));
   color: var(--sp-accent-text, var(--landing-accent-text, #c2410c));
 }
 
@@ -656,7 +657,7 @@
   align-items: center;
   gap: 0.3rem;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--sp-accent) 10%, var(--sp-soft));
+  background: var(--landing-accent-chip-bg, color-mix(in srgb, var(--sp-accent) 10%, var(--sp-soft)));
   padding: 0.28rem 0.65rem;
   font-size: 0.6875rem;
   font-weight: 800;

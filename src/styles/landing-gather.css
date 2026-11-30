@@ -8,6 +8,7 @@
   --gt-card: var(--landing-surface, color-mix(in srgb, var(--primary) 8%, rgba(255, 255, 255, 0.72)));
   --gt-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --gt-accent-text: var(--landing-accent-text, var(--gt-accent));
+  --gt-accent-chip-bg: var(--landing-accent-chip-bg);
   --gt-on-accent: var(--landing-on-primary, #ffffff);
   --gt-link: var(--landing-link, var(--gt-accent-text));
   --gt-icon: var(--landing-icon, var(--gt-accent));
@@ -309,7 +310,7 @@
   width: 3rem;
   height: 3rem;
   border-radius: var(--landing-button-radius, 0.85rem);
-  background: color-mix(in srgb, var(--primary) 14%, var(--gt-card, #fff));
+  background: var(--landing-accent-chip-bg, color-mix(in srgb, var(--primary) 14%, var(--gt-card, #fff)));
   color: var(--gt-accent-text, var(--landing-accent-text));
   border: 1px solid var(--gt-line);
   flex-shrink: 0;

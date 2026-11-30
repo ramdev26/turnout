@@ -66,6 +66,30 @@ function assert(cond, msg) {
   );
 }
 
+// Accent text: near-white secondary must not win; keep brand hue (darker pink, not grey).
+{
+  const { resolveLandingDesign } = await import('../src/themes/landingTokens.ts');
+  const design = resolveLandingDesign(
+    {
+      primaryColor: '#ec4899',
+      secondaryColor: '#f8fafc',
+      displayMode: 'light',
+      eventCategory: 'default',
+      themeId: 'minimal',
+      pageBackgroundColor: '#fafaf9',
+      surfaceColor: '#ffffff',
+    },
+    'template-2'
+  );
+  const accent = design.tokens.accentText.toLowerCase();
+  assert(!/^#f[0-9a-f]{5}$/i.test(accent) && accent !== '#f8fafc', `accent text is not near-white grey (got ${accent})`);
+  // Should remain in the pink/magenta family (high R, lower G relative to R).
+  const r = parseInt(accent.slice(1, 3), 16);
+  const g = parseInt(accent.slice(3, 5), 16);
+  const b = parseInt(accent.slice(5, 7), 16);
+  assert(r > g && r > 80, `accent text keeps pink brand hue (got ${accent} rgb ${r},${g},${b})`);
+}
+
 // Dark default gradient: TURNOUT muted must pass 4.5:1 unchanged vs worst-case page + 6% white card.
 {
   const { resolveLandingDesign } = await import('../src/themes/landingTokens.ts');

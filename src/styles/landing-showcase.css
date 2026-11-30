@@ -3,7 +3,8 @@
 .landing-showcase {
   --showcase-accent: var(--landing-accent-readable, var(--landing-accent, var(--primary)));
   --showcase-accent-text: var(--landing-accent-text, var(--showcase-accent));
-  --showcase-accent-soft: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
+  --showcase-accent-chip-bg: var(--landing-accent-chip-bg);
+  --showcase-accent-soft: var(--landing-accent-chip-bg, color-mix(in srgb, var(--showcase-accent) 14%, var(--landing-surface)));
   --showcase-card: var(--landing-surface);
   --showcase-card-muted: var(--landing-surface-muted);
   --showcase-border: var(--landing-border);

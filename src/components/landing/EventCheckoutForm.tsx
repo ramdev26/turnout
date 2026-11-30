@@ -659,7 +659,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             </p>
           ) : null}
           {appliedCoupon ? (
-            <p className="text-xs font-medium" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+            <p className="text-xs font-medium" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
               {appliedCoupon.code} applied · −{formatLKRWhole(appliedCoupon.discountAmount)}
             </p>
           ) : null}
@@ -692,7 +692,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
 
       <div className="mt-2 flex justify-between border-t pt-2 font-semibold" style={{ borderColor: 'var(--landing-border)' }}>
         <span>Total</span>
-        <span style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+        <span style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
           {payableTotal <= 0 ? 'Free' : formatLKRWhole(payableTotal)}
         </span>
       </div>
@@ -714,7 +714,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           <button
             type="button"
             className="font-semibold underline underline-offset-2"
-            style={{ color: 'var(--landing-accent-readable, var(--primary))' }}
+            style={{ color: 'var(--landing-accent-text, var(--primary))' }}
             onClick={() =>
               setPolicyViewer({
                 title: 'Terms & Conditions',
@@ -739,7 +739,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           <button
             type="button"
             className="font-semibold underline underline-offset-2"
-            style={{ color: 'var(--landing-accent-readable, var(--primary))' }}
+            style={{ color: 'var(--landing-accent-text, var(--primary))' }}
             onClick={() =>
               setPolicyViewer({
                 title: 'Event policy',
@@ -777,7 +777,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
   const paymentMethodBlock =
     payableTotal > 0 && (event.allowPayhere !== false || event.allowBankTransfer) ? (
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+        <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
           How will you pay?
         </p>
         {event.allowPayhere !== false && event.allowBankTransfer ? (
@@ -855,7 +855,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         </div>
       )}
 
-      <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+      <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
         Purchaser (you)
       </p>
       <p className="-mt-2 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
@@ -896,13 +896,13 @@ export const EventCheckoutForm: React.FC<Props> = ({
           </span>
         ) : null}
         {!buyerEmailCheck.checking && buyerEmailCheck.message ? (
-          <span className="text-[11px] font-medium text-rose-500">{buyerEmailCheck.message}</span>
+          <span className="text-[11px] font-medium" style={{ color: 'var(--landing-danger)' }}>{buyerEmailCheck.message}</span>
         ) : null}
         {!buyerEmailCheck.checking && buyerEmailCheck.suggestedEmail ? (
           <button
             type="button"
             className="self-start text-[11px] font-semibold underline-offset-2 hover:underline"
-            style={{ color: 'var(--landing-accent-readable, var(--primary))' }}
+            style={{ color: 'var(--landing-accent-text, var(--primary))' }}
             onClick={() =>
               setValue('buyerEmail', buyerEmailCheck.suggestedEmail!, {
                 shouldDirty: true,
@@ -957,7 +957,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         <div className="space-y-4 rounded-xl border p-4" style={{ borderColor: 'var(--landing-border)' }}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2">
-              <Users className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--landing-accent-readable, var(--primary))' }} />
+              <Users className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--landing-accent-text, var(--primary))' }} />
               <div>
                 <p className="text-sm font-semibold text-[var(--landing-text)]">Assign each ticket</p>
                 <p className="mt-1 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
@@ -977,7 +977,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           <button
             type="button"
             className="text-xs font-semibold underline-offset-2 hover:underline"
-            style={{ color: 'var(--landing-accent-readable, var(--primary))' }}
+            style={{ color: 'var(--landing-accent-text, var(--primary))' }}
             onClick={() => {
               const name = buyerName.trim();
               const email = buyerEmail.trim();
@@ -1003,7 +1003,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                   background: 'var(--landing-surface-muted)',
                 }}
               >
-                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                   {row.label}
                 </p>
                 <label className="flex flex-col gap-1.5">
@@ -1152,7 +1152,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
 
           {checkoutFields.length > 0 ? (
             <div className="space-y-4">
-              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                 {totalTicketQuantity > 1 ? 'Additional info per ticket holder' : 'Additional information'}
               </p>
               {buildTicketHolders(orderItems).map((holder, index) => (
@@ -1165,7 +1165,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                   }}
                 >
                   {totalTicketQuantity > 1 ? (
-                    <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+                    <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                       {holder.label}
                     </p>
                   ) : null}
@@ -1271,7 +1271,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             )}
 
             <div className="mt-4 sm:mt-6">
-              <p className="landing-eyebrow" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+              <p className="landing-eyebrow" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                 Checkout
               </p>
               <h1 className="landing-display mt-1 text-2xl sm:text-3xl" style={{ color: 'var(--landing-text)' }}>
@@ -1293,10 +1293,17 @@ export const EventCheckoutForm: React.FC<Props> = ({
                 {payError && (
                   <div
                     className={`p-2.5 text-xs font-medium lg:hidden ${
-                      isPulse
-                        ? 'pulse-checkout-error rounded-xl'
-                        : 'rounded-xl border border-red-200 bg-red-50 text-red-700'
+                      isPulse ? 'pulse-checkout-error rounded-xl' : 'rounded-xl border'
                     }`}
+                    style={
+                      isPulse
+                        ? undefined
+                        : {
+                            borderColor: 'color-mix(in srgb, var(--landing-danger) 35%, var(--landing-border))',
+                            background: 'color-mix(in srgb, var(--landing-danger) 12%, var(--landing-surface))',
+                            color: 'var(--landing-danger)',
+                          }
+                    }
                   >
                     {payError}
                   </div>
@@ -1313,17 +1320,24 @@ export const EventCheckoutForm: React.FC<Props> = ({
                     boxShadow: 'var(--landing-shadow-hover)',
                   }}
                 >
-                  <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+                  <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                     Order summary
                   </p>
                   {orderSummaryCard}
                   {payError && (
                     <div
                       className={`p-2.5 text-xs font-medium ${
-                        isPulse
-                          ? 'pulse-checkout-error rounded-xl'
-                          : 'rounded-xl border border-red-200 bg-red-50 text-red-700'
+                        isPulse ? 'pulse-checkout-error rounded-xl' : 'rounded-xl border'
                       }`}
+                      style={
+                        isPulse
+                          ? undefined
+                          : {
+                              borderColor: 'color-mix(in srgb, var(--landing-danger) 35%, var(--landing-border))',
+                              background: 'color-mix(in srgb, var(--landing-danger) 12%, var(--landing-surface))',
+                              color: 'var(--landing-danger)',
+                            }
+                      }
                     >
                       {payError}
                     </div>
@@ -1366,7 +1380,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             style={{ borderColor: 'var(--landing-border)', background: 'var(--landing-page-bg, #ffffff)' }}
           >
             <div className="min-w-0 pr-2">
-              <p className="landing-eyebrow" style={{ color: 'var(--landing-accent-readable, var(--primary))' }}>
+              <p className="landing-eyebrow" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                 Checkout
               </p>
               <div id="landing-checkout-title" className="landing-display mt-1 text-xl sm:text-2xl">
@@ -1403,10 +1417,17 @@ export const EventCheckoutForm: React.FC<Props> = ({
               {payError && (
                 <div
                   className={`mb-2.5 p-2.5 text-xs font-medium ${
-                    isPulse
-                      ? 'pulse-checkout-error rounded-xl'
-                      : 'rounded-xl border border-red-200 bg-red-50 text-red-700'
+                    isPulse ? 'pulse-checkout-error rounded-xl' : 'rounded-xl border'
                   }`}
+                  style={
+                    isPulse
+                      ? undefined
+                      : {
+                          borderColor: 'color-mix(in srgb, var(--landing-danger) 35%, var(--landing-border))',
+                          background: 'color-mix(in srgb, var(--landing-danger) 12%, var(--landing-surface))',
+                          color: 'var(--landing-danger)',
+                        }
+                  }
                 >
                   {payError}
                 </div>

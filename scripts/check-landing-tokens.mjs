@@ -22,7 +22,13 @@ const DESIGN_CONTROL_TOKENS = {
   text: ['--landing-text', '--landing-p-color'],
   mutedText: ['--landing-text-muted'],
   heading: ['--landing-heading', '--landing-h1-color'],
-  accent: ['--landing-accent', '--landing-accent-readable', '--landing-accent-text', '--primary'],
+  accent: [
+    '--landing-accent',
+    '--landing-accent-readable',
+    '--landing-accent-text',
+    '--landing-accent-chip-bg',
+    '--primary',
+  ],
   buttonFill: ['--landing-button'],
   buttonText: ['--landing-button-text', '--landing-on-button'],
   buttonRadius: ['--landing-button-radius'],
@@ -215,6 +221,38 @@ for (const [fileName, templateIds] of Object.entries(TEMPLATE_STYLE_FILES)) {
   } else {
     console.log(`OK: ${fileName} references capability vars (${templateIds.join(', ')})`);
   }
+}
+
+console.log('');
+/** Fail on hardcoded Tailwind palette utilities in landing components. */
+const TAILWIND_PALETTE_RE =
+  /\b(?:text|bg|border|ring|from|to|via)-(?:red|rose|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|slate|gray|grey|zinc|neutral|stone)-\d{2,3}(?:\/\d+)?\b/g;
+
+const paletteHits = [];
+for (const file of landingTsx) {
+  const src = fs.readFileSync(file, 'utf8');
+  const lines = src.split(/\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const matches = lines[i].match(TAILWIND_PALETTE_RE);
+    if (!matches) continue;
+    paletteHits.push({
+      file: path.relative(root, file),
+      line: i + 1,
+      classes: [...new Set(matches)],
+      text: lines[i].trim().slice(0, 140),
+    });
+  }
+}
+
+if (paletteHits.length) {
+  failed = true;
+  console.error(`Tailwind palette colour classes in landing components (${paletteHits.length}):`);
+  for (const h of paletteHits) {
+    console.error(`  ${h.file}:${h.line} ${h.classes.join(', ')}`);
+    console.error(`    ${h.text}`);
+  }
+} else {
+  console.log('OK: no Tailwind palette colour classes in landing components');
 }
 
 if (failed) {

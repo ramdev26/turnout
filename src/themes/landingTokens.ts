@@ -15,6 +15,7 @@ import {
   bestTextOn,
   contrastRatio,
   ensureContrast,
+  isNearWhiteOrBlack,
   mixSrgbHex,
   opaqueColorOver,
   readableAccent,
@@ -75,6 +76,9 @@ export const LANDING_TOKEN_CONTRACT = [
   '--landing-accent',
   '--landing-accent-readable',
   '--landing-accent-text',
+  '--landing-accent-chip-bg',
+  '--landing-success',
+  '--landing-danger',
   '--landing-button',
   '--landing-on-button',
   '--landing-button-text',
@@ -129,7 +133,13 @@ export const DESIGN_CONTROL_TOKENS: Record<DesignControl, readonly LandingTokenN
   text: ['--landing-text', '--landing-p-color'],
   mutedText: ['--landing-text-muted'],
   heading: ['--landing-heading', '--landing-h1-color'],
-  accent: ['--landing-accent', '--landing-accent-readable', '--landing-accent-text', '--primary'],
+  accent: [
+    '--landing-accent',
+    '--landing-accent-readable',
+    '--landing-accent-text',
+    '--landing-accent-chip-bg',
+    '--primary',
+  ],
   buttonFill: ['--landing-button'],
   buttonText: ['--landing-button-text', '--landing-on-button'],
   buttonRadius: ['--landing-button-radius'],
@@ -260,6 +270,10 @@ export type ResolvedLandingTokens = {
   accentReadable: string;
   /** Accent pushed to 4.5:1 for prices, kickers, chips, links, host names. */
   accentText: string;
+  /** Solid tinted chip / highlight row background (checked with accentText). */
+  accentChipBg: string;
+  success: string;
+  danger: string;
   onPrimary: string;
   buttonFill: string;
   onButton: string;
@@ -548,6 +562,9 @@ function buildCssVars(
     ['--secondary' as string]: tokens.secondary,
     ['--landing-accent-readable' as string]: tokens.accentReadable,
     ['--landing-accent-text' as string]: tokens.accentText,
+    ['--landing-accent-chip-bg' as string]: tokens.accentChipBg,
+    ['--landing-success' as string]: tokens.success,
+    ['--landing-danger' as string]: tokens.danger,
     ['--landing-on-primary' as string]: tokens.onPrimary,
     ['--landing-button' as string]: tokens.buttonFill,
     ['--landing-on-button' as string]: tokens.onButton,
@@ -719,20 +736,43 @@ export function resolveLandingDesign(
     return next;
   };
 
-  // Accent-as-text (prices, kickers, chips, links): 4.5:1 on page + surface.
-  // Accent-readable (icons/borders/dots) stays at 3:1 via readableAccent.
-  const accentTextCandidates = [primary, secondary].filter(Boolean) as string[];
-  let accentText = primary;
-  for (const candidate of accentTextCandidates) {
-    const okPage = (contrastRatio(candidate, pageBgSolid) ?? 0) >= 4.5;
-    const okSurface = (contrastRatio(candidate, surfaceSolid) ?? 0) >= 4.5;
-    if (okPage && okSurface) {
-      accentText = candidate;
-      break;
+  // Tinted chip / featured-row solid (14% accent over surface) — accent text must pass here too.
+  const accentChipBg =
+    mixSrgbHex(accentReadable, surfaceSolid, 14) ||
+    mixSrgbHex(primary, surfaceSolid, 14) ||
+    surfaceSolid;
+
+  const ensureOnPageSurfaceAndChip = (fg: string, min: number) => {
+    let next = ensureOnPageAndSurface(fg, min);
+    if ((contrastRatio(next, accentChipBg) ?? 99) < min) {
+      next = ensureContrast(next, accentChipBg, min);
     }
-    accentText = candidate;
+    return next;
+  };
+
+  // Accent-as-text: pick higher-contrast of primary/secondary vs page (skip near-white/black
+  // secondaries). If neither hits 4.5:1 on page+surface(+chip), push PRIMARY to keep brand hue.
+  const accentTextCandidates = [primary];
+  if (secondary && !isNearWhiteOrBlack(secondary)) accentTextCandidates.push(secondary);
+  let accentPick = primary;
+  let accentPickRatio = contrastRatio(primary, pageBgSolid) ?? 0;
+  for (const candidate of accentTextCandidates) {
+    const ratio = contrastRatio(candidate, pageBgSolid) ?? 0;
+    if (ratio > accentPickRatio) {
+      accentPick = candidate;
+      accentPickRatio = ratio;
+    }
   }
-  accentText = ensureOnPageAndSurface(accentText, 4.5);
+  const accentOkPage = (contrastRatio(accentPick, pageBgSolid) ?? 0) >= 4.5;
+  const accentOkSurface = (contrastRatio(accentPick, surfaceSolid) ?? 0) >= 4.5;
+  const accentOkChip = (contrastRatio(accentPick, accentChipBg) ?? 0) >= 4.5;
+  let accentText =
+    accentOkPage && accentOkSurface && accentOkChip
+      ? accentPick
+      : ensureOnPageSurfaceAndChip(primary, 4.5);
+
+  const success = ensureOnPageAndSurface('#16a34a', 4.5);
+  const danger = ensureOnPageAndSurface('#dc2626', 4.5);
 
   const iconTone = iconColor || accentReadable;
   const linkTone = linkColor || accentText;
@@ -835,6 +875,9 @@ export function resolveLandingDesign(
     secondary,
     accentReadable: buttonColor || accentReadable,
     accentText,
+    accentChipBg,
+    success,
+    danger,
     onPrimary: resolvedOnPrimary,
     buttonFill,
     onButton,
