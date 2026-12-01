@@ -29,7 +29,7 @@ type Props = {
 };
 
 const DARK = {
-  panel: 'rgba(21, 22, 26, 0.98)',
+  panel: '#15161a',
   border: 'rgba(255,255,255,0.14)',
   text: '#ffffff',
   muted: 'rgba(255,255,255,0.62)',

@@ -186,11 +186,11 @@ export function TurnoutDateTimePicker({
   };
 
   const isDark = tone === 'dark';
-  const surface = isDark ? 'rgba(22, 23, 28, 0.98)' : '#ffffff';
+  const surface = isDark ? '#16171c' : '#ffffff';
   const border = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)';
   const text = isDark ? '#ffffff' : '#0f172a';
   const muted = isDark ? 'rgba(255,255,255,0.62)' : '#64748b';
-  const soft = isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9';
+  const soft = isDark ? '#22242b' : '#f1f5f9';
   const accent = '#059669';
 
   const panel = open && panelPos
@@ -268,7 +268,7 @@ export function TurnoutDateTimePicker({
               </span>
               <div
                 className="grid max-h-[7.5rem] grid-cols-4 gap-1 overflow-y-auto rounded-xl border p-1.5"
-                style={{ borderColor: border, background: isDark ? 'rgba(255,255,255,0.04)' : '#ffffff' }}
+                style={{ borderColor: border, background: isDark ? '#1c1d24' : '#ffffff' }}
               >
                 {HOURS.map((h) => {
                   const active = draft.hour === h;
@@ -279,7 +279,7 @@ export function TurnoutDateTimePicker({
                       onClick={() => setDraft((prev) => ({ ...prev, hour: h }))}
                       className="min-h-[2rem] rounded-lg text-xs font-bold tabular-nums transition"
                       style={{
-                        background: active ? accent : isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
+                        background: active ? accent : soft,
                         color: active ? '#ffffff' : isDark ? '#f8fafc' : '#0f172a',
                       }}
                     >
@@ -295,7 +295,7 @@ export function TurnoutDateTimePicker({
               </span>
               <div
                 className="grid max-h-[7.5rem] grid-cols-3 gap-1 overflow-y-auto rounded-xl border p-1.5"
-                style={{ borderColor: border, background: isDark ? 'rgba(255,255,255,0.04)' : '#ffffff' }}
+                style={{ borderColor: border, background: isDark ? '#1c1d24' : '#ffffff' }}
               >
                 {MINUTES.map((m) => {
                   const active = Math.round(draft.minute / 5) * 5 % 60 === m;
@@ -306,7 +306,7 @@ export function TurnoutDateTimePicker({
                       onClick={() => setDraft((prev) => ({ ...prev, minute: m }))}
                       className="min-h-[2rem] rounded-lg text-xs font-bold tabular-nums transition"
                       style={{
-                        background: active ? accent : isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
+                        background: active ? accent : soft,
                         color: active ? '#ffffff' : isDark ? '#f8fafc' : '#0f172a',
                       }}
                     >

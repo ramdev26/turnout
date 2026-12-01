@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cn } from '../utils/cn';
+import { TURNOUT_BRAND } from './brandColors';
 import type { CreateThemeUI } from './eventThemes';
 
 export function fieldClassFor(ui: CreateThemeUI): string {
@@ -29,6 +30,24 @@ export function cardStyleFor(ui: CreateThemeUI): CSSProperties {
 export function cardMutedStyleFor(ui: CreateThemeUI): CSSProperties {
   return {
     backgroundColor: ui.cardMutedBg,
+    borderColor: ui.borderColor,
+  };
+}
+
+/** Opaque popup / drawer panel — no glass, blur, or see-through surfaces. */
+export function solidModalPanelStyleFor(ui: CreateThemeUI): CSSProperties {
+  return {
+    backgroundColor: ui.isDark ? TURNOUT_BRAND.teal900 : '#ffffff',
+    borderColor: ui.borderColor,
+    color: ui.text,
+    boxShadow: ui.isDark ? '0 24px 48px rgba(0,0,0,0.55)' : '0 24px 48px rgba(15,23,42,0.18)',
+  };
+}
+
+/** Opaque header / muted blocks inside solid modals. */
+export function solidModalMutedStyleFor(ui: CreateThemeUI): CSSProperties {
+  return {
+    backgroundColor: ui.isDark ? TURNOUT_BRAND.teal800 : '#f4f4f5',
     borderColor: ui.borderColor,
   };
 }

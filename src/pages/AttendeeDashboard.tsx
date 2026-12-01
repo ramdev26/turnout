@@ -303,7 +303,7 @@ export const AttendeeDashboard: React.FC = () => {
 
       {focusPass && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-white/20 bg-black/70 p-6 text-white">
+          <div className="w-full max-w-xl rounded-2xl border border-white/20 bg-[#052E30] p-6 text-white shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="text-xl font-black">{focusPass.eventTitle}</div>

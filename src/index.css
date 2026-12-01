@@ -81,8 +81,8 @@ select {
 }
 
 .turnout-glass {
-  background: rgba(5, 46, 48, 0.72);
-  backdrop-filter: blur(12px);
+  /* Keep class for legacy markup, but use a solid surface (no frosted glass). */
+  background: var(--app-surface, #052e30);
   border: 1px solid var(--border);
 }
 

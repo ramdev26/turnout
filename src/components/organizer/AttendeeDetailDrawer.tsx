@@ -3,7 +3,11 @@ import { createPortal } from 'react-dom';
 import { CheckCircle2, Mail, Phone, Send, Ticket, X } from 'lucide-react';
 import type { Attendee, CheckoutFieldDefinition } from '../../types';
 import type { CreateThemeUI } from '../../themes/eventThemes';
-import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor } from '../../themes/flowUi';
+import {
+  accentButtonStyleFor,
+  solidModalMutedStyleFor,
+  solidModalPanelStyleFor,
+} from '../../themes/flowUi';
 import {
   formatCustomFieldDisplayValue,
   humanizeCustomFieldKey,
@@ -58,8 +62,8 @@ export function AttendeeDetailDrawer({
   checkingIn,
   resendingTicket,
 }: Props) {
-  const cardStyle = cardStyleFor(ui);
-  const cardMutedStyle = cardMutedStyleFor(ui);
+  const panelStyle = solidModalPanelStyleFor(ui);
+  const mutedStyle = solidModalMutedStyleFor(ui);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -122,11 +126,11 @@ export function AttendeeDetailDrawer({
         aria-modal="true"
         aria-labelledby="attendee-detail-title"
         className="relative z-10 flex max-h-[min(92vh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-2xl"
-        style={{ ...cardStyle, color: ui.text }}
+        style={panelStyle}
       >
         <div
           className="flex items-start justify-between gap-3 border-b px-4 py-3 sm:px-5"
-          style={{ borderColor: ui.borderColor, background: ui.cardMutedBg }}
+          style={mutedStyle}
         >
           <div className="min-w-0">
             <h2 id="attendee-detail-title" className="truncate text-base font-semibold sm:text-lg">
@@ -167,7 +171,7 @@ export function AttendeeDetailDrawer({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
-          <section className="rounded-xl border p-4" style={cardMutedStyle}>
+          <section className="rounded-xl border p-4" style={mutedStyle}>
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
               Contact
             </p>
@@ -211,7 +215,7 @@ export function AttendeeDetailDrawer({
             </dl>
           </section>
 
-          <section className="rounded-xl border p-4" style={cardMutedStyle}>
+          <section className="rounded-xl border p-4" style={mutedStyle}>
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
               Ticket
             </p>
@@ -223,7 +227,7 @@ export function AttendeeDetailDrawer({
             </dl>
           </section>
 
-          <section className="rounded-xl border p-4" style={cardMutedStyle}>
+          <section className="rounded-xl border p-4" style={mutedStyle}>
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
               Checkout answers
             </p>
@@ -262,7 +266,7 @@ export function AttendeeDetailDrawer({
               disabled={resendingTicket}
               onClick={() => onUndoCheckIn(attendee)}
               className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
-              style={{ ...cardStyle, color: ui.textMuted }}
+              style={{ ...mutedStyle, color: ui.textMuted }}
             >
               Undo check-in
             </button>
@@ -274,7 +278,7 @@ export function AttendeeDetailDrawer({
               title={!attendee.email?.trim() ? 'This attendee has no email address' : 'Email the digital ticket again'}
               onClick={() => onResendTicket(attendee)}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
-              style={{ ...cardStyle, color: ui.text }}
+              style={{ ...mutedStyle, color: ui.text }}
             >
               <Send className="h-4 w-4" />
               {resendingTicket ? 'Sending…' : 'Resend ticket'}
@@ -284,7 +288,7 @@ export function AttendeeDetailDrawer({
             type="button"
             onClick={onClose}
             className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold sm:flex-none"
-            style={{ ...cardStyle, color: ui.text }}
+            style={{ ...mutedStyle, color: ui.text }}
           >
             Close
           </button>

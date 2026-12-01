@@ -302,8 +302,8 @@ function GatewayPickerModal({
 
   if (!open) return null;
 
-  const panelBg = ui.isDark ? '#0a3f42' : '#ffffff';
-  const rowBg = ui.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.03)';
+  const panelBg = ui.isDark ? '#052E30' : '#ffffff';
+  const rowBg = ui.isDark ? '#074143' : '#f4f4f5';
 
   return (
     <div
@@ -327,7 +327,7 @@ function GatewayPickerModal({
       >
         <div
           className="flex items-start justify-between gap-3 border-b px-5 py-4"
-          style={{ borderColor: ui.borderColor, background: ui.isDark ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.02)' }}
+          style={{ borderColor: ui.borderColor, background: ui.isDark ? '#074143' : '#f4f4f5' }}
         >
           <div>
             <h3 id="own-gateway-title" className="text-base font-semibold" style={{ color: ui.text }}>

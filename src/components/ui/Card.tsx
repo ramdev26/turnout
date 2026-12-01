@@ -4,7 +4,7 @@ import { cn } from '../../utils/cn';
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('turnout-surface rounded-2xl backdrop-blur', className)}
+      className={cn('turnout-surface rounded-2xl', className)}
       {...props}
     />
   );

@@ -4,7 +4,13 @@ import { Loader2, UserPlus, X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Attendee, CheckoutFieldDefinition, Ticket } from '../../types';
 import type { CreateThemeUI } from '../../themes/eventThemes';
-import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor, fieldClassFor, fieldStyleFor } from '../../themes/flowUi';
+import {
+  accentButtonStyleFor,
+  fieldClassFor,
+  fieldStyleFor,
+  solidModalMutedStyleFor,
+  solidModalPanelStyleFor,
+} from '../../themes/flowUi';
 import { FlowAlert, FlowInput, FlowLabel } from '../flow/FlowPrimitives';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
 import { formatApiError } from '../../utils/apiError';
@@ -33,8 +39,8 @@ const MANUAL_PAYMENT_OPTIONS: { id: ManualPaymentMethod; label: string }[] = [
 ];
 
 export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onClose, onCreated }: Props) {
-  const cardStyle = cardStyleFor(ui);
-  const cardMutedStyle = cardMutedStyleFor(ui);
+  const panelStyle = solidModalPanelStyleFor(ui);
+  const mutedStyle = solidModalMutedStyleFor(ui);
   const fieldClass = fieldClassFor(ui);
   const fieldStyle = fieldStyleFor(ui);
 
@@ -199,11 +205,11 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
         aria-modal="true"
         aria-labelledby="manual-add-attendee-title"
         className="relative z-10 flex max-h-[min(92vh,800px)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-2xl"
-        style={{ ...cardStyle, color: ui.text }}
+        style={panelStyle}
       >
         <div
           className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-5"
-          style={{ borderColor: ui.borderColor, background: ui.cardMutedBg }}
+          style={mutedStyle}
         >
           <div className="min-w-0">
             <h2 id="manual-add-attendee-title" className="flex items-center gap-2 text-base font-semibold sm:text-lg">
@@ -262,7 +268,7 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
               ) : null}
             </div>
 
-            <section className="rounded-xl border p-4" style={cardMutedStyle}>
+            <section className="rounded-xl border p-4" style={mutedStyle}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
                 Payment
               </p>
@@ -287,7 +293,7 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
                     onClick={() => setPaymentMode(opt.id)}
                     className="rounded-xl border p-3 text-left transition"
                     style={{
-                      ...cardStyle,
+                      ...mutedStyle,
                       borderColor: paymentMode === opt.id ? ui.accent : ui.borderColor,
                       boxShadow: paymentMode === opt.id ? `0 0 0 1px ${ui.accent}` : undefined,
                     }}
@@ -381,7 +387,7 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
           </div>
 
           {checkoutFields.length > 0 ? (
-            <section className="rounded-xl border p-4" style={cardMutedStyle}>
+            <section className="rounded-xl border p-4" style={mutedStyle}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
                 Checkout questions
               </p>
@@ -477,7 +483,7 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
             </section>
           ) : null}
 
-          <label className="flex items-start gap-3 rounded-xl border px-3 py-3 text-sm" style={cardMutedStyle}>
+          <label className="flex items-start gap-3 rounded-xl border px-3 py-3 text-sm" style={mutedStyle}>
             <input
               type="checkbox"
               className="mt-0.5 h-4 w-4"
@@ -512,7 +518,7 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
             disabled={saving}
             onClick={onClose}
             className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold sm:flex-none"
-            style={{ ...cardStyle, color: ui.text }}
+            style={{ ...mutedStyle, color: ui.text }}
           >
             Cancel
           </button>
