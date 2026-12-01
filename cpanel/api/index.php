@@ -6509,6 +6509,7 @@ if (preg_match('#^/events/(\\d+)/invitees$#', $path, $m) && $method === 'GET') {
   $pdo = db();
   require_event_owner($pdo, $eventId, $uid, 'editor');
   ensure_order_bank_transfer_columns($pdo);
+  ensure_attendees_custom_fields_column($pdo);
 
   $stmt = $pdo->prepare(
     'SELECT a.id, a.order_id, a.ticket_id, a.full_name, a.email, a.phone, a.qr_token, a.checked_in_at, a.created_at,

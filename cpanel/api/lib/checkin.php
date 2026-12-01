@@ -178,7 +178,7 @@ function merge_attendee_custom_fields_json(?string $checkoutJson, array $systemF
     $value = trim((string)$value);
     if ($key === '' || $value === '') continue;
     if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/', $key)) continue;
-    $stored[$key] = mb_substr($value, 0, 80);
+    $stored[$key] = function_exists('mb_substr') ? mb_substr($value, 0, 80) : substr($value, 0, 80);
   }
   if ($stored === []) return null;
   return json_encode($stored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -187,13 +187,18 @@ function merge_attendee_custom_fields_json(?string $checkoutJson, array $systemF
 function event_has_vip_pass_id(PDO $pdo, int $eventId, string $passId): bool {
   $passId = normalize_vip_pass_id($passId);
   if ($passId === null) return false;
-  // Match stored passId in custom_fields_json (JSON or plain text).
+  // Match stored passId in custom_fields_json (JSON/JSONB or plain text).
+  // Postgres JSONB cannot use LIKE without a text cast.
   $needle = '"passId":"' . $passId . '"';
+  $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+  $jsonExpr = $driver === 'pgsql'
+    ? 'CAST(custom_fields_json AS TEXT)'
+    : 'custom_fields_json';
   $stmt = $pdo->prepare(
     "SELECT id FROM attendees
      WHERE event_id = ?
        AND custom_fields_json IS NOT NULL
-       AND custom_fields_json LIKE ?
+       AND {$jsonExpr} LIKE ?
      LIMIT 1"
   );
   $stmt->execute([$eventId, '%' . $needle . '%']);
@@ -251,7 +256,11 @@ function insert_attendees_for_order(
     $passId = normalize_vip_pass_id($a['passId'] ?? null);
     if ($passId !== null) $systemFields['passId'] = $passId;
     $passReason = trim((string)($a['passReason'] ?? ''));
-    if ($passReason !== '') $systemFields['passReason'] = mb_substr($passReason, 0, 80);
+    if ($passReason !== '') {
+      $systemFields['passReason'] = function_exists('mb_substr')
+        ? mb_substr($passReason, 0, 80)
+        : substr($passReason, 0, 80);
+    }
     $customJson = merge_attendee_custom_fields_json($customJson, $systemFields);
     $qr = bin2hex(random_bytes(16));
     $attIns->execute([$orderId, $eventId, $ticketId, $fullName, $email, $phone !== '' ? $phone : null, $qr, $customJson]);
