@@ -6792,6 +6792,35 @@ if (preg_match('#^/events/(\\d+)/invitees/(\\d+)/resend$#', $path, $m) && $metho
   json_response(200, ['ok' => true, 'emailSent' => true]);
 }
 
+if (preg_match('#^/events/(\\d+)/attendees/(\\d+)/resend$#', $path, $m) && $method === 'POST') {
+  $uid = require_organizer_user_id();
+  $eventId = (int)$m[1];
+  $attendeeId = (int)$m[2];
+  $pdo = db();
+  require_event_owner($pdo, $eventId, $uid, 'editor');
+
+  $result = send_attendee_ticket_resend($pdo, $eventId, $attendeeId);
+  if (empty($result['ok'])) {
+    $error = (string)($result['error'] ?? 'email_send_failed');
+    $status = 500;
+    if ($error === 'attendee_not_found' || $error === 'order_not_found' || $error === 'passes_not_found') {
+      $status = 404;
+    } elseif ($error === 'order_not_paid' || $error === 'missing_email') {
+      $status = 400;
+    }
+    json_response($status, [
+      'error' => $error,
+      'message' => (string)($result['message'] ?? 'Could not resend the ticket.'),
+    ]);
+  }
+
+  json_response(200, [
+    'ok' => true,
+    'emailSent' => true,
+    'email' => $result['email'] ?? null,
+  ]);
+}
+
 if (preg_match('#^/events/(\\d+)/invitees/(\\d+)$#', $path, $m) && $method === 'DELETE') {
   $uid = require_organizer_user_id();
   $eventId = (int)$m[1];

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Mail, Phone, Ticket, X } from 'lucide-react';
+import { CheckCircle2, Mail, Phone, Send, Ticket, X } from 'lucide-react';
 import type { Attendee, CheckoutFieldDefinition } from '../../types';
 import type { CreateThemeUI } from '../../themes/eventThemes';
 import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor } from '../../themes/flowUi';
@@ -16,7 +16,9 @@ type Props = {
   onClose: () => void;
   onCheckIn?: (attendee: Attendee) => void;
   onUndoCheckIn?: (attendee: Attendee) => void;
+  onResendTicket?: (attendee: Attendee) => void;
   checkingIn?: boolean;
+  resendingTicket?: boolean;
 };
 
 function DetailRow({
@@ -52,7 +54,9 @@ export function AttendeeDetailDrawer({
   onClose,
   onCheckIn,
   onUndoCheckIn,
+  onResendTicket,
   checkingIn,
+  resendingTicket,
 }: Props) {
   const cardStyle = cardStyleFor(ui);
   const cardMutedStyle = cardMutedStyleFor(ui);
@@ -244,7 +248,7 @@ export function AttendeeDetailDrawer({
           {!attendee.checkedInAt && onCheckIn ? (
             <button
               type="button"
-              disabled={checkingIn}
+              disabled={checkingIn || resendingTicket}
               onClick={() => onCheckIn(attendee)}
               className="turnout-btn-accent flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
               style={accentButtonStyleFor(ui)}
@@ -255,11 +259,25 @@ export function AttendeeDetailDrawer({
           {attendee.checkedInAt && onUndoCheckIn ? (
             <button
               type="button"
+              disabled={resendingTicket}
               onClick={() => onUndoCheckIn(attendee)}
-              className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold sm:flex-none"
+              className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
               style={{ ...cardStyle, color: ui.textMuted }}
             >
               Undo check-in
+            </button>
+          ) : null}
+          {onResendTicket ? (
+            <button
+              type="button"
+              disabled={resendingTicket || checkingIn || !attendee.email?.trim()}
+              title={!attendee.email?.trim() ? 'This attendee has no email address' : 'Email the digital ticket again'}
+              onClick={() => onResendTicket(attendee)}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
+              style={{ ...cardStyle, color: ui.text }}
+            >
+              <Send className="h-4 w-4" />
+              {resendingTicket ? 'Sending…' : 'Resend ticket'}
             </button>
           ) : null}
           <button

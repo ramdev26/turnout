@@ -8,6 +8,7 @@ import {
   Loader2,
   Mail,
   Phone,
+  Send,
   Ticket,
   User,
   X,
@@ -81,6 +82,7 @@ export const OrganizerOrderDetail: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
@@ -138,10 +140,37 @@ export const OrganizerOrderDetail: React.FC = () => {
     }
   };
 
+  const resendTicket = async (attendeeId: string, email: string) => {
+    if (!event?.id) {
+      setError('Event not loaded for this order.');
+      return;
+    }
+    const to = email.trim();
+    if (!to) {
+      setError('This attendee has no email address.');
+      return;
+    }
+    setResendingId(attendeeId);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await api.post<{ ok?: boolean; email?: string }>(
+        `/api/events/${event.id}/attendees/${attendeeId}/resend`,
+        {}
+      );
+      setFeedback(`Ticket re-sent to ${res.email || to}`);
+    } catch (e: unknown) {
+      setError(formatApiError(e, 'Could not resend ticket'));
+    } finally {
+      setResendingId(null);
+    }
+  };
+
   const tickets = order?.tickets || [];
   const attendees = order?.attendees || [];
   const isPendingBank =
     order?.status === 'pending' && order?.paymentMethod === 'bank_transfer';
+  const canResendTickets = order?.status === 'paid' && Boolean(event?.id);
 
   return (
     <OrganizerFlowShell
@@ -387,16 +416,31 @@ export const OrganizerOrderDetail: React.FC = () => {
                           {a.ticketName || 'Ticket'} · {a.email}
                         </p>
                       </div>
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
-                        style={
-                          a.checkedInAt
-                            ? { background: 'rgba(16, 185, 129, 0.14)', color: '#059669' }
-                            : { background: 'rgba(0,0,0,0.06)', color: '#737373' }
-                        }
-                      >
-                        {a.checkedInAt ? 'Checked in' : 'Not checked in'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+                          style={
+                            a.checkedInAt
+                              ? { background: 'rgba(16, 185, 129, 0.14)', color: '#059669' }
+                              : { background: 'rgba(0,0,0,0.06)', color: '#737373' }
+                          }
+                        >
+                          {a.checkedInAt ? 'Checked in' : 'Not checked in'}
+                        </span>
+                        {canResendTickets ? (
+                          <button
+                            type="button"
+                            disabled={resendingId === a.id || !a.email?.trim()}
+                            title={!a.email?.trim() ? 'No email on this pass' : 'Email the digital ticket again'}
+                            onClick={() => void resendTicket(a.id, a.email || '')}
+                            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                            style={{ borderColor: ui.borderColor, color: ui.accent }}
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            {resendingId === a.id ? 'Sending…' : 'Resend ticket'}
+                          </button>
+                        ) : null}
+                      </div>
                     </li>
                   ))}
                 </ul>

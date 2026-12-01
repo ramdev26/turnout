@@ -20,6 +20,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { api, toApiUrl } from '../api/client';
+import { formatApiError } from '../utils/apiError';
 import { Attendee, CheckoutFieldDefinition, Event, Order } from '../types';
 import { OrganizerFlowShell } from '../components/organizer/OrganizerFlowShell';
 import { CheckInScannerPanel } from '../components/organizer/CheckInScannerPanel';
@@ -61,6 +62,7 @@ export const CheckInManager: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [resendingTicket, setResendingTicket] = useState(false);
   const [config, setConfig] = useState<CheckinConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(false);
   const [copyHint, setCopyHint] = useState<string | null>(null);
@@ -269,6 +271,29 @@ export const CheckInManager: React.FC = () => {
     } catch (e: unknown) {
       const error = e as { message?: string; error?: string };
       setErr(error?.message || error?.error || 'Undo failed');
+    }
+  };
+
+  const resendTicket = async (attendee: Attendee) => {
+    if (!eventId) return;
+    const email = attendee.email?.trim();
+    if (!email) {
+      setErr('This attendee has no email address.');
+      return;
+    }
+    setResendingTicket(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await api.post<{ ok?: boolean; email?: string }>(
+        `/api/events/${eventId}/attendees/${attendee.id}/resend`,
+        {}
+      );
+      setMsg(`Ticket re-sent to ${res.email || email}`);
+    } catch (e: unknown) {
+      setErr(formatApiError(e, 'Could not resend ticket'));
+    } finally {
+      setResendingTicket(false);
     }
   };
 
@@ -846,12 +871,16 @@ export const CheckInManager: React.FC = () => {
             checkoutFields={checkoutFields}
             ui={ui}
             checkingIn={checkingIn}
+            resendingTicket={resendingTicket}
             onClose={() => setSelectedAttendee(null)}
             onCheckIn={(a) => {
               void checkIn(a.qrToken);
             }}
             onUndoCheckIn={(a) => {
               void undoCheckIn(a);
+            }}
+            onResendTicket={(a) => {
+              void resendTicket(a);
             }}
           />
         ) : null}
