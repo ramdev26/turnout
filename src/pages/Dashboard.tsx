@@ -198,31 +198,42 @@ export const Dashboard: React.FC = () => {
                     <h3 className="text-lg font-semibold" style={{ color: ui.text }}>
                       {event.title}
                     </h3>
-                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs sm:grid-cols-4" style={cardMutedStyleFor(ui)}>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                    <div
+                      className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border p-3 text-xs"
+                      style={cardMutedStyleFor(ui)}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {insightsByEvent[event.id]?.soldTickets ?? 0}
                         </div>
-                        <div style={{ color: ui.textMuted }}>Sold</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          Sold
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {insightsByEvent[event.id]?.vipPassCount ?? 0}
                         </div>
-                        <div style={{ color: ui.textMuted }}>VIP passes</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          VIP passes
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                      <div className="min-w-0">
+                        <div className="break-words font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {formatLKR(insightsByEvent[event.id]?.totalRevenue ?? 0)}
                         </div>
-                        <div style={{ color: ui.textMuted }}>Revenue</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          Revenue
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {(insightsByEvent[event.id]?.checkedInCount ?? 0)}/
                           {insightsByEvent[event.id]?.attendeeTotal ?? 0}
                         </div>
-                        <div style={{ color: ui.textMuted }}>Checked-in</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          Checked-in
+                        </div>
                       </div>
                     </div>
                     <div className="mt-4 flex flex-col gap-2 text-sm" style={{ color: ui.textMuted }}>
