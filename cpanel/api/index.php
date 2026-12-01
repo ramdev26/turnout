@@ -4611,13 +4611,25 @@ if (preg_match('#^/events/(\\d+)/coupons$#', $path, $m) && $method === 'GET') {
   require_event_owner($pdo, $eventId, $uid, 'viewer');
   ensure_event_coupons_table($pdo);
 
+  $evStmt = $pdo->prepare('SELECT id, title, slug FROM events WHERE id = ? LIMIT 1');
+  $evStmt->execute([$eventId]);
+  $evRow = $evStmt->fetch() ?: null;
+
   $stmt = $pdo->prepare('SELECT * FROM event_coupons WHERE event_id = ? ORDER BY id DESC');
   $stmt->execute([$eventId]);
   $coupons = [];
   while ($row = $stmt->fetch()) {
     $coupons[] = coupon_api_shape($row);
   }
-  json_response(200, ['coupons' => $coupons]);
+  json_response(200, [
+    'coupons' => $coupons,
+    'event' => $evRow ? [
+      'id' => (string)$evRow['id'],
+      'title' => (string)($evRow['title'] ?? ''),
+      'slug' => (string)($evRow['slug'] ?? ''),
+    ] : null,
+    'siblingEvents' => coupon_sibling_events_api_shape($pdo, $eventId),
+  ]);
 }
 
 if (preg_match('#^/events/(\\d+)/coupons$#', $path, $m) && $method === 'POST') {
@@ -4852,6 +4864,70 @@ if (preg_match('#^/events/(\\d+)/coupons/(\\d+)/delete$#', $path, $m) && $method
     json_response(404, ['error' => 'coupon_not_found', 'message' => 'Coupon not found.']);
   }
   json_response(200, ['ok' => true]);
+}
+
+if (preg_match('#^/events/(\\d+)/coupons/(\\d+)/copy-to-siblings$#', $path, $m) && $method === 'POST') {
+  $uid = require_organizer_user_id();
+  $eventId = (int)$m[1];
+  $couponId = (int)$m[2];
+  $body = read_json_body();
+  $pdo = db();
+  require_event_owner($pdo, $eventId, $uid, 'editor');
+  ensure_event_coupons_table($pdo);
+
+  $stmt = $pdo->prepare('SELECT * FROM event_coupons WHERE id = ? AND event_id = ? LIMIT 1');
+  $stmt->execute([$couponId, $eventId]);
+  $source = $stmt->fetch();
+  if (!$source) {
+    json_response(404, ['error' => 'coupon_not_found', 'message' => 'Coupon not found.']);
+  }
+
+  $siblings = list_coupon_sibling_events($pdo, $eventId);
+  if (count($siblings) < 1) {
+    json_response(400, [
+      'error' => 'no_sibling_events',
+      'message' => 'This event has no linked events on the same custom domain.',
+    ]);
+  }
+
+  $wantedIds = null;
+  if (array_key_exists('eventIds', $body) && is_array($body['eventIds'])) {
+    $wantedIds = [];
+    foreach ($body['eventIds'] as $id) {
+      $id = (int)$id;
+      if ($id > 0) $wantedIds[$id] = true;
+    }
+  }
+
+  $results = [];
+  $copied = [];
+  foreach ($siblings as $peer) {
+    $peerId = (int)($peer['id'] ?? 0);
+    if ($peerId <= 0) continue;
+    if ($wantedIds !== null && !isset($wantedIds[$peerId])) continue;
+    require_event_owner($pdo, $peerId, $uid, 'editor');
+    $result = copy_coupon_row_to_event($pdo, $source, $peerId);
+    $result['title'] = (string)($peer['title'] ?? '');
+    $result['slug'] = (string)($peer['slug'] ?? '');
+    $results[] = $result;
+    if (!empty($result['ok']) && !empty($result['coupon'])) {
+      $copied[] = $result['coupon'];
+    }
+  }
+
+  if (count($results) < 1) {
+    json_response(400, [
+      'error' => 'no_sibling_targets',
+      'message' => 'No linked events were selected to copy to.',
+    ]);
+  }
+
+  json_response(200, [
+    'ok' => true,
+    'copiedCount' => count($copied),
+    'results' => $results,
+    'coupons' => $copied,
+  ]);
 }
 
 if (preg_match('#^/events/(\\d+)/coupons/apply$#', $path, $m) && $method === 'POST') {

@@ -277,6 +277,187 @@ function compute_coupon_discount_cents(int $subtotalCents, array $coupon): int {
   return $discount;
 }
 
+function event_custom_domain_host_from_row(array $row): ?string {
+  $col = normalize_event_hostname((string)($row['custom_domain'] ?? ''));
+  if ($col !== '') return $col;
+  $customization = function_exists('event_customization_array')
+    ? event_customization_array($row)
+    : [];
+  if (!is_array($customization)) $customization = [];
+  $jsonHost = normalize_event_hostname((string)($customization['customDomain'] ?? ''));
+  return $jsonHost !== '' ? $jsonHost : null;
+}
+
+/**
+ * Other events sharing this event's custom domain (e.g. /tmb + /cc).
+ *
+ * @return list<array<string,mixed>>
+ */
+function list_coupon_sibling_events(PDO $pdo, int $eventId): array {
+  if (!function_exists('list_events_for_custom_host')) return [];
+  $stmt = $pdo->prepare('SELECT * FROM events WHERE id = ? LIMIT 1');
+  $stmt->execute([$eventId]);
+  $row = $stmt->fetch();
+  if (!$row) return [];
+  $host = event_custom_domain_host_from_row($row);
+  if ($host === null) return [];
+  $siblings = [];
+  foreach (list_events_for_custom_host($pdo, $host) as $peer) {
+    if ((int)($peer['id'] ?? 0) === $eventId) continue;
+    $siblings[] = $peer;
+  }
+  return $siblings;
+}
+
+/**
+ * @return list<array{id:string,title:string,slug:string,path:?string}>
+ */
+function coupon_sibling_events_api_shape(PDO $pdo, int $eventId): array {
+  $out = [];
+  foreach (list_coupon_sibling_events($pdo, $eventId) as $peer) {
+    $path = function_exists('event_row_domain_path') ? event_row_domain_path($peer) : null;
+    $out[] = [
+      'id' => (string)$peer['id'],
+      'title' => (string)($peer['title'] ?? ''),
+      'slug' => (string)($peer['slug'] ?? ''),
+      'path' => $path,
+    ];
+  }
+  return $out;
+}
+
+function coupon_not_found_sibling_hint(PDO $pdo, int $eventId, string $code): ?string {
+  ensure_event_coupons_table($pdo);
+  $code = normalize_coupon_code($code);
+  if ($code === '') return null;
+  foreach (list_coupon_sibling_events($pdo, $eventId) as $peer) {
+    $peerId = (int)($peer['id'] ?? 0);
+    if ($peerId <= 0) continue;
+    $stmt = $pdo->prepare('SELECT id FROM event_coupons WHERE event_id = ? AND code = ? LIMIT 1');
+    $stmt->execute([$peerId, $code]);
+    if (!$stmt->fetch()) continue;
+    $title = trim((string)($peer['title'] ?? ''));
+    if ($title === '') $title = trim((string)($peer['slug'] ?? 'another linked event'));
+    return "That code belongs to {$title}. Coupons are per event — create the same code on this event too.";
+  }
+  return null;
+}
+
+/**
+ * Map ticket IDs from a source event onto a target event by ticket name.
+ *
+ * @param list<string>|null $sourceTicketIds
+ * @return list<string>|null
+ */
+function map_coupon_ticket_ids_by_name(PDO $pdo, int $sourceEventId, int $targetEventId, ?array $sourceTicketIds): ?array {
+  if ($sourceTicketIds === null || count($sourceTicketIds) < 1) return null;
+
+  $srcStmt = $pdo->prepare('SELECT id, name FROM tickets WHERE event_id = ?');
+  $srcStmt->execute([$sourceEventId]);
+  $srcNames = [];
+  while ($row = $srcStmt->fetch()) {
+    $srcNames[(string)$row['id']] = strtolower(trim((string)$row['name']));
+  }
+
+  $wantedNames = [];
+  foreach ($sourceTicketIds as $id) {
+    $id = (string)$id;
+    if (!isset($srcNames[$id]) || $srcNames[$id] === '') continue;
+    $wantedNames[$srcNames[$id]] = true;
+  }
+  if ($wantedNames === []) return null;
+
+  $tgtStmt = $pdo->prepare('SELECT id, name FROM tickets WHERE event_id = ?');
+  $tgtStmt->execute([$targetEventId]);
+  $mapped = [];
+  while ($row = $tgtStmt->fetch()) {
+    $name = strtolower(trim((string)$row['name']));
+    if (isset($wantedNames[$name])) {
+      $mapped[(string)$row['id']] = true;
+    }
+  }
+  $ids = array_keys($mapped);
+  return $ids === [] ? null : array_values($ids);
+}
+
+/**
+ * Insert a coupon row onto another event (same settings; ticket scope remapped by name).
+ *
+ * @return array{ok:bool,coupon?:array,error?:string,message?:string,eventId:string}
+ */
+function copy_coupon_row_to_event(PDO $pdo, array $sourceCoupon, int $targetEventId): array {
+  ensure_event_coupons_table($pdo);
+  $targetEventId = (int)$targetEventId;
+  $sourceEventId = (int)($sourceCoupon['event_id'] ?? 0);
+  $code = normalize_coupon_code((string)($sourceCoupon['code'] ?? ''));
+  if ($targetEventId <= 0 || $code === '') {
+    return ['ok' => false, 'error' => 'invalid_target', 'message' => 'Invalid target event.', 'eventId' => (string)$targetEventId];
+  }
+
+  $exists = $pdo->prepare('SELECT id FROM event_coupons WHERE event_id = ? AND code = ? LIMIT 1');
+  $exists->execute([$targetEventId, $code]);
+  if ($exists->fetch()) {
+    return [
+      'ok' => false,
+      'error' => 'coupon_exists',
+      'message' => 'That code already exists on the linked event.',
+      'eventId' => (string)$targetEventId,
+    ];
+  }
+
+  $sourceTicketIds = decode_coupon_ticket_ids($sourceCoupon['ticket_ids_json'] ?? null);
+  $mappedTicketIds = map_coupon_ticket_ids_by_name($pdo, $sourceEventId, $targetEventId, $sourceTicketIds);
+  // If source was scoped but no matching ticket names on target, skip rather than broaden to all tickets.
+  if ($sourceTicketIds !== null && $sourceTicketIds !== [] && ($mappedTicketIds === null || $mappedTicketIds === [])) {
+    return [
+      'ok' => false,
+      'error' => 'ticket_mismatch',
+      'message' => 'Could not match ticket types on the linked event (e.g. Both Rooms).',
+      'eventId' => (string)$targetEventId,
+    ];
+  }
+  $ticketIdsJson = encode_coupon_ticket_ids($mappedTicketIds);
+
+  try {
+    $ins = $pdo->prepare(
+      'INSERT INTO event_coupons
+        (event_id, code, discount_type, discount_value_cents, discount_percent, max_uses, min_order_cents, starts_at, ends_at, active, ticket_ids_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    $ins->execute([
+      $targetEventId,
+      $code,
+      (string)($sourceCoupon['discount_type'] ?? 'percent'),
+      (int)($sourceCoupon['discount_value_cents'] ?? 0),
+      (float)($sourceCoupon['discount_percent'] ?? 0),
+      $sourceCoupon['max_uses'] !== null && $sourceCoupon['max_uses'] !== '' ? (int)$sourceCoupon['max_uses'] : null,
+      $sourceCoupon['min_order_cents'] !== null && $sourceCoupon['min_order_cents'] !== '' ? (int)$sourceCoupon['min_order_cents'] : null,
+      $sourceCoupon['starts_at'] ?: null,
+      $sourceCoupon['ends_at'] ?: null,
+      !empty($sourceCoupon['active']) ? 1 : 0,
+      $ticketIdsJson,
+    ]);
+    $id = (int)$pdo->lastInsertId();
+  } catch (Throwable $e) {
+    error_log(sprintf('[turnout] coupon sibling copy failed: %s', $e->getMessage()));
+    return [
+      'ok' => false,
+      'error' => 'coupon_copy_failed',
+      'message' => 'Could not copy coupon to the linked event.',
+      'eventId' => (string)$targetEventId,
+    ];
+  }
+
+  $stmt = $pdo->prepare('SELECT * FROM event_coupons WHERE id = ? AND event_id = ? LIMIT 1');
+  $stmt->execute([$id, $targetEventId]);
+  $row = $stmt->fetch();
+  return [
+    'ok' => true,
+    'coupon' => $row ? coupon_api_shape($row) : null,
+    'eventId' => (string)$targetEventId,
+  ];
+}
+
 /**
  * Load and validate a coupon for checkout. Returns coupon row or errors via json_response.
  */
@@ -291,7 +472,11 @@ function load_valid_coupon_for_checkout(PDO $pdo, int $eventId, string $code, in
   $stmt->execute([$eventId, $code]);
   $row = $stmt->fetch();
   if (!$row) {
-    json_response(404, ['error' => 'coupon_not_found', 'message' => 'That coupon code was not found.']);
+    $siblingHint = coupon_not_found_sibling_hint($pdo, $eventId, $code);
+    json_response(404, [
+      'error' => 'coupon_not_found',
+      'message' => $siblingHint ?? 'That coupon code was not found.',
+    ]);
   }
 
   $active = !empty($row['active']);

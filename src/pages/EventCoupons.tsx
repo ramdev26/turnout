@@ -97,6 +97,13 @@ function ticketScopeLabel(c: EventCoupon, ticketsById: Map<string, Ticket>): str
   return `Only: ${names.slice(0, 2).join(', ')} +${names.length - 2} more`;
 }
 
+type SiblingEvent = {
+  id: string;
+  title: string;
+  slug: string;
+  path: string | null;
+};
+
 export const EventCoupons: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const ui = APP_FLOW_UI;
@@ -112,6 +119,8 @@ export const EventCoupons: React.FC = () => {
 
   const [coupons, setCoupons] = useState<EventCoupon[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [eventTitle, setEventTitle] = useState<string>('');
+  const [siblingEvents, setSiblingEvents] = useState<SiblingEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -127,16 +136,27 @@ export const EventCoupons: React.FC = () => {
     return map;
   }, [tickets]);
 
+  const siblingLabel = useMemo(() => {
+    if (siblingEvents.length < 1) return '';
+    return siblingEvents.map((s) => s.title || s.slug).filter(Boolean).join(', ');
+  }, [siblingEvents]);
+
   const load = useCallback(async () => {
     if (!eventId) return;
     setLoading(true);
     setErr(null);
     try {
       const [couponRes, ticketRes] = await Promise.all([
-        api.get<{ coupons: EventCoupon[] }>(`/api/events/${eventId}/coupons`),
+        api.get<{
+          coupons: EventCoupon[];
+          event?: { id: string; title: string; slug: string } | null;
+          siblingEvents?: SiblingEvent[];
+        }>(`/api/events/${eventId}/coupons`),
         api.get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets`),
       ]);
       setCoupons(couponRes.coupons || []);
+      setEventTitle(couponRes.event?.title || '');
+      setSiblingEvents(couponRes.siblingEvents || []);
       setTickets(ticketRes.tickets || []);
     } catch (e) {
       setErr(formatApiError(e, 'Could not load coupons'));
@@ -275,21 +295,70 @@ export const EventCoupons: React.FC = () => {
     }
   };
 
+  const copyToSiblings = async (c: EventCoupon) => {
+    if (!eventId || siblingEvents.length < 1) return;
+    const names = siblingLabel || 'linked events';
+    if (!window.confirm(`Create ${c.code} on ${names} too? Ticket types are matched by name (e.g. Both Rooms).`)) {
+      return;
+    }
+    setBusyId(c.id);
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await api.post<{
+        copiedCount: number;
+        results: Array<{ ok: boolean; title?: string; message?: string; error?: string }>;
+      }>(`/api/events/${eventId}/coupons/${c.id}/copy-to-siblings`, {});
+      const failed = (res.results || []).filter((r) => !r.ok);
+      if ((res.copiedCount || 0) > 0) {
+        setMsg(
+          failed.length > 0
+            ? `Copied ${c.code} to ${res.copiedCount} linked event(s). Some skipped: ${failed
+                .map((f) => f.message || f.error || 'failed')
+                .join('; ')}`
+            : `Copied ${c.code} to ${res.copiedCount} linked event(s).`
+        );
+      } else {
+        setErr(
+          failed[0]?.message ||
+            failed[0]?.error ||
+            'Could not copy coupon to linked events (it may already exist there).'
+        );
+      }
+    } catch (e) {
+      setErr(formatApiError(e, 'Could not copy coupon to linked events'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   if (!eventId) return null;
 
   return (
     <OrganizerFlowShell
       title="Coupons"
-      subtitle="Create discount codes for checkout — optionally limited to ticket types"
+      subtitle={
+        eventTitle
+          ? `Codes for ${eventTitle} — optionally limited to ticket types`
+          : 'Create discount codes for checkout — optionally limited to ticket types'
+      }
       navLinks={navLinks}
       maxWidth="wide"
     >
       <FlowPage className="max-w-5xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm" style={{ color: ui.textMuted }}>
-            Guests enter a code at checkout. Leave ticket types empty for the whole cart, or pick tiers so the
-            discount only applies to those tickets (e.g. Both Rooms only).
-          </p>
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm" style={{ color: ui.textMuted }}>
+              Guests enter a code at checkout. Leave ticket types empty for the whole cart, or pick tiers so the
+              discount only applies to those tickets (e.g. Both Rooms only).
+            </p>
+            {siblingEvents.length > 0 ? (
+              <p className="text-xs" style={{ color: ui.textSubtle }}>
+                Linked on the same domain: {siblingLabel}. Coupons do not carry over automatically — use Copy to
+                linked events, or create the same code in that event workspace.
+              </p>
+            ) : null}
+          </div>
           <div className="flex flex-wrap gap-2">
             <FlowButton variant="secondary" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
@@ -377,8 +446,20 @@ export const EventCoupons: React.FC = () => {
                         style={{ ...cardMutedStyle, color: ui.text }}
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        Copy
+                        Copy code
                       </button>
+                      {siblingEvents.length > 0 ? (
+                        <button
+                          type="button"
+                          disabled={busyId === c.id}
+                          onClick={() => void copyToSiblings(c)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-50"
+                          style={{ ...cardMutedStyle, color: ui.text }}
+                        >
+                          {busyId === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
+                          Copy to linked events
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         disabled={busyId === c.id}
