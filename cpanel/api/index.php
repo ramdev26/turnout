@@ -6792,6 +6792,106 @@ if (preg_match('#^/events/(\\d+)/invitees/(\\d+)/resend$#', $path, $m) && $metho
   json_response(200, ['ok' => true, 'emailSent' => true]);
 }
 
+if (preg_match('#^/events/(\\d+)/attendees/(\\d+)$#', $path, $m) && ($method === 'PATCH' || $method === 'POST')) {
+  $uid = require_organizer_user_id();
+  $eventId = (int)$m[1];
+  $attendeeId = (int)$m[2];
+  $body = read_json_body();
+  $pdo = db();
+  require_event_owner($pdo, $eventId, $uid, 'editor');
+
+  // Organizer contact correction (typos). Accept PATCH or POST for proxy compatibility.
+  if (!array_key_exists('email', $body)) {
+    json_response(400, [
+      'error' => 'missing_email',
+      'message' => 'Provide an email address to update.',
+    ]);
+  }
+
+  $email = strtolower(trim((string)$body['email']));
+  if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    json_response(400, [
+      'error' => 'invalid_email',
+      'message' => 'Enter a valid email address.',
+    ]);
+  }
+
+  $stmt = $pdo->prepare(
+    'SELECT a.id, a.email, a.full_name, a.phone, a.ticket_id, a.qr_token, a.checked_in_at, a.created_at,
+            a.custom_fields_json, a.order_id, t.name AS ticket_name,
+            o.buyer_email
+     FROM attendees a
+     LEFT JOIN tickets t ON t.id = a.ticket_id
+     INNER JOIN orders o ON o.id = a.order_id
+     WHERE a.id = ? AND a.event_id = ?
+     LIMIT 1'
+  );
+  $stmt->execute([$attendeeId, $eventId]);
+  $row = $stmt->fetch();
+  if (!$row) {
+    json_response(404, ['error' => 'attendee_not_found', 'message' => 'Attendee not found.']);
+  }
+
+  $previousEmail = strtolower(trim((string)($row['email'] ?? '')));
+  if ($previousEmail === $email) {
+    json_response(200, [
+      'ok' => true,
+      'unchanged' => true,
+      'attendee' => attendee_api_shape($row, $eventId),
+    ]);
+  }
+
+  $upd = $pdo->prepare('UPDATE attendees SET email = ? WHERE id = ? AND event_id = ?');
+  $upd->execute([$email, $attendeeId, $eventId]);
+
+  // Keep order buyer contact in sync when this pass was the buyer email.
+  $buyerEmail = strtolower(trim((string)($row['buyer_email'] ?? '')));
+  $orderId = (int)($row['order_id'] ?? 0);
+  $buyerUpdated = false;
+  if ($orderId > 0 && $buyerEmail !== '' && $buyerEmail === $previousEmail) {
+    $buyerUpd = $pdo->prepare('UPDATE orders SET buyer_email = ? WHERE id = ?');
+    $buyerUpd->execute([$email, $orderId]);
+    $buyerUpdated = true;
+  }
+
+  $row['email'] = $email;
+  json_response(200, [
+    'ok' => true,
+    'attendee' => attendee_api_shape($row, $eventId),
+    'previousEmail' => $previousEmail !== '' ? $previousEmail : null,
+    'buyerEmailUpdated' => $buyerUpdated,
+  ]);
+}
+
+if (preg_match('#^/events/(\\d+)/attendees/(\\d+)/resend$#', $path, $m) && $method === 'POST') {
+  $uid = require_organizer_user_id();
+  $eventId = (int)$m[1];
+  $attendeeId = (int)$m[2];
+  $pdo = db();
+  require_event_owner($pdo, $eventId, $uid, 'editor');
+
+  $result = send_attendee_ticket_resend($pdo, $eventId, $attendeeId);
+  if (empty($result['ok'])) {
+    $error = (string)($result['error'] ?? 'email_send_failed');
+    $status = 500;
+    if ($error === 'attendee_not_found' || $error === 'order_not_found' || $error === 'passes_not_found') {
+      $status = 404;
+    } elseif ($error === 'order_not_paid' || $error === 'missing_email') {
+      $status = 400;
+    }
+    json_response($status, [
+      'error' => $error,
+      'message' => (string)($result['message'] ?? 'Could not resend the ticket.'),
+    ]);
+  }
+
+  json_response(200, [
+    'ok' => true,
+    'emailSent' => true,
+    'email' => $result['email'] ?? null,
+  ]);
+}
+
 if (preg_match('#^/events/(\\d+)/invitees/(\\d+)$#', $path, $m) && $method === 'DELETE') {
   $uid = require_organizer_user_id();
   $eventId = (int)$m[1];

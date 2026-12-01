@@ -9,7 +9,12 @@ import {
   X,
 } from 'lucide-react';
 import type { CreateThemeUI } from '../../themes/eventThemes';
-import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor, fieldStyleFor } from '../../themes/flowUi';
+import {
+  accentButtonStyleFor,
+  fieldStyleFor,
+  solidModalMutedStyleFor,
+  solidModalPanelStyleFor,
+} from '../../themes/flowUi';
 import { DEFAULT_EVENT_POLICY_HTML } from '../../utils/eventPolicy';
 import { cn } from '../../utils/cn';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
@@ -76,8 +81,8 @@ export function EventPolicyEditorModal({
 
   if (!open) return null;
 
-  const cardStyle = cardStyleFor(ui);
-  const cardMuted = cardMutedStyleFor(ui);
+  const panelStyle = solidModalPanelStyleFor(ui);
+  const mutedStyle = solidModalMutedStyleFor(ui);
   const fieldStyle = fieldStyleFor(ui);
 
   const readHtml = () => {
@@ -135,11 +140,11 @@ export function EventPolicyEditorModal({
         aria-modal="true"
         aria-labelledby="event-policy-title"
         className="relative z-10 flex max-h-[min(92vh,880px)] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-2xl"
-        style={{ ...cardStyle, color: ui.text }}
+        style={panelStyle}
       >
         <div
           className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-5"
-          style={{ borderColor: ui.borderColor, background: ui.cardMutedBg }}
+          style={mutedStyle}
         >
           <h2 id="event-policy-title" className="text-base font-semibold sm:text-lg">
             {title}
@@ -158,7 +163,7 @@ export function EventPolicyEditorModal({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
           <div
             className="flex flex-col gap-3 rounded-xl border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-            style={cardMuted}
+            style={mutedStyle}
           >
             <p className="text-sm" style={{ color: ui.textMuted }}>
               Templates aren&apos;t legal advice. By using policy templates, you agree that you&apos;ve read and agree to
@@ -177,7 +182,7 @@ export function EventPolicyEditorModal({
           <div className="overflow-hidden rounded-xl border" style={{ borderColor: ui.borderColor }}>
             <div
               className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1.5"
-              style={{ borderColor: ui.borderColor, background: ui.cardMutedBg }}
+              style={mutedStyle}
             >
               <TurnoutSelect
                 value="p"
@@ -301,7 +306,7 @@ export function EventPolicyEditorModal({
 
         <div
           className="flex items-center justify-end gap-2 border-t px-4 py-3 sm:px-5"
-          style={{ borderColor: ui.borderColor, background: ui.cardMutedBg }}
+          style={mutedStyle}
         >
           <button
             type="button"

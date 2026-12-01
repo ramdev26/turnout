@@ -1,9 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Mail, Phone, Ticket, X } from 'lucide-react';
+import { CheckCircle2, Mail, Pencil, Phone, Send, Ticket, X } from 'lucide-react';
 import type { Attendee, CheckoutFieldDefinition } from '../../types';
 import type { CreateThemeUI } from '../../themes/eventThemes';
-import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor } from '../../themes/flowUi';
+import {
+  accentButtonStyleFor,
+  fieldClassFor,
+  fieldStyleFor,
+  solidModalMutedStyleFor,
+  solidModalPanelStyleFor,
+} from '../../themes/flowUi';
 import {
   formatCustomFieldDisplayValue,
   humanizeCustomFieldKey,
@@ -16,7 +22,11 @@ type Props = {
   onClose: () => void;
   onCheckIn?: (attendee: Attendee) => void;
   onUndoCheckIn?: (attendee: Attendee) => void;
+  onResendTicket?: (attendee: Attendee) => void;
+  onUpdateEmail?: (attendee: Attendee, email: string) => void | Promise<void>;
   checkingIn?: boolean;
+  resendingTicket?: boolean;
+  updatingEmail?: boolean;
 };
 
 function DetailRow({
@@ -52,14 +62,34 @@ export function AttendeeDetailDrawer({
   onClose,
   onCheckIn,
   onUndoCheckIn,
+  onResendTicket,
+  onUpdateEmail,
   checkingIn,
+  resendingTicket,
+  updatingEmail,
 }: Props) {
-  const cardStyle = cardStyleFor(ui);
-  const cardMutedStyle = cardMutedStyleFor(ui);
+  const panelStyle = solidModalPanelStyleFor(ui);
+  const mutedStyle = solidModalMutedStyleFor(ui);
+  const fieldClass = fieldClassFor(ui);
+  const fieldStyle = fieldStyleFor(ui);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailDraft, setEmailDraft] = useState(attendee.email || '');
+
+  useEffect(() => {
+    setEditingEmail(false);
+    setEmailDraft(attendee.email || '');
+  }, [attendee.id, attendee.email]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (editingEmail) {
+          setEditingEmail(false);
+          setEmailDraft(attendee.email || '');
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
@@ -68,7 +98,19 @@ export function AttendeeDetailDrawer({
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [onClose, editingEmail, attendee.email]);
+
+  const saveEmail = async () => {
+    if (!onUpdateEmail) return;
+    const next = emailDraft.trim().toLowerCase();
+    if (!next || next === (attendee.email || '').trim().toLowerCase()) {
+      setEditingEmail(false);
+      setEmailDraft(attendee.email || '');
+      return;
+    }
+    await onUpdateEmail(attendee, next);
+    setEditingEmail(false);
+  };
 
   const fieldByKey = new Map(checkoutFields.map((f) => [f.key, f]));
   const customEntries: { key: string; label: string; value: string }[] = [];
@@ -118,11 +160,11 @@ export function AttendeeDetailDrawer({
         aria-modal="true"
         aria-labelledby="attendee-detail-title"
         className="relative z-10 flex max-h-[min(92vh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-2xl"
-        style={{ ...cardStyle, color: ui.text }}
+        style={panelStyle}
       >
         <div
           className="flex items-start justify-between gap-3 border-b px-4 py-3 sm:px-5"
-          style={{ borderColor: ui.borderColor, background: ui.cardMutedBg }}
+          style={mutedStyle}
         >
           <div className="min-w-0">
             <h2 id="attendee-detail-title" className="truncate text-base font-semibold sm:text-lg">
@@ -163,7 +205,7 @@ export function AttendeeDetailDrawer({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
-          <section className="rounded-xl border p-4" style={cardMutedStyle}>
+          <section className="rounded-xl border p-4" style={mutedStyle}>
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
               Contact
             </p>
@@ -172,17 +214,79 @@ export function AttendeeDetailDrawer({
                 label="Email"
                 ui={ui}
                 value={
-                  attendee.email ? (
-                    <a
-                      href={`mailto:${attendee.email}`}
-                      className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline"
-                      style={{ color: ui.accent }}
-                    >
-                      <Mail className="h-3.5 w-3.5 shrink-0" />
-                      {attendee.email}
-                    </a>
+                  editingEmail && onUpdateEmail ? (
+                    <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:items-end">
+                      <input
+                        type="email"
+                        autoFocus
+                        value={emailDraft}
+                        disabled={Boolean(updatingEmail || resendingTicket || checkingIn)}
+                        onChange={(e) => setEmailDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void saveEmail();
+                          }
+                        }}
+                        className={`${fieldClass} sm:max-w-[16rem] sm:text-right`}
+                        style={fieldStyle}
+                        placeholder="guest@email.com"
+                        aria-label="Attendee email"
+                      />
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={Boolean(updatingEmail || resendingTicket || checkingIn)}
+                          onClick={() => void saveEmail()}
+                          className="rounded-lg px-2.5 py-1 text-xs font-bold disabled:opacity-50"
+                          style={accentButtonStyleFor(ui)}
+                        >
+                          {updatingEmail ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(updatingEmail)}
+                          onClick={() => {
+                            setEditingEmail(false);
+                            setEmailDraft(attendee.email || '');
+                          }}
+                          className="rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                          style={{ borderColor: ui.borderColor, color: ui.textMuted }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
                   ) : (
-                    '—'
+                    <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                      {attendee.email ? (
+                        <a
+                          href={`mailto:${attendee.email}`}
+                          className="inline-flex min-w-0 items-center gap-1.5 underline-offset-2 hover:underline"
+                          style={{ color: ui.accent }}
+                        >
+                          <Mail className="h-3.5 w-3.5 shrink-0" />
+                          <span className="break-all">{attendee.email}</span>
+                        </a>
+                      ) : (
+                        <span style={{ color: ui.textMuted }}>No email</span>
+                      )}
+                      {onUpdateEmail ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmailDraft(attendee.email || '');
+                            setEditingEmail(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-bold uppercase tracking-wide"
+                          style={{ color: ui.textMuted }}
+                          title="Fix email typo"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      ) : null}
+                    </span>
                   )
                 }
               />
@@ -207,7 +311,7 @@ export function AttendeeDetailDrawer({
             </dl>
           </section>
 
-          <section className="rounded-xl border p-4" style={cardMutedStyle}>
+          <section className="rounded-xl border p-4" style={mutedStyle}>
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
               Ticket
             </p>
@@ -219,7 +323,7 @@ export function AttendeeDetailDrawer({
             </dl>
           </section>
 
-          <section className="rounded-xl border p-4" style={cardMutedStyle}>
+          <section className="rounded-xl border p-4" style={mutedStyle}>
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
               Checkout answers
             </p>
@@ -244,7 +348,7 @@ export function AttendeeDetailDrawer({
           {!attendee.checkedInAt && onCheckIn ? (
             <button
               type="button"
-              disabled={checkingIn}
+              disabled={checkingIn || resendingTicket}
               onClick={() => onCheckIn(attendee)}
               className="turnout-btn-accent flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
               style={accentButtonStyleFor(ui)}
@@ -255,18 +359,32 @@ export function AttendeeDetailDrawer({
           {attendee.checkedInAt && onUndoCheckIn ? (
             <button
               type="button"
+              disabled={resendingTicket}
               onClick={() => onUndoCheckIn(attendee)}
-              className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold sm:flex-none"
-              style={{ ...cardStyle, color: ui.textMuted }}
+              className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
+              style={{ ...mutedStyle, color: ui.textMuted }}
             >
               Undo check-in
+            </button>
+          ) : null}
+          {onResendTicket ? (
+            <button
+              type="button"
+              disabled={resendingTicket || checkingIn || !attendee.email?.trim()}
+              title={!attendee.email?.trim() ? 'This attendee has no email address' : 'Email the digital ticket again'}
+              onClick={() => onResendTicket(attendee)}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:flex-none"
+              style={{ ...mutedStyle, color: ui.text }}
+            >
+              <Send className="h-4 w-4" />
+              {resendingTicket ? 'Sending…' : 'Resend ticket'}
             </button>
           ) : null}
           <button
             type="button"
             onClick={onClose}
             className="flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold sm:flex-none"
-            style={{ ...cardStyle, color: ui.text }}
+            style={{ ...mutedStyle, color: ui.text }}
           >
             Close
           </button>

@@ -1805,3 +1805,168 @@ function send_vip_invite_pass_email(PDO $pdo, int $orderId): bool {
   $html = mail_transaction_layout($inner, 'Your VIP pass for ' . $eventTitle . ' is ready.', $organizerName, $theme);
   return send_email($toEmail, $subject, $html, $pdo);
 }
+
+/**
+ * Organizer resend: email the digital ticket(s) for one attendee again.
+ * Does not notify the organizer and does not send SMS.
+ *
+ * @return array{ok:bool,email?:string,error?:string,message?:string}
+ */
+function send_attendee_ticket_resend(PDO $pdo, int $eventId, int $attendeeId): array {
+  if (function_exists('ensure_order_extra_fee_columns')) {
+    ensure_order_extra_fee_columns($pdo);
+  }
+  if (function_exists('ensure_order_coupon_columns')) {
+    ensure_order_coupon_columns($pdo);
+  }
+  if (function_exists('ensure_order_bank_transfer_columns')) {
+    ensure_order_bank_transfer_columns($pdo);
+  }
+
+  $stmt = $pdo->prepare(
+    'SELECT a.id AS attendee_id, a.email AS attendee_email, a.full_name AS attendee_name,
+            a.order_id, o.status AS order_status, o.payment_method
+     FROM attendees a
+     INNER JOIN orders o ON o.id = a.order_id
+     WHERE a.id = ? AND a.event_id = ?
+     LIMIT 1'
+  );
+  $stmt->execute([$attendeeId, $eventId]);
+  $row = $stmt->fetch();
+  if (!$row) {
+    return [
+      'ok' => false,
+      'error' => 'attendee_not_found',
+      'message' => 'Attendee not found.',
+    ];
+  }
+
+  $orderId = (int)($row['order_id'] ?? 0);
+  $paymentMethod = strtolower(trim((string)($row['payment_method'] ?? '')));
+  $orderStatus = strtolower(trim((string)($row['order_status'] ?? '')));
+
+  if ($paymentMethod === 'vip_invite') {
+    $toEmail = strtolower(trim((string)($row['attendee_email'] ?? '')));
+    try {
+      $sent = send_vip_invite_pass_email($pdo, $orderId);
+    } catch (Throwable $e) {
+      error_log(sprintf('[turnout] attendee ticket resend (vip) failed order=%d: %s', $orderId, $e->getMessage()));
+      $sent = false;
+    }
+    if (!$sent) {
+      return [
+        'ok' => false,
+        'email' => $toEmail !== '' ? $toEmail : null,
+        'error' => 'email_send_failed',
+        'message' => 'Could not send the VIP pass email. Check the guest email and try again.',
+      ];
+    }
+    return ['ok' => true, 'email' => $toEmail !== '' ? $toEmail : null];
+  }
+
+  if ($orderStatus !== 'paid') {
+    return [
+      'ok' => false,
+      'error' => 'order_not_paid',
+      'message' => 'Tickets can only be resent after the order is paid or confirmed.',
+    ];
+  }
+
+  $orderStmt = $pdo->prepare(
+    'SELECT o.id, o.buyer_name, o.buyer_email, o.buyer_phone, o.total_amount_cents, o.tickets_json,
+            o.payment_method, o.created_at, o.event_id,
+            o.discount_amount_cents, o.extra_fee_cents, o.extra_fee_label,
+            e.title AS event_title, e.event_date, e.location, e.slug, e.banner_url, e.organizer_user_id,
+            e.template_id, e.customization_json
+     FROM orders o
+     INNER JOIN events e ON e.id = o.event_id
+     WHERE o.id = ? AND o.event_id = ?
+     LIMIT 1'
+  );
+  $orderStmt->execute([$orderId, $eventId]);
+  $order = $orderStmt->fetch();
+  if (!$order) {
+    return [
+      'ok' => false,
+      'error' => 'order_not_found',
+      'message' => 'Order not found for this attendee.',
+    ];
+  }
+
+  $attStmt = $pdo->prepare(
+    'SELECT a.id, a.full_name, a.email, a.qr_token, t.name AS ticket_name
+     FROM attendees a
+     LEFT JOIN tickets t ON t.id = a.ticket_id
+     WHERE a.order_id = ?
+     ORDER BY a.id ASC'
+  );
+  $attStmt->execute([$orderId]);
+  $attendees = $attStmt->fetchAll() ?: [];
+
+  $targetEmail = strtolower(trim((string)($row['attendee_email'] ?? '')));
+  if ($targetEmail === '' || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
+    return [
+      'ok' => false,
+      'error' => 'missing_email',
+      'message' => 'This attendee has no valid email address to send the ticket to.',
+    ];
+  }
+
+  $passes = [];
+  foreach ($attendees as $a) {
+    $email = strtolower(trim((string)($a['email'] ?? '')));
+    if ($email === $targetEmail) {
+      $passes[] = $a;
+    }
+  }
+  if (!$passes) {
+    return [
+      'ok' => false,
+      'error' => 'passes_not_found',
+      'message' => 'No ticket passes found for this attendee email.',
+    ];
+  }
+
+  $organizerName = mail_resolve_organizer_name($pdo, (int)($order['organizer_user_id'] ?? 0));
+  $buyerEmail = strtolower(trim((string)($order['buyer_email'] ?? '')));
+
+  try {
+    if ($targetEmail === $buyerEmail) {
+      $sent = send_buyer_order_confirmation_email(
+        $pdo,
+        $order,
+        $orderId,
+        $attendees,
+        mail_order_success_url($orderId),
+        $organizerName
+      );
+    } else {
+      $recipientName = trim((string)($passes[0]['full_name'] ?? $row['attendee_name'] ?? ''));
+      $passIds = array_map(static fn($p) => (int)($p['id'] ?? 0), $passes);
+      $sent = send_attendee_ticket_email(
+        $pdo,
+        $targetEmail,
+        $recipientName,
+        $passes,
+        $order,
+        $orderId,
+        mail_order_success_url($orderId, null, $passIds),
+        $organizerName
+      );
+    }
+  } catch (Throwable $e) {
+    error_log(sprintf('[turnout] attendee ticket resend failed order=%d attendee=%d: %s', $orderId, $attendeeId, $e->getMessage()));
+    $sent = false;
+  }
+
+  if (!$sent) {
+    return [
+      'ok' => false,
+      'email' => $targetEmail,
+      'error' => 'email_send_failed',
+      'message' => 'Could not send the ticket email. Check the address and try again.',
+    ];
+  }
+
+  return ['ok' => true, 'email' => $targetEmail];
+}

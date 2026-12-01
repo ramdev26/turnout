@@ -20,6 +20,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { api, toApiUrl } from '../api/client';
+import { formatApiError } from '../utils/apiError';
 import { Attendee, CheckoutFieldDefinition, Event, Order } from '../types';
 import { OrganizerFlowShell } from '../components/organizer/OrganizerFlowShell';
 import { CheckInScannerPanel } from '../components/organizer/CheckInScannerPanel';
@@ -61,6 +62,8 @@ export const CheckInManager: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [resendingTicket, setResendingTicket] = useState(false);
+  const [updatingEmail, setUpdatingEmail] = useState(false);
   const [config, setConfig] = useState<CheckinConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(false);
   const [copyHint, setCopyHint] = useState<string | null>(null);
@@ -269,6 +272,58 @@ export const CheckInManager: React.FC = () => {
     } catch (e: unknown) {
       const error = e as { message?: string; error?: string };
       setErr(error?.message || error?.error || 'Undo failed');
+    }
+  };
+
+  const resendTicket = async (attendee: Attendee) => {
+    if (!eventId) return;
+    const email = attendee.email?.trim();
+    if (!email) {
+      setErr('This attendee has no email address.');
+      return;
+    }
+    setResendingTicket(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await api.post<{ ok?: boolean; email?: string }>(
+        `/api/events/${eventId}/attendees/${attendee.id}/resend`,
+        {}
+      );
+      setMsg(`Ticket re-sent to ${res.email || email}`);
+    } catch (e: unknown) {
+      setErr(formatApiError(e, 'Could not resend ticket'));
+    } finally {
+      setResendingTicket(false);
+    }
+  };
+
+  const updateAttendeeEmail = async (attendee: Attendee, email: string) => {
+    if (!eventId) return;
+    setUpdatingEmail(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await api.post<{ ok?: boolean; attendee?: Attendee }>(
+        `/api/events/${eventId}/attendees/${attendee.id}`,
+        { email }
+      );
+      const next = res.attendee || { ...attendee, email };
+      setAttendees((prev) => prev.map((a) => (a.id === attendee.id ? { ...a, ...next } : a)));
+      setSelectedAttendee((prev) => (prev && prev.id === attendee.id ? { ...prev, ...next } : prev));
+      setLastCheckIn((prev) => (prev && prev.id === attendee.id ? { ...prev, ...next } : prev));
+      setMsg(`Email updated to ${next.email}`);
+      const shouldResend = window.confirm(
+        `Email saved as ${next.email}.\n\nResend the ticket to this address now?`
+      );
+      if (shouldResend) {
+        await resendTicket({ ...attendee, ...next });
+      }
+    } catch (e: unknown) {
+      setErr(formatApiError(e, 'Could not update email'));
+      throw e;
+    } finally {
+      setUpdatingEmail(false);
     }
   };
 
@@ -846,6 +901,8 @@ export const CheckInManager: React.FC = () => {
             checkoutFields={checkoutFields}
             ui={ui}
             checkingIn={checkingIn}
+            resendingTicket={resendingTicket}
+            updatingEmail={updatingEmail}
             onClose={() => setSelectedAttendee(null)}
             onCheckIn={(a) => {
               void checkIn(a.qrToken);
@@ -853,6 +910,10 @@ export const CheckInManager: React.FC = () => {
             onUndoCheckIn={(a) => {
               void undoCheckIn(a);
             }}
+            onResendTicket={(a) => {
+              void resendTicket(a);
+            }}
+            onUpdateEmail={(a, email) => updateAttendeeEmail(a, email)}
           />
         ) : null}
 

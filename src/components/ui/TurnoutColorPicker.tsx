@@ -241,7 +241,7 @@ export function TurnoutColorPicker({
             style={{
               top: panelPos.top,
               left: panelPos.left,
-              background: isDark ? 'rgba(22, 23, 28, 0.98)' : '#ffffff',
+              background: isDark ? '#16171c' : '#ffffff',
               borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)',
               color: isDark ? '#fff' : '#0f172a',
             }}
@@ -304,7 +304,7 @@ export function TurnoutColorPicker({
                   }}
                   className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs uppercase outline-none"
                   style={{
-                    background: isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc',
+                    background: isDark ? '#22242b' : '#f8fafc',
                     borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)',
                     color: isDark ? '#fff' : '#0f172a',
                   }}
