@@ -93,10 +93,21 @@ function payment_method_waives_platform_fee(?string $method): bool {
     'bank_transfer',
     'free',
     'complimentary',
+    'vip_invite',
     'manual_cash',
     'manual_bank',
     'manual_other',
   ], true);
+}
+
+/** Complimentary VIP invite passes — exclude from sold/revenue dashboard metrics. */
+function order_is_vip_invite_pass(?string $paymentMethod): bool {
+  return strtolower(trim((string)$paymentMethod)) === 'vip_invite';
+}
+
+/** SQL fragment: true when order is not a VIP invite pass. */
+function sql_order_excludes_vip_invite(string $alias = 'o'): string {
+  return "COALESCE({$alias}.payment_method, '') <> 'vip_invite'";
 }
 
 /** Ledger / notify references that are not a PayHere card capture. */
@@ -239,8 +250,14 @@ function organizer_earnings_totals(PDO $pdo, int $organizerId): array {
         WHEN t.payment_status='paid'
           AND (
             t.order_id IS NULL
-            OR EXISTS (SELECT 1 FROM attendees a WHERE a.order_id = t.order_id)
+            OR EXISTS (
+              SELECT 1 FROM attendees a
+              INNER JOIN orders o ON o.id = a.order_id
+              WHERE a.order_id = t.order_id
+                AND " . sql_order_excludes_vip_invite('o') . "
+            )
           )
+          AND COALESCE(t.payhere_reference, '') <> 'vip_invite'
         THEN t.amount_cents
         ELSE 0
       END),0) AS gross_cents,
@@ -248,8 +265,14 @@ function organizer_earnings_totals(PDO $pdo, int $organizerId): array {
         WHEN t.payment_status='paid'
           AND (
             t.order_id IS NULL
-            OR EXISTS (SELECT 1 FROM attendees a WHERE a.order_id = t.order_id)
+            OR EXISTS (
+              SELECT 1 FROM attendees a
+              INNER JOIN orders o ON o.id = a.order_id
+              WHERE a.order_id = t.order_id
+                AND " . sql_order_excludes_vip_invite('o') . "
+            )
           )
+          AND COALESCE(t.payhere_reference, '') <> 'vip_invite'
         THEN t.platform_fee_cents
         ELSE 0
       END),0) AS fee_cents,
@@ -257,8 +280,14 @@ function organizer_earnings_totals(PDO $pdo, int $organizerId): array {
         WHEN t.payment_status='paid'
           AND (
             t.order_id IS NULL
-            OR EXISTS (SELECT 1 FROM attendees a WHERE a.order_id = t.order_id)
+            OR EXISTS (
+              SELECT 1 FROM attendees a
+              INNER JOIN orders o ON o.id = a.order_id
+              WHERE a.order_id = t.order_id
+                AND " . sql_order_excludes_vip_invite('o') . "
+            )
           )
+          AND COALESCE(t.payhere_reference, '') <> 'vip_invite'
         THEN t.organizer_amount_cents
         ELSE 0
       END),0) AS net_cents
@@ -285,6 +314,7 @@ function fetch_event_sales_stats_map(PDO $pdo, array $eventIds): array {
       'totalRevenue' => 0.0,
       'attendeeTotal' => 0,
       'checkedInCount' => 0,
+      'vipPassCount' => 0,
     ];
   }
   if (!$out) return $out;
@@ -292,13 +322,18 @@ function fetch_event_sales_stats_map(PDO $pdo, array $eventIds): array {
   $ids = array_keys($out);
   $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
+  ensure_order_bank_transfer_columns($pdo);
+
   $att = $pdo->prepare(
-    "SELECT event_id,
+    "SELECT a.event_id,
             COUNT(*) AS total,
-            SUM(CASE WHEN checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in
-     FROM attendees
-     WHERE event_id IN ($placeholders)
-     GROUP BY event_id"
+            SUM(CASE WHEN a.checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in,
+            SUM(CASE WHEN " . sql_order_excludes_vip_invite('o') . " THEN 1 ELSE 0 END) AS paid_sold,
+            SUM(CASE WHEN COALESCE(o.payment_method, '') = 'vip_invite' THEN 1 ELSE 0 END) AS vip_passes
+     FROM attendees a
+     INNER JOIN orders o ON o.id = a.order_id
+     WHERE a.event_id IN ($placeholders)
+     GROUP BY a.event_id"
   );
   $att->execute($ids);
   while ($row = $att->fetch()) {
@@ -306,7 +341,8 @@ function fetch_event_sales_stats_map(PDO $pdo, array $eventIds): array {
     $total = (int)($row['total'] ?? 0);
     $out[$eid]['attendeeTotal'] = $total;
     $out[$eid]['checkedInCount'] = (int)($row['checked_in'] ?? 0);
-    $out[$eid]['soldTickets'] = $total;
+    $out[$eid]['soldTickets'] = (int)($row['paid_sold'] ?? 0);
+    $out[$eid]['vipPassCount'] = (int)($row['vip_passes'] ?? 0);
   }
 
   $rev = $pdo->prepare(
@@ -314,6 +350,7 @@ function fetch_event_sales_stats_map(PDO $pdo, array $eventIds): array {
      FROM orders o
      WHERE o.event_id IN ($placeholders)
        AND o.status = 'paid'
+       AND " . sql_order_excludes_vip_invite('o') . "
        AND EXISTS (SELECT 1 FROM attendees a WHERE a.order_id = o.id)
      GROUP BY o.event_id"
   );

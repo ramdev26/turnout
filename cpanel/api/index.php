@@ -3170,25 +3170,42 @@ if ($path === '/payhere/notify' && $method === 'POST') {
 
 // Demo seed route removed for production hardening.
 
-/** Actual paid order totals for an event (early bird / bulk offers included). */
+/** Actual paid order totals for an event (early bird / bulk offers included). Excludes VIP invite passes. */
 function event_paid_revenue_cents(PDO $pdo, int $eventId): int {
-  $stmt = $pdo->prepare("SELECT COALESCE(SUM(total_amount_cents), 0) FROM orders WHERE event_id = ? AND status = 'paid'");
-  $stmt->execute([$eventId]);
+  ensure_order_bank_transfer_columns($pdo);
+  $stmt = $pdo->prepare(
+    'SELECT COALESCE(SUM(total_amount_cents), 0) FROM orders
+     WHERE event_id = ? AND status = ? AND ' . sql_order_excludes_vip_invite('orders')
+  );
+  $stmt->execute([$eventId, 'paid']);
   return (int)$stmt->fetchColumn();
 }
 
 function event_stats_api_shape(PDO $pdo, int $eventId): array {
+  ensure_order_bank_transfer_columns($pdo);
   $attendeeStats = fetch_attendee_stats($pdo, $eventId);
   $ticketStmt = $pdo->prepare(
-    'SELECT COALESCE(SUM(sold), 0) AS sold_tickets, COALESCE(SUM(quantity), 0) AS total_capacity
+    'SELECT COALESCE(SUM(quantity), 0) AS total_capacity
      FROM tickets WHERE event_id = ?'
   );
   $ticketStmt->execute([$eventId]);
-  $ticketRow = $ticketStmt->fetch() ?: ['sold_tickets' => 0, 'total_capacity' => 0];
+  $ticketRow = $ticketStmt->fetch() ?: ['total_capacity' => 0];
+
+  $soldStmt = $pdo->prepare(
+    'SELECT
+       SUM(CASE WHEN ' . sql_order_excludes_vip_invite('o') . ' THEN 1 ELSE 0 END) AS paid_sold,
+       SUM(CASE WHEN COALESCE(o.payment_method, \'\') = \'vip_invite\' THEN 1 ELSE 0 END) AS vip_passes
+     FROM attendees a
+     INNER JOIN orders o ON o.id = a.order_id
+     WHERE a.event_id = ?'
+  );
+  $soldStmt->execute([$eventId]);
+  $soldRow = $soldStmt->fetch() ?: ['paid_sold' => 0, 'vip_passes' => 0];
 
   return [
     'eventId' => (string)$eventId,
-    'soldTickets' => (int)$ticketRow['sold_tickets'],
+    'soldTickets' => (int)($soldRow['paid_sold'] ?? 0),
+    'vipPassCount' => (int)($soldRow['vip_passes'] ?? 0),
     'totalRevenue' => event_paid_revenue_cents($pdo, $eventId) / 100,
     'totalCapacity' => (int)$ticketRow['total_capacity'],
     'attendeeTotal' => (int)($attendeeStats['total'] ?? 0),
@@ -3198,6 +3215,7 @@ function event_stats_api_shape(PDO $pdo, int $eventId): array {
 
 /**
  * Bulk dashboard stats for organizer events — revenue from paid orders, not list prices.
+ * VIP invite passes are excluded from soldTickets / totalRevenue (shown separately as vipPassCount).
  *
  * @param list<int> $eventIds
  * @return array<string, array<string, mixed>>
@@ -3208,6 +3226,7 @@ function organizer_event_stats_map(PDO $pdo, array $eventIds): array {
     return [];
   }
 
+  ensure_order_bank_transfer_columns($pdo);
   $placeholders = implode(',', array_fill(0, count($eventIds), '?'));
 
   $revenueByEvent = [];
@@ -3216,6 +3235,7 @@ function organizer_event_stats_map(PDO $pdo, array $eventIds): array {
      FROM orders o
      WHERE o.event_id IN ($placeholders)
        AND o.status = 'paid'
+       AND " . sql_order_excludes_vip_invite('o') . "
        AND EXISTS (SELECT 1 FROM attendees a WHERE a.order_id = o.id)
      GROUP BY o.event_id"
   );
@@ -3240,28 +3260,39 @@ function organizer_event_stats_map(PDO $pdo, array $eventIds): array {
 
   $attendeeByEvent = [];
   $attStmt = $pdo->prepare(
-    "SELECT event_id,
+    "SELECT a.event_id,
             COUNT(*) AS attendee_total,
-            SUM(CASE WHEN checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in_count
-     FROM attendees
-     WHERE event_id IN ($placeholders)
-     GROUP BY event_id"
+            SUM(CASE WHEN a.checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in_count,
+            SUM(CASE WHEN " . sql_order_excludes_vip_invite('o') . " THEN 1 ELSE 0 END) AS paid_sold,
+            SUM(CASE WHEN COALESCE(o.payment_method, '') = 'vip_invite' THEN 1 ELSE 0 END) AS vip_passes
+     FROM attendees a
+     INNER JOIN orders o ON o.id = a.order_id
+     WHERE a.event_id IN ($placeholders)
+     GROUP BY a.event_id"
   );
   $attStmt->execute($eventIds);
   while ($row = $attStmt->fetch()) {
     $attendeeByEvent[(int)$row['event_id']] = [
       'attendeeTotal' => (int)$row['attendee_total'],
       'checkedInCount' => (int)$row['checked_in_count'],
+      'paidSold' => (int)$row['paid_sold'],
+      'vipPassCount' => (int)$row['vip_passes'],
     ];
   }
 
   $map = [];
   foreach ($eventIds as $eventId) {
     $tickets = $ticketByEvent[$eventId] ?? ['totalCapacity' => 0];
-    $attendees = $attendeeByEvent[$eventId] ?? ['attendeeTotal' => 0, 'checkedInCount' => 0];
+    $attendees = $attendeeByEvent[$eventId] ?? [
+      'attendeeTotal' => 0,
+      'checkedInCount' => 0,
+      'paidSold' => 0,
+      'vipPassCount' => 0,
+    ];
     $map[(string)$eventId] = [
       'eventId' => (string)$eventId,
-      'soldTickets' => (int)$attendees['attendeeTotal'],
+      'soldTickets' => (int)$attendees['paidSold'],
+      'vipPassCount' => (int)$attendees['vipPassCount'],
       'totalRevenue' => ((int)($revenueByEvent[$eventId] ?? 0)) / 100,
       'totalCapacity' => (int)$tickets['totalCapacity'],
       'attendeeTotal' => (int)$attendees['attendeeTotal'],
@@ -8213,19 +8244,29 @@ if ($path === '/organizer/dashboard-stats' && $method === 'GET') {
   $byEvent = organizer_event_stats_map($pdo, $eventIds);
   $totals = [
     'soldTickets' => 0,
+    'vipPassCount' => 0,
     'totalRevenue' => 0.0,
     'checkedInCount' => 0,
   ];
   foreach ($byEvent as $stats) {
     $totals['soldTickets'] += (int)($stats['soldTickets'] ?? 0);
+    $totals['vipPassCount'] += (int)($stats['vipPassCount'] ?? 0);
     $totals['totalRevenue'] += (float)($stats['totalRevenue'] ?? 0);
     $totals['checkedInCount'] += (int)($stats['checkedInCount'] ?? 0);
+  }
+
+  $earnings = null;
+  try {
+    // Earnings are for the signed-in organizer account; don't fail the whole dashboard if this errors.
+    $earnings = organizer_earnings_api_shape($pdo, $uid);
+  } catch (Throwable $e) {
+    error_log(sprintf('[turnout] dashboard earnings failed uid=%d: %s', $uid, $e->getMessage()));
   }
 
   json_response(200, [
     'totals' => $totals,
     'byEvent' => $byEvent,
-    'earnings' => organizer_earnings_api_shape($pdo, $uid),
+    'earnings' => $earnings,
   ]);
 }
 

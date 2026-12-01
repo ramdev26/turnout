@@ -16,6 +16,7 @@ import { cardMutedStyleFor } from '../themes/flowUi';
 type EventInsights = {
   eventId: string;
   soldTickets: number;
+  vipPassCount?: number;
   totalRevenue: number;
   totalCapacity: number;
   attendeeTotal: number;
@@ -44,7 +45,12 @@ export const Dashboard: React.FC = () => {
 
         try {
           const statsRes = await api.get<{
-            totals: { soldTickets: number; totalRevenue: number; checkedInCount: number };
+            totals: {
+              soldTickets: number;
+              vipPassCount?: number;
+              totalRevenue: number;
+              checkedInCount: number;
+            };
             byEvent: Record<string, EventInsights>;
             earnings: {
               grossRevenue: number;
@@ -77,11 +83,12 @@ export const Dashboard: React.FC = () => {
           const eventInsight = insightsByEvent[event.id];
           if (!eventInsight) return acc;
           acc.soldTickets += eventInsight.soldTickets;
+          acc.vipPassCount += eventInsight.vipPassCount ?? 0;
           acc.totalRevenue += eventInsight.totalRevenue;
           acc.checkedInCount += eventInsight.checkedInCount;
           return acc;
         },
-        { soldTickets: 0, totalRevenue: 0, checkedInCount: 0 }
+        { soldTickets: 0, vipPassCount: 0, totalRevenue: 0, checkedInCount: 0 }
       ),
     [events, insightsByEvent]
   );
@@ -130,13 +137,17 @@ export const Dashboard: React.FC = () => {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FlowStatCard label="Total Events" value={events.length} icon={<Calendar className="h-5 w-5" />} />
           <FlowStatCard label="Tickets Sold" value={totals.soldTickets} icon={<Users className="h-5 w-5" />} />
+          <FlowStatCard label="VIP Passes" value={totals.vipPassCount} icon={<Users className="h-5 w-5" />} />
           <FlowStatCard label="Total Revenue" value={formatLKR(totals.totalRevenue)} icon={<DollarSign className="h-5 w-5" />} />
-          <FlowStatCard
-            label="Upcoming Events"
-            value={upcomingEvents}
-            icon={<CheckCircle2 className="h-5 w-5" />}
-            accent={ui.accent}
-          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs" style={{ color: ui.textMuted }}>
+            Tickets sold and revenue exclude complimentary VIP invite passes.
+          </p>
+          <div className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: ui.text }}>
+            <CheckCircle2 className="h-4 w-4" style={{ color: ui.accent }} />
+            Upcoming events: {upcomingEvents}
+          </div>
         </div>
 
         {earnings && (
@@ -187,25 +198,42 @@ export const Dashboard: React.FC = () => {
                     <h3 className="text-lg font-semibold" style={{ color: ui.text }}>
                       {event.title}
                     </h3>
-                    <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border p-3 text-xs" style={cardMutedStyleFor(ui)}>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                    <div
+                      className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border p-3 text-xs"
+                      style={cardMutedStyleFor(ui)}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {insightsByEvent[event.id]?.soldTickets ?? 0}
                         </div>
-                        <div style={{ color: ui.textMuted }}>Sold</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          Sold
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold tabular-nums leading-5" style={{ color: ui.text }}>
+                          {insightsByEvent[event.id]?.vipPassCount ?? 0}
+                        </div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          VIP passes
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="break-words font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {formatLKR(insightsByEvent[event.id]?.totalRevenue ?? 0)}
                         </div>
-                        <div style={{ color: ui.textMuted }}>Revenue</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          Revenue
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-bold" style={{ color: ui.text }}>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold tabular-nums leading-5" style={{ color: ui.text }}>
                           {(insightsByEvent[event.id]?.checkedInCount ?? 0)}/
                           {insightsByEvent[event.id]?.attendeeTotal ?? 0}
                         </div>
-                        <div style={{ color: ui.textMuted }}>Checked-in</div>
+                        <div className="mt-0.5 leading-4" style={{ color: ui.textMuted }}>
+                          Checked-in
+                        </div>
                       </div>
                     </div>
                     <div className="mt-4 flex flex-col gap-2 text-sm" style={{ color: ui.textMuted }}>
