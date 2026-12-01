@@ -192,7 +192,7 @@ function normalize_order_items_from_db(PDO $pdo, int $eventId, array $items): ar
       );
       foreach ($earlyLines as $line) {
         $totalCents += (int)($line['lineTotalCents'] ?? 0);
-        unset($line['lineTotalCents']);
+        // Keep lineTotalCents for coupon ticket-tier eligibility (also stored in tickets_json).
         $normalizedItems[] = $line;
       }
     }
@@ -208,7 +208,7 @@ function normalize_order_items_from_db(PDO $pdo, int $eventId, array $items): ar
       );
       foreach ($regularLines as $line) {
         $totalCents += (int)($line['lineTotalCents'] ?? 0);
-        unset($line['lineTotalCents']);
+        // Keep lineTotalCents for coupon ticket-tier eligibility (also stored in tickets_json).
         $normalizedItems[] = $line;
       }
     }

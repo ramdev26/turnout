@@ -17,6 +17,7 @@ import { api } from '../api/client';
 import { OrganizerFlowShell } from '../components/organizer/OrganizerFlowShell';
 import { FlowAlert, FlowButton, FlowInput, FlowLabel, FlowPage, APP_FLOW_UI } from '../components/flow/FlowPrimitives';
 import { TurnoutSelect } from '../components/ui/TurnoutSelect';
+import type { Ticket } from '../types';
 import { eventWorkspaceNav } from '../utils/organizerNav';
 import { formatApiError } from '../utils/apiError';
 import { formatLKRWhole } from '../utils/money';
@@ -37,6 +38,8 @@ export type EventCoupon = {
   startsAt: string | null;
   endsAt: string | null;
   active: boolean;
+  /** When set, discount only applies to these ticket tier IDs. Null/empty = all tickets. */
+  ticketIds: string[] | null;
   createdAt: string | null;
 };
 
@@ -49,6 +52,8 @@ type FormState = {
   startsAt: string;
   endsAt: string;
   active: boolean;
+  /** Empty = applies to all ticket types */
+  ticketIds: string[];
 };
 
 const emptyForm = (): FormState => ({
@@ -60,6 +65,7 @@ const emptyForm = (): FormState => ({
   startsAt: '',
   endsAt: '',
   active: true,
+  ticketIds: [],
 });
 
 function toLocalInputValue(iso: string | null): string {
@@ -83,6 +89,14 @@ function discountLabel(c: EventCoupon): string {
   return `${c.discountPercent}% off`;
 }
 
+function ticketScopeLabel(c: EventCoupon, ticketsById: Map<string, Ticket>): string {
+  if (!c.ticketIds || c.ticketIds.length === 0) return 'All ticket types';
+  const names = c.ticketIds.map((id) => ticketsById.get(id)?.name || `Ticket #${id}`);
+  if (names.length === 1) return `Only: ${names[0]}`;
+  if (names.length === 2) return `Only: ${names[0]}, ${names[1]}`;
+  return `Only: ${names.slice(0, 2).join(', ')} +${names.length - 2} more`;
+}
+
 export const EventCoupons: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const ui = APP_FLOW_UI;
@@ -97,6 +111,7 @@ export const EventCoupons: React.FC = () => {
   const navLinks = useMemo(() => (eventId ? eventWorkspaceNav(eventId) : []), [eventId]);
 
   const [coupons, setCoupons] = useState<EventCoupon[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -106,13 +121,23 @@ export const EventCoupons: React.FC = () => {
   const [editing, setEditing] = useState<EventCoupon | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
 
+  const ticketsById = useMemo(() => {
+    const map = new Map<string, Ticket>();
+    for (const t of tickets) map.set(t.id, t);
+    return map;
+  }, [tickets]);
+
   const load = useCallback(async () => {
     if (!eventId) return;
     setLoading(true);
     setErr(null);
     try {
-      const res = await api.get<{ coupons: EventCoupon[] }>(`/api/events/${eventId}/coupons`);
-      setCoupons(res.coupons || []);
+      const [couponRes, ticketRes] = await Promise.all([
+        api.get<{ coupons: EventCoupon[] }>(`/api/events/${eventId}/coupons`),
+        api.get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets`),
+      ]);
+      setCoupons(couponRes.coupons || []);
+      setTickets(ticketRes.tickets || []);
     } catch (e) {
       setErr(formatApiError(e, 'Could not load coupons'));
     } finally {
@@ -123,6 +148,16 @@ export const EventCoupons: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const toggleTicketId = (ticketId: string) => {
+    setForm((f) => {
+      const has = f.ticketIds.includes(ticketId);
+      return {
+        ...f,
+        ticketIds: has ? f.ticketIds.filter((id) => id !== ticketId) : [...f.ticketIds, ticketId],
+      };
+    });
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -142,6 +177,7 @@ export const EventCoupons: React.FC = () => {
       startsAt: toLocalInputValue(c.startsAt),
       endsAt: toLocalInputValue(c.endsAt),
       active: c.active,
+      ticketIds: c.ticketIds && c.ticketIds.length > 0 ? [...c.ticketIds] : [],
     });
     setEditorOpen(true);
     setErr(null);
@@ -159,6 +195,14 @@ export const EventCoupons: React.FC = () => {
       setErr('Enter a valid discount amount.');
       return;
     }
+    if (form.discountType === 'percent' && discountValue > 100) {
+      setErr(
+        discountValue >= 100
+          ? 'Percent off must be between 1 and 100. For LKR 1,000 off, switch Discount type to Fixed (LKR).'
+          : 'Percent off must be between 1 and 100.'
+      );
+      return;
+    }
     setSaving(true);
     setErr(null);
     setMsg(null);
@@ -172,6 +216,7 @@ export const EventCoupons: React.FC = () => {
       startsAt: fromLocalInputValue(form.startsAt),
       endsAt: fromLocalInputValue(form.endsAt),
       active: form.active,
+      ticketIds: form.ticketIds.length > 0 ? form.ticketIds : [],
     };
     try {
       if (editing) {
@@ -235,14 +280,15 @@ export const EventCoupons: React.FC = () => {
   return (
     <OrganizerFlowShell
       title="Coupons"
-      subtitle="Create discount codes for checkout — percent or fixed amount"
+      subtitle="Create discount codes for checkout — optionally limited to ticket types"
       navLinks={navLinks}
       maxWidth="wide"
     >
       <FlowPage className="max-w-5xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm" style={{ color: ui.textMuted }}>
-            Guests can enter a code at checkout. Discounts apply to the order total after ticket pricing.
+            Guests enter a code at checkout. Leave ticket types empty for the whole cart, or pick tiers so the
+            discount only applies to those tickets (e.g. Both Rooms only).
           </p>
           <div className="flex flex-wrap gap-2">
             <FlowButton variant="secondary" onClick={() => void load()} disabled={loading}>
@@ -311,6 +357,9 @@ export const EventCoupons: React.FC = () => {
                         {' · '}
                         {c.usedCount}
                         {c.maxUses != null ? ` / ${c.maxUses}` : ''} used
+                      </p>
+                      <p className="mt-0.5 text-xs" style={{ color: ui.textSubtle }}>
+                        {ticketScopeLabel(c, ticketsById)}
                       </p>
                       {(c.startsAt || c.endsAt) && (
                         <p className="mt-0.5 text-xs" style={{ color: ui.textSubtle }}>
@@ -422,6 +471,8 @@ export const EventCoupons: React.FC = () => {
                 </div>
 
                 <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+                  {err ? <FlowAlert variant="error">{err}</FlowAlert> : null}
+
                   <div>
                     <FlowLabel>Code</FlowLabel>
                     <FlowInput
@@ -442,7 +493,7 @@ export const EventCoupons: React.FC = () => {
                           setForm((f) => ({
                             ...f,
                             discountType: v as 'percent' | 'fixed',
-                            discountValue: v === 'percent' ? '10' : '500',
+                            discountValue: v === 'percent' ? '10' : '1000',
                           }))
                         }
                         options={[
@@ -456,14 +507,69 @@ export const EventCoupons: React.FC = () => {
                       <FlowLabel>{form.discountType === 'percent' ? 'Percent off' : 'Amount off (LKR)'}</FlowLabel>
                       <FlowInput
                         type="number"
-                        min={0}
+                        min={form.discountType === 'percent' ? 1 : 0}
+                        max={form.discountType === 'percent' ? 100 : undefined}
                         step={form.discountType === 'percent' ? '1' : '0.01'}
                         value={form.discountValue}
                         onChange={(e) => setForm((f) => ({ ...f, discountValue: e.target.value }))}
                         className={fieldClass}
                         style={fieldStyle}
                       />
+                      {form.discountType === 'percent' ? (
+                        <p className="mt-1 text-[11px]" style={{ color: ui.textSubtle }}>
+                          Use Fixed (LKR) for rupee amounts like 1000 off.
+                        </p>
+                      ) : null}
                     </div>
+                  </div>
+
+                  <div>
+                    <FlowLabel>Applies to ticket types</FlowLabel>
+                    <p className="mb-2 text-xs" style={{ color: ui.textMuted }}>
+                      Leave none selected to apply to every ticket. Select one or more tiers to limit the discount
+                      (other tickets in the cart stay full price).
+                    </p>
+                    {tickets.length === 0 ? (
+                      <p className="rounded-xl border px-3 py-2 text-sm" style={{ ...cardMutedStyle, color: ui.textMuted }}>
+                        No ticket types on this event yet. Add tickets first, then limit the coupon.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 rounded-xl border p-3" style={cardMutedStyle}>
+                        {tickets.map((t) => {
+                          const checked = form.ticketIds.includes(t.id);
+                          return (
+                            <label
+                              key={t.id}
+                              className="flex cursor-pointer items-start gap-2.5 text-sm"
+                              style={{ color: ui.text }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleTicketId(t.id)}
+                                className="mt-0.5 h-4 w-4 rounded border"
+                              />
+                              <span className="min-w-0">
+                                <span className="font-medium">{t.name}</span>
+                                <span className="ml-1.5" style={{ color: ui.textMuted }}>
+                                  {formatLKRWhole(t.effectivePrice ?? t.price)}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                        {form.ticketIds.length > 0 ? (
+                          <button
+                            type="button"
+                            className="pt-1 text-xs font-semibold underline-offset-2 hover:underline"
+                            style={{ color: ui.accent }}
+                            onClick={() => setForm((f) => ({ ...f, ticketIds: [] }))}
+                          >
+                            Clear selection (apply to all)
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -491,6 +597,11 @@ export const EventCoupons: React.FC = () => {
                         className={fieldClass}
                         style={fieldStyle}
                       />
+                      {form.ticketIds.length > 0 ? (
+                        <p className="mt-1 text-[11px]" style={{ color: ui.textSubtle }}>
+                          Checked against the selected ticket types only.
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
