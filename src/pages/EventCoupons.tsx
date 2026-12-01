@@ -195,6 +195,14 @@ export const EventCoupons: React.FC = () => {
       setErr('Enter a valid discount amount.');
       return;
     }
+    if (form.discountType === 'percent' && discountValue > 100) {
+      setErr(
+        discountValue >= 100
+          ? 'Percent off must be between 1 and 100. For LKR 1,000 off, switch Discount type to Fixed (LKR).'
+          : 'Percent off must be between 1 and 100.'
+      );
+      return;
+    }
     setSaving(true);
     setErr(null);
     setMsg(null);
@@ -463,6 +471,8 @@ export const EventCoupons: React.FC = () => {
                 </div>
 
                 <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+                  {err ? <FlowAlert variant="error">{err}</FlowAlert> : null}
+
                   <div>
                     <FlowLabel>Code</FlowLabel>
                     <FlowInput
@@ -483,7 +493,7 @@ export const EventCoupons: React.FC = () => {
                           setForm((f) => ({
                             ...f,
                             discountType: v as 'percent' | 'fixed',
-                            discountValue: v === 'percent' ? '10' : '500',
+                            discountValue: v === 'percent' ? '10' : '1000',
                           }))
                         }
                         options={[
@@ -497,13 +507,19 @@ export const EventCoupons: React.FC = () => {
                       <FlowLabel>{form.discountType === 'percent' ? 'Percent off' : 'Amount off (LKR)'}</FlowLabel>
                       <FlowInput
                         type="number"
-                        min={0}
+                        min={form.discountType === 'percent' ? 1 : 0}
+                        max={form.discountType === 'percent' ? 100 : undefined}
                         step={form.discountType === 'percent' ? '1' : '0.01'}
                         value={form.discountValue}
                         onChange={(e) => setForm((f) => ({ ...f, discountValue: e.target.value }))}
                         className={fieldClass}
                         style={fieldStyle}
                       />
+                      {form.discountType === 'percent' ? (
+                        <p className="mt-1 text-[11px]" style={{ color: ui.textSubtle }}>
+                          Use Fixed (LKR) for rupee amounts like 1000 off.
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
