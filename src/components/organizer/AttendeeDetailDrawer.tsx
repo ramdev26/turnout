@@ -1,10 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Mail, Phone, Send, Ticket, X } from 'lucide-react';
+import { CheckCircle2, Mail, Pencil, Phone, Send, Ticket, X } from 'lucide-react';
 import type { Attendee, CheckoutFieldDefinition } from '../../types';
 import type { CreateThemeUI } from '../../themes/eventThemes';
 import {
   accentButtonStyleFor,
+  fieldClassFor,
+  fieldStyleFor,
   solidModalMutedStyleFor,
   solidModalPanelStyleFor,
 } from '../../themes/flowUi';
@@ -21,8 +23,10 @@ type Props = {
   onCheckIn?: (attendee: Attendee) => void;
   onUndoCheckIn?: (attendee: Attendee) => void;
   onResendTicket?: (attendee: Attendee) => void;
+  onUpdateEmail?: (attendee: Attendee, email: string) => void | Promise<void>;
   checkingIn?: boolean;
   resendingTicket?: boolean;
+  updatingEmail?: boolean;
 };
 
 function DetailRow({
@@ -59,15 +63,33 @@ export function AttendeeDetailDrawer({
   onCheckIn,
   onUndoCheckIn,
   onResendTicket,
+  onUpdateEmail,
   checkingIn,
   resendingTicket,
+  updatingEmail,
 }: Props) {
   const panelStyle = solidModalPanelStyleFor(ui);
   const mutedStyle = solidModalMutedStyleFor(ui);
+  const fieldClass = fieldClassFor(ui);
+  const fieldStyle = fieldStyleFor(ui);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailDraft, setEmailDraft] = useState(attendee.email || '');
+
+  useEffect(() => {
+    setEditingEmail(false);
+    setEmailDraft(attendee.email || '');
+  }, [attendee.id, attendee.email]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (editingEmail) {
+          setEditingEmail(false);
+          setEmailDraft(attendee.email || '');
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
@@ -76,7 +98,19 @@ export function AttendeeDetailDrawer({
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [onClose, editingEmail, attendee.email]);
+
+  const saveEmail = async () => {
+    if (!onUpdateEmail) return;
+    const next = emailDraft.trim().toLowerCase();
+    if (!next || next === (attendee.email || '').trim().toLowerCase()) {
+      setEditingEmail(false);
+      setEmailDraft(attendee.email || '');
+      return;
+    }
+    await onUpdateEmail(attendee, next);
+    setEditingEmail(false);
+  };
 
   const fieldByKey = new Map(checkoutFields.map((f) => [f.key, f]));
   const customEntries: { key: string; label: string; value: string }[] = [];
@@ -180,17 +214,79 @@ export function AttendeeDetailDrawer({
                 label="Email"
                 ui={ui}
                 value={
-                  attendee.email ? (
-                    <a
-                      href={`mailto:${attendee.email}`}
-                      className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline"
-                      style={{ color: ui.accent }}
-                    >
-                      <Mail className="h-3.5 w-3.5 shrink-0" />
-                      {attendee.email}
-                    </a>
+                  editingEmail && onUpdateEmail ? (
+                    <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:items-end">
+                      <input
+                        type="email"
+                        autoFocus
+                        value={emailDraft}
+                        disabled={Boolean(updatingEmail || resendingTicket || checkingIn)}
+                        onChange={(e) => setEmailDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void saveEmail();
+                          }
+                        }}
+                        className={`${fieldClass} sm:max-w-[16rem] sm:text-right`}
+                        style={fieldStyle}
+                        placeholder="guest@email.com"
+                        aria-label="Attendee email"
+                      />
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={Boolean(updatingEmail || resendingTicket || checkingIn)}
+                          onClick={() => void saveEmail()}
+                          className="rounded-lg px-2.5 py-1 text-xs font-bold disabled:opacity-50"
+                          style={accentButtonStyleFor(ui)}
+                        >
+                          {updatingEmail ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(updatingEmail)}
+                          onClick={() => {
+                            setEditingEmail(false);
+                            setEmailDraft(attendee.email || '');
+                          }}
+                          className="rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                          style={{ borderColor: ui.borderColor, color: ui.textMuted }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
                   ) : (
-                    '—'
+                    <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                      {attendee.email ? (
+                        <a
+                          href={`mailto:${attendee.email}`}
+                          className="inline-flex min-w-0 items-center gap-1.5 underline-offset-2 hover:underline"
+                          style={{ color: ui.accent }}
+                        >
+                          <Mail className="h-3.5 w-3.5 shrink-0" />
+                          <span className="break-all">{attendee.email}</span>
+                        </a>
+                      ) : (
+                        <span style={{ color: ui.textMuted }}>No email</span>
+                      )}
+                      {onUpdateEmail ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmailDraft(attendee.email || '');
+                            setEditingEmail(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-bold uppercase tracking-wide"
+                          style={{ color: ui.textMuted }}
+                          title="Fix email typo"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      ) : null}
+                    </span>
                   )
                 }
               />
