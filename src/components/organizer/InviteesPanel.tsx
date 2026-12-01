@@ -34,12 +34,13 @@ import { formatApiError } from '../../utils/apiError';
 import { cn } from '../../utils/cn';
 import { absoluteAppUrl } from '../../lib/publicAppUrl';
 import { TURNOUT_BRAND } from '../../themes/brandColors';
+import { buildZipStore, dataUrlToUint8Array } from '../../utils/zipStore';
 import { createPortal } from 'react-dom';
 
-const SAMPLE_INVITEE_CSV = `name,email,phone
-Jane Perera,jane@example.com,+94771234567
-Kasun Fernando,kasun@example.com,+94770001122
-Nimali Silva,nimali@example.com,
+const SAMPLE_INVITEE_CSV = `id,name,email,phone,quantity,passReason
+TMBCC0001,Jane Perera,jane@example.com,+94771234567,1,DJ guest list
+TMBCC0002,Kasun Fernando,,,2,Guest
+TMBCC0003,Nimali Silva,nimali@example.com,,1,Influencer
 `;
 
 function downloadSampleInviteeCsv() {
@@ -54,6 +55,12 @@ function downloadSampleInviteeCsv() {
   URL.revokeObjectURL(url);
 }
 
+function safePassFileName(passId: string | null | undefined, fallback: string): string {
+  const raw = (passId || fallback || 'pass').trim().toUpperCase();
+  const cleaned = raw.replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  return `${cleaned || 'pass'}.png`;
+}
+
 type PassLinkPayload = {
   url: string;
   shortUrl: string;
@@ -62,6 +69,7 @@ type PassLinkPayload = {
     fullName: string;
     email: string;
     qrToken: string;
+    passId?: string | null;
     ticketName: string;
   };
   event: {
@@ -80,22 +88,28 @@ export type VipInvitee = {
   email: string;
   phone?: string | null;
   qrToken: string;
+  passId?: string | null;
   checkedInAt?: string | null;
   createdAt: string;
 };
 
 type BulkRow = {
   fullName: string;
-  email: string;
+  email?: string;
   phone?: string;
+  passId?: string;
+  quantity?: number;
+  passReason?: string;
 };
 
 type BulkResultRow = {
   fullName: string;
   email: string;
+  passId?: string | null;
   ok: boolean;
   error?: string;
   attendeeId?: string;
+  qrToken?: string | null;
   emailSent?: boolean;
 };
 
@@ -140,48 +154,95 @@ function parseInviteCsv(text: string): { rows: BulkRow[]; errors: string[] } {
     return cells;
   };
 
-  const headerCells = split(lines[0]).map((c) => c.toLowerCase());
+  const headerCells = split(lines[0]).map((c) => c.toLowerCase().trim());
   const looksLikeHeader =
-    headerCells.some((c) => c.includes('name')) && headerCells.some((c) => c.includes('mail'));
+    headerCells.some((c) => c.includes('name')) ||
+    headerCells.some((c) => c === 'id' || c.includes('pass'));
 
   const start = looksLikeHeader ? 1 : 0;
+  const findIdx = (...preds: Array<(c: string) => boolean>) =>
+    looksLikeHeader ? headerCells.findIndex((c) => preds.some((p) => p(c))) : -1;
+
+  const idIdx = looksLikeHeader
+    ? findIdx((c) => c === 'id' || c === 'pass id' || c === 'passid' || c === 'code')
+    : -1;
   const nameIdx = looksLikeHeader
     ? Math.max(
         0,
-        headerCells.findIndex((c) => c === 'name' || c === 'full name' || c === 'fullname' || c.includes('name'))
+        findIdx(
+          (c) => c === 'name' || c === 'full name' || c === 'fullname' || c === 'first name',
+          (c) => c.includes('name') && !c.includes('file')
+        )
       )
     : 0;
   const emailIdx = looksLikeHeader
-    ? Math.max(1, headerCells.findIndex((c) => c === 'email' || c === 'e-mail' || c.includes('mail')))
+    ? findIdx((c) => c === 'email' || c === 'e-mail', (c) => c.includes('mail'))
     : 1;
   const phoneIdx = looksLikeHeader
-    ? headerCells.findIndex((c) => c === 'phone' || c === 'mobile' || c.includes('phone') || c.includes('mobile'))
+    ? findIdx((c) => c === 'phone' || c === 'mobile' || c === 'phone number', (c) => c.includes('phone') || c.includes('mobile'))
     : 2;
+  const qtyIdx = looksLikeHeader
+    ? findIdx(
+        (c) => c === 'quantity' || c === 'qty' || c === 'tickets' || c === 'number of tickets',
+        (c) => c.includes('ticket') && c.includes('number')
+      )
+    : -1;
+  const reasonIdx = looksLikeHeader
+    ? findIdx((c) => c === 'pass reason' || c === 'reason' || c === 'passreason', (c) => c.includes('reason'))
+    : -1;
 
   const rows: BulkRow[] = [];
   const errors: string[] = [];
-  const seen = new Set<string>();
+  const seenEmails = new Set<string>();
+  const seenIds = new Set<string>();
 
   for (let i = start; i < lines.length; i++) {
     const cells = split(lines[i]);
     const fullName = (cells[nameIdx] || '').trim();
-    const email = (cells[emailIdx] || '').trim().toLowerCase();
+    const email = emailIdx >= 0 ? (cells[emailIdx] || '').trim().toLowerCase() : '';
     const phone = phoneIdx >= 0 ? (cells[phoneIdx] || '').trim() : '';
-    if (!fullName && !email) continue;
-    if (!fullName || !email) {
-      errors.push(`Row ${i + 1}: name and email are required.`);
+    const passId = idIdx >= 0 ? (cells[idIdx] || '').trim().toUpperCase().replace(/\s+/g, '') : '';
+    const qtyRaw = qtyIdx >= 0 ? (cells[qtyIdx] || '').trim() : '';
+    const quantity = qtyRaw ? Math.max(1, Math.min(20, Number(qtyRaw) || 1)) : 1;
+    const passReason = reasonIdx >= 0 ? (cells[reasonIdx] || '').trim() : '';
+
+    if (!fullName && !email && !passId) continue;
+    if (!fullName) {
+      errors.push(`Row ${i + 1}: name is required.`);
       continue;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email && !passId) {
+      errors.push(`Row ${i + 1}: provide an email or pass ID.`);
+      continue;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.push(`Row ${i + 1}: invalid email (${email}).`);
       continue;
     }
-    if (seen.has(email)) {
+    if (email && seenEmails.has(email)) {
       errors.push(`Row ${i + 1}: duplicate email (${email}).`);
       continue;
     }
-    seen.add(email);
-    rows.push({ fullName, email, phone: phone || undefined });
+    if (passId) {
+      if (!/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(passId)) {
+        errors.push(`Row ${i + 1}: invalid pass ID (${passId}).`);
+        continue;
+      }
+      if (seenIds.has(passId)) {
+        errors.push(`Row ${i + 1}: duplicate pass ID (${passId}).`);
+        continue;
+      }
+      seenIds.add(passId);
+    }
+    if (email) seenEmails.add(email);
+    rows.push({
+      fullName,
+      email: email || undefined,
+      phone: phone || undefined,
+      passId: passId || undefined,
+      quantity,
+      passReason: passReason || undefined,
+    });
   }
 
   return { rows, errors };
@@ -218,7 +279,9 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [passId, setPassId] = useState('');
   const [sendEmail, setSendEmail] = useState(true);
+  const [downloadingQr, setDownloadingQr] = useState(false);
 
   const [pendingRows, setPendingRows] = useState<BulkRow[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
@@ -280,22 +343,45 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
   const addSingleToQueue = () => {
     const name = fullName.trim();
     const em = email.trim().toLowerCase();
-    if (!name || !em) {
-      onError?.('Name and email are required.');
+    const id = passId.trim().toUpperCase().replace(/\s+/g, '');
+    if (!name) {
+      onError?.('Name is required.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-      onError?.('Enter a valid email address.');
+    if (!em && !id) {
+      onError?.('Provide an email or a pass ID (e.g. TMBCC0001).');
       return;
     }
-    if (pendingRows.some((r) => r.email === em)) {
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      onError?.('Enter a valid email address, or leave email blank for QR-only.');
+      return;
+    }
+    if (id && !/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(id)) {
+      onError?.('Pass ID must be 2–32 characters (letters, numbers, _ or -).');
+      return;
+    }
+    if (em && pendingRows.some((r) => r.email === em)) {
       onError?.('That email is already in the queue.');
       return;
     }
-    setPendingRows((prev) => [...prev, { fullName: name, email: em, phone: phone.trim() || undefined }]);
+    if (id && pendingRows.some((r) => (r.passId || '').toUpperCase() === id)) {
+      onError?.('That pass ID is already in the queue.');
+      return;
+    }
+    setPendingRows((prev) => [
+      ...prev,
+      {
+        fullName: name,
+        email: em || undefined,
+        phone: phone.trim() || undefined,
+        passId: id || undefined,
+        quantity: 1,
+      },
+    ]);
     setFullName('');
     setEmail('');
     setPhone('');
+    setPassId('');
     setLastResults(null);
   };
 
@@ -416,6 +502,49 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
     }
   };
 
+  const downloadQrZip = async () => {
+    if (invitees.length < 1) {
+      onError?.('No VIP passes to download yet.');
+      return;
+    }
+    setDownloadingQr(true);
+    try {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const files: { name: string; data: Uint8Array }[] = [];
+      const usedNames = new Set<string>();
+      for (const inv of invitees) {
+        const canvas = document.getElementById(`vip-qr-${inv.id}`) as HTMLCanvasElement | null;
+        if (!canvas) continue;
+        const dataUrl = canvas.toDataURL('image/png');
+        const data = await dataUrlToUint8Array(dataUrl);
+        let name = safePassFileName(inv.passId, inv.id);
+        if (usedNames.has(name)) {
+          name = safePassFileName(`${inv.passId || inv.id}-${inv.id.slice(-4)}`, inv.id);
+        }
+        usedNames.add(name);
+        files.push({ name, data });
+      }
+      if (files.length < 1) {
+        onError?.('Could not render QR images. Refresh and try again.');
+        return;
+      }
+      const zip = buildZipStore(files);
+      const url = URL.createObjectURL(zip);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vip-pass-qr-event-${eventId}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      onFeedback?.(`Downloaded ${files.length} QR file${files.length === 1 ? '' : 's'} named by pass ID`);
+    } catch (e) {
+      onError?.(formatApiError(e, 'Could not download QR zip'));
+    } finally {
+      setDownloadingQr(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-sm" style={{ color: ui.textMuted }}>
@@ -435,14 +564,27 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
               VIP pass generator
             </h3>
             <p className="mt-1 max-w-2xl text-sm" style={{ color: ui.textMuted }}>
-              Bulk-upload guests, generate complimentary check-in QR passes, and email a branded VIP card with event
-              details.
+              Bulk-upload guests from a pass list (with sheet IDs like TMBCC0001), generate complimentary check-in QR
+              passes, download QR PNGs named by ID, and optionally email a VIP card.
             </p>
           </div>
-          <FlowButton variant="secondary" onClick={() => void load()} className="shrink-0">
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </FlowButton>
+          <div className="flex flex-wrap gap-2">
+            <FlowButton variant="secondary" onClick={() => void load()} className="shrink-0">
+              <RefreshCw className="h-4 w-4" />
+              Refresh
+            </FlowButton>
+            {invitees.length > 0 ? (
+              <FlowButton
+                variant="secondary"
+                onClick={() => void downloadQrZip()}
+                disabled={downloadingQr}
+                className="shrink-0"
+              >
+                {downloadingQr ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                Download QR zip
+              </FlowButton>
+            ) : null}
+          </div>
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -480,6 +622,19 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
           </h4>
           <div className="mt-3 space-y-3">
             <div>
+              <FlowLabel>Pass ID (optional)</FlowLabel>
+              <FlowInput
+                value={passId}
+                onChange={(e) => setPassId(e.target.value.toUpperCase())}
+                placeholder="TMBCC0001"
+                className={cn(fieldClass, 'font-mono tracking-wide')}
+                style={fieldStyle}
+              />
+              <p className="mt-1 text-[11px]" style={{ color: ui.textSubtle }}>
+                Used as the QR download filename. Email can be blank for QR-only passes.
+              </p>
+            </div>
+            <div>
               <FlowLabel>Full name</FlowLabel>
               <FlowInput
                 value={fullName}
@@ -490,7 +645,7 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
               />
             </div>
             <div>
-              <FlowLabel>Email</FlowLabel>
+              <FlowLabel>Email (optional if Pass ID set)</FlowLabel>
               <FlowInput
                 type="email"
                 value={email}
@@ -522,7 +677,9 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
             Bulk CSV upload
           </h4>
           <p className="mt-1 text-xs" style={{ color: ui.textMuted }}>
-            Columns: <span className="font-mono">name, email, phone</span> (phone optional). Header row supported.
+            Columns:{' '}
+            <span className="font-mono">id, name, email, phone, quantity, passReason</span>. Email optional when{' '}
+            <span className="font-mono">id</span> is set. Matches pass-list sheets (e.g. TMBCC0001).
           </p>
           <button
             type="button"
@@ -607,26 +764,32 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr style={{ color: ui.textSubtle }}>
+                  <th className="px-3 py-2 font-semibold">ID</th>
                   <th className="px-3 py-2 font-semibold">Name</th>
                   <th className="px-3 py-2 font-semibold">Email</th>
-                  <th className="px-3 py-2 font-semibold">Phone</th>
+                  <th className="px-3 py-2 font-semibold">Qty</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
               <tbody>
-                {pendingRows.map((row) => (
-                  <tr key={row.email} className="border-t" style={{ borderColor: ui.borderColor, color: ui.text }}>
+                {pendingRows.map((row, idx) => (
+                  <tr
+                    key={`${row.passId || row.email || row.fullName}-${idx}`}
+                    className="border-t"
+                    style={{ borderColor: ui.borderColor, color: ui.text }}
+                  >
+                    <td className="px-3 py-2 font-mono text-xs font-semibold">{row.passId || '—'}</td>
                     <td className="px-3 py-2 font-medium">{row.fullName}</td>
-                    <td className="px-3 py-2">{row.email}</td>
                     <td className="px-3 py-2" style={{ color: ui.textMuted }}>
-                      {row.phone || '—'}
+                      {row.email || 'QR only'}
                     </td>
+                    <td className="px-3 py-2">{row.quantity && row.quantity > 1 ? row.quantity : 1}</td>
                     <td className="px-3 py-2 text-right">
                       <button
                         type="button"
                         className="text-xs font-semibold"
                         style={{ color: ui.textMuted }}
-                        onClick={() => setPendingRows((prev) => prev.filter((r) => r.email !== row.email))}
+                        onClick={() => setPendingRows((prev) => prev.filter((_, i) => i !== idx))}
                       >
                         Remove
                       </button>
@@ -657,9 +820,10 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
                 )}
                 <div>
                   <span className="font-semibold" style={{ color: ui.text }}>
+                    {r.passId ? `${r.passId} · ` : ''}
                     {r.fullName}
                   </span>{' '}
-                  <span style={{ color: ui.textMuted }}>({r.email})</span>
+                  <span style={{ color: ui.textMuted }}>({r.email || 'QR only'})</span>
                   <div style={{ color: r.ok ? ui.textMuted : '#b91c1c' }}>
                     {r.ok ? (r.emailSent ? 'Pass created · email sent' : 'Pass created') : r.error || 'Failed'}
                   </div>
@@ -670,11 +834,32 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
         ) : null}
       </div>
 
+      {/* Off-screen QR canvases for zip download (filenames use pass ID). */}
+      <div className="pointer-events-none fixed -left-[9999px] top-0 h-0 w-0 overflow-hidden opacity-0" aria-hidden>
+        {invitees.map((inv) => (
+          <QRCodeCanvas key={`vip-qr-${inv.id}`} id={`vip-qr-${inv.id}`} value={inv.qrToken} size={512} includeMargin />
+        ))}
+      </div>
+
       <div className="rounded-2xl border p-4 sm:p-5" style={cardStyle}>
-        <h4 className="flex items-center gap-2 text-sm font-bold" style={{ color: ui.text }}>
-          <Mail className="h-4 w-4" />
-          Issued VIP invitees · {invitees.length}
-        </h4>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h4 className="flex items-center gap-2 text-sm font-bold" style={{ color: ui.text }}>
+            <Mail className="h-4 w-4" />
+            Issued VIP invitees · {invitees.length}
+          </h4>
+          {invitees.length > 0 ? (
+            <button
+              type="button"
+              disabled={downloadingQr}
+              onClick={() => void downloadQrZip()}
+              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-50"
+              style={{ ...cardMutedStyle, color: ui.text }}
+            >
+              {downloadingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              Download QR zip by ID
+            </button>
+          ) : null}
+        </div>
         {invitees.length === 0 ? (
           <div className="mt-3">
             <FlowAlert variant="info">No VIP invitees yet. Generate passes above to see them here.</FlowAlert>
@@ -688,10 +873,15 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
               >
                 <div className="min-w-0">
                   <p className="truncate font-semibold" style={{ color: ui.text }}>
+                    {inv.passId ? (
+                      <span className="mr-2 font-mono text-xs font-bold" style={{ color: ui.accent }}>
+                        {inv.passId}
+                      </span>
+                    ) : null}
                     {inv.fullName}
                   </p>
                   <p className="truncate text-xs" style={{ color: ui.textMuted }}>
-                    {inv.email}
+                    {inv.email?.endsWith('@pass.turnout.local') ? 'QR only' : inv.email}
                     {inv.ticketName ? ` · ${inv.ticketName}` : ''}
                     {inv.checkedInAt ? ' · Checked in' : ''}
                   </p>

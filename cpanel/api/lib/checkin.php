@@ -139,6 +139,67 @@ function validate_attendees_for_order(array $normalizedItems, array $attendees, 
   }
 }
 
+/**
+ * Organizer pass list IDs (e.g. TMBCC0001) stored on VIP invitees.
+ */
+function normalize_vip_pass_id(mixed $raw): ?string {
+  $id = strtoupper(trim((string)$raw));
+  $id = preg_replace('/\s+/', '', $id) ?? $id;
+  if ($id === '') return null;
+  if (!preg_match('/^[A-Z0-9][A-Z0-9_-]{1,31}$/', $id)) return null;
+  return $id;
+}
+
+function attendee_pass_id_from_custom(mixed $customFieldsJson): ?string {
+  $custom = decode_attendee_custom_fields($customFieldsJson);
+  if (!is_array($custom)) return null;
+  return normalize_vip_pass_id($custom['passId'] ?? $custom['pass_id'] ?? null);
+}
+
+function is_synthetic_vip_pass_email(string $email): bool {
+  $email = strtolower(trim($email));
+  return (bool)preg_match('/@pass\.turnout\.local$/', $email);
+}
+
+function synthetic_vip_pass_email(string $passId): string {
+  $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '', $passId) ?? '');
+  if ($slug === '') $slug = 'pass' . substr(bin2hex(random_bytes(4)), 0, 8);
+  return $slug . '@pass.turnout.local';
+}
+
+function merge_attendee_custom_fields_json(?string $checkoutJson, array $systemFields): ?string {
+  $stored = [];
+  if ($checkoutJson !== null && $checkoutJson !== '') {
+    $decoded = json_decode($checkoutJson, true);
+    if (is_array($decoded)) $stored = $decoded;
+  }
+  foreach ($systemFields as $key => $value) {
+    $key = trim((string)$key);
+    $value = trim((string)$value);
+    if ($key === '' || $value === '') continue;
+    if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/', $key)) continue;
+    $stored[$key] = mb_substr($value, 0, 80);
+  }
+  if ($stored === []) return null;
+  return json_encode($stored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+}
+
+function event_has_vip_pass_id(PDO $pdo, int $eventId, string $passId): bool {
+  $passId = normalize_vip_pass_id($passId);
+  if ($passId === null) return false;
+  // Match stored passId in custom_fields_json (JSON or plain text).
+  $needle = '"passId":"' . $passId . '"';
+  $stmt = $pdo->prepare(
+    "SELECT id FROM attendees
+     WHERE event_id = ?
+       AND custom_fields_json IS NOT NULL
+       AND custom_fields_json LIKE ?
+     LIMIT 1"
+  );
+  $stmt->execute([$eventId, '%' . $needle . '%']);
+  return (bool)$stmt->fetch();
+}
+
 function attendee_api_shape(array $a, int $eventId): array {
   $shape = [
     'id' => (string)$a['id'],
@@ -154,6 +215,9 @@ function attendee_api_shape(array $a, int $eventId): array {
   ];
   $custom = decode_attendee_custom_fields($a['custom_fields_json'] ?? null);
   if ($custom !== null) $shape['customFields'] = $custom;
+  $passId = attendee_pass_id_from_custom($a['custom_fields_json'] ?? null);
+  if ($passId !== null) $shape['passId'] = $passId;
+  if (isset($a['order_id'])) $shape['orderId'] = (string)$a['order_id'];
   return $shape;
 }
 
@@ -183,6 +247,12 @@ function insert_attendees_for_order(
     }
     validate_attendee_custom_fields($checkoutFields, $a['customFields'] ?? null);
     $customJson = sanitize_attendee_custom_fields($checkoutFields, $a['customFields'] ?? null);
+    $systemFields = [];
+    $passId = normalize_vip_pass_id($a['passId'] ?? null);
+    if ($passId !== null) $systemFields['passId'] = $passId;
+    $passReason = trim((string)($a['passReason'] ?? ''));
+    if ($passReason !== '') $systemFields['passReason'] = mb_substr($passReason, 0, 80);
+    $customJson = merge_attendee_custom_fields_json($customJson, $systemFields);
     $qr = bin2hex(random_bytes(16));
     $attIns->execute([$orderId, $eventId, $ticketId, $fullName, $email, $phone !== '' ? $phone : null, $qr, $customJson]);
     $created++;
