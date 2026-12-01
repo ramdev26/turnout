@@ -2,6 +2,7 @@
 
 /**
  * Event coupon codes — percent or fixed discount on order subtotal (after ticket pricing).
+ * Optional ticket_ids_json limits the discount to selected ticket tiers.
  */
 
 function ensure_event_coupons_table(PDO $pdo): void {
@@ -24,6 +25,7 @@ function ensure_event_coupons_table(PDO $pdo): void {
         starts_at TEXT NULL,
         ends_at TEXT NULL,
         active INTEGER NOT NULL DEFAULT 1,
+        ticket_ids_json TEXT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(event_id, code)
       )'
@@ -43,6 +45,7 @@ function ensure_event_coupons_table(PDO $pdo): void {
         starts_at TIMESTAMP NULL,
         ends_at TIMESTAMP NULL,
         active BOOLEAN NOT NULL DEFAULT TRUE,
+        ticket_ids_json TEXT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(event_id, code)
       )'
@@ -62,6 +65,7 @@ function ensure_event_coupons_table(PDO $pdo): void {
         starts_at DATETIME NULL,
         ends_at DATETIME NULL,
         active TINYINT(1) NOT NULL DEFAULT 1,
+        ticket_ids_json TEXT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
         UNIQUE KEY uniq_event_coupon_code (event_id, code),
@@ -69,6 +73,18 @@ function ensure_event_coupons_table(PDO $pdo): void {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
   }
+
+  // Older installs: add ticket_ids_json if missing.
+  try {
+    if ($driver === 'pgsql') {
+      $pdo->exec('ALTER TABLE event_coupons ADD COLUMN IF NOT EXISTS ticket_ids_json TEXT NULL');
+    } else {
+      $pdo->exec('ALTER TABLE event_coupons ADD COLUMN ticket_ids_json TEXT NULL');
+    }
+  } catch (Throwable $e) {
+    // Column may already exist.
+  }
+
   $checked = true;
 }
 
@@ -101,12 +117,118 @@ function normalize_coupon_code(string $code): string {
   return $code;
 }
 
+/**
+ * @return list<string>|null null/empty means all ticket types
+ */
+function decode_coupon_ticket_ids(mixed $raw): ?array {
+  if ($raw === null || $raw === '') return null;
+  if (is_array($raw)) {
+    $decoded = $raw;
+  } else {
+    $decoded = json_decode((string)$raw, true);
+  }
+  if (!is_array($decoded) || count($decoded) < 1) return null;
+  $ids = [];
+  foreach ($decoded as $id) {
+    $id = trim((string)$id);
+    if ($id === '' || !ctype_digit($id)) continue;
+    $ids[$id] = true;
+  }
+  $list = array_keys($ids);
+  return $list === [] ? null : array_values($list);
+}
+
+/**
+ * Validate + normalize ticketIds from organizer payload for an event.
+ * Empty / null => all tickets (store NULL).
+ *
+ * @return list<string>|null
+ */
+function normalize_coupon_ticket_ids_for_event(PDO $pdo, int $eventId, mixed $raw): ?array {
+  if ($raw === null || $raw === '') return null;
+  if (!is_array($raw)) {
+    json_response(400, [
+      'error' => 'invalid_ticket_ids',
+      'message' => 'Ticket types must be sent as a list of ticket IDs.',
+    ]);
+  }
+  if (count($raw) < 1) return null;
+
+  $wanted = [];
+  foreach ($raw as $id) {
+    $id = trim((string)$id);
+    if ($id === '' || !ctype_digit($id)) {
+      json_response(400, [
+        'error' => 'invalid_ticket_ids',
+        'message' => 'Each ticket type must be a valid ticket ID.',
+      ]);
+    }
+    $wanted[$id] = true;
+  }
+  $ids = array_keys($wanted);
+  if ($ids === []) return null;
+
+  $placeholders = implode(',', array_fill(0, count($ids), '?'));
+  $params = array_map('intval', $ids);
+  $params[] = $eventId;
+  $stmt = $pdo->prepare(
+    "SELECT id FROM tickets WHERE id IN ({$placeholders}) AND event_id = ?"
+  );
+  $stmt->execute($params);
+  $found = [];
+  while ($row = $stmt->fetch()) {
+    $found[(string)$row['id']] = true;
+  }
+  foreach ($ids as $id) {
+    if (!isset($found[$id])) {
+      json_response(400, [
+        'error' => 'invalid_ticket_ids',
+        'message' => 'One or more selected ticket types are not part of this event.',
+      ]);
+    }
+  }
+  return $ids;
+}
+
+function encode_coupon_ticket_ids(?array $ticketIds): ?string {
+  if ($ticketIds === null || count($ticketIds) < 1) return null;
+  return json_encode(array_values($ticketIds), JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * Eligible subtotal for a coupon: full cart, or only matching ticket lines.
+ */
+function coupon_eligible_subtotal_cents(array $coupon, array $normalizedItems, int $fullSubtotalCents): int {
+  $ticketIds = decode_coupon_ticket_ids($coupon['ticket_ids_json'] ?? null);
+  if ($ticketIds === null || $ticketIds === []) {
+    return max(0, $fullSubtotalCents);
+  }
+  $allowed = array_fill_keys($ticketIds, true);
+  $eligible = 0;
+  foreach ($normalizedItems as $it) {
+    if (!is_array($it)) continue;
+    $tid = (string)($it['ticketId'] ?? '');
+    if ($tid === '' || !isset($allowed[$tid])) continue;
+    if (isset($it['lineTotalCents'])) {
+      $eligible += (int)$it['lineTotalCents'];
+      continue;
+    }
+    $qty = (int)($it['quantity'] ?? 0);
+    $unitCents = (int)round(((float)($it['price'] ?? 0)) * 100);
+    if ($qty > 0 && $unitCents > 0) {
+      $eligible += $unitCents * $qty;
+    }
+  }
+  return max(0, $eligible);
+}
+
 function coupon_api_shape(array $row): array {
   $type = strtolower(trim((string)($row['discount_type'] ?? 'percent')));
   $active = !empty($row['active']);
   if ($row['active'] === '0' || $row['active'] === 0 || $row['active'] === false) {
     $active = false;
   }
+  $ticketIds = decode_coupon_ticket_ids($row['ticket_ids_json'] ?? null);
   return [
     'id' => (string)$row['id'],
     'eventId' => (string)$row['event_id'],
@@ -124,6 +246,7 @@ function coupon_api_shape(array $row): array {
     'startsAt' => !empty($row['starts_at']) ? gmdate('c', strtotime((string)$row['starts_at'])) : null,
     'endsAt' => !empty($row['ends_at']) ? gmdate('c', strtotime((string)$row['ends_at'])) : null,
     'active' => $active,
+    'ticketIds' => $ticketIds,
     'createdAt' => !empty($row['created_at']) ? gmdate('c', strtotime((string)$row['created_at'])) : null,
   ];
 }
@@ -213,25 +336,63 @@ function load_valid_coupon_for_checkout(PDO $pdo, int $eventId, string $code, in
 }
 
 /**
- * @return array{subtotalCents:int,discountCents:int,totalCents:int,coupon:?array}
+ * @param list<array<string,mixed>>|null $normalizedItems cart lines from normalize_order_items_from_db
+ * @return array{subtotalCents:int,discountCents:int,totalCents:int,eligibleSubtotalCents:int,coupon:?array}
  */
-function apply_coupon_code_to_subtotal(PDO $pdo, int $eventId, int $subtotalCents, ?string $couponCode): array {
+function apply_coupon_code_to_subtotal(
+  PDO $pdo,
+  int $eventId,
+  int $subtotalCents,
+  ?string $couponCode,
+  ?array $normalizedItems = null
+): array {
   $code = normalize_coupon_code((string)($couponCode ?? ''));
   if ($code === '') {
     return [
       'subtotalCents' => $subtotalCents,
       'discountCents' => 0,
       'totalCents' => $subtotalCents,
+      'eligibleSubtotalCents' => $subtotalCents,
       'coupon' => null,
     ];
   }
 
+  $items = is_array($normalizedItems) ? $normalizedItems : [];
+  // Load with full subtotal first for existence/active/dates/uses.
+  // Min-order and discount use eligible ticket subtotal when ticketIds are set.
   $coupon = load_valid_coupon_for_checkout($pdo, $eventId, $code, $subtotalCents);
-  $discount = compute_coupon_discount_cents($subtotalCents, $coupon);
+  $eligible = coupon_eligible_subtotal_cents($coupon, $items, $subtotalCents);
+
+  $ticketIds = decode_coupon_ticket_ids($coupon['ticket_ids_json'] ?? null);
+  if ($ticketIds !== null && $ticketIds !== [] && $eligible <= 0) {
+    json_response(400, [
+      'error' => 'coupon_ticket_mismatch',
+      'message' => 'This coupon only applies to specific ticket types that are not in your cart.',
+    ]);
+  }
+
+  // Re-check min order against eligible subtotal when the coupon is ticket-scoped.
+  if ($ticketIds !== null && $ticketIds !== []) {
+    $minOrder = $coupon['min_order_cents'] !== null && $coupon['min_order_cents'] !== ''
+      ? (int)$coupon['min_order_cents']
+      : null;
+    if ($minOrder !== null && $minOrder > 0 && $eligible < $minOrder) {
+      json_response(400, [
+        'error' => 'coupon_min_order',
+        'message' => 'Eligible ticket total is below the minimum for this coupon (LKR ' .
+          number_format($minOrder / 100, 2) . ').',
+      ]);
+    }
+  }
+
+  $discount = compute_coupon_discount_cents($eligible, $coupon);
+  if ($discount > $subtotalCents) $discount = $subtotalCents;
+
   return [
     'subtotalCents' => $subtotalCents,
     'discountCents' => $discount,
     'totalCents' => max(0, $subtotalCents - $discount),
+    'eligibleSubtotalCents' => $eligible,
     'coupon' => $coupon,
   ];
 }

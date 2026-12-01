@@ -2830,7 +2830,7 @@ if ($path === '/payhere/initiate' && $method === 'POST') {
   ensure_order_extra_fee_columns($pdo);
   ensure_order_tracked_link_columns($pdo);
   $couponCode = isset($body['couponCode']) ? (string)$body['couponCode'] : '';
-  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode);
+  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode, $normalizedItems);
   $discountCents = (int)$priced['discountCents'];
   $couponRow = $priced['coupon'];
   $feeApplied = apply_event_extra_fee_cents($ev, (int)$priced['totalCents']);
@@ -4674,12 +4674,14 @@ if (preg_match('#^/events/(\\d+)/coupons$#', $path, $m) && $method === 'POST') {
   }
 
   $active = !array_key_exists('active', $body) || !empty($body['active']);
+  $ticketIds = normalize_coupon_ticket_ids_for_event($pdo, $eventId, $body['ticketIds'] ?? null);
+  $ticketIdsJson = encode_coupon_ticket_ids($ticketIds);
 
   try {
     $ins = $pdo->prepare(
       'INSERT INTO event_coupons
-        (event_id, code, discount_type, discount_value_cents, discount_percent, max_uses, min_order_cents, starts_at, ends_at, active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        (event_id, code, discount_type, discount_value_cents, discount_percent, max_uses, min_order_cents, starts_at, ends_at, active, ticket_ids_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $ins->execute([
       $eventId,
@@ -4692,6 +4694,7 @@ if (preg_match('#^/events/(\\d+)/coupons$#', $path, $m) && $method === 'POST') {
       $startsAt,
       $endsAt,
       $active ? 1 : 0,
+      $ticketIdsJson,
     ]);
     $id = (int)$pdo->lastInsertId();
   } catch (Throwable $e) {
@@ -4788,11 +4791,24 @@ if (preg_match('#^/events/(\\d+)/coupons/(\\d+)$#', $path, $m) && $method === 'P
 
   $active = array_key_exists('active', $body) ? (!empty($body['active']) ? 1 : 0) : (int)(bool)$existing['active'];
 
+  if (array_key_exists('ticketIds', $body)) {
+    $ticketIds = normalize_coupon_ticket_ids_for_event($pdo, $eventId, $body['ticketIds']);
+    $ticketIdsJson = encode_coupon_ticket_ids($ticketIds);
+  } else {
+    $ticketIdsJson = $existing['ticket_ids_json'] ?? null;
+    if ($ticketIdsJson !== null && $ticketIdsJson !== '') {
+      // Keep stored JSON as-is when ticketIds not sent.
+      $ticketIdsJson = (string)$ticketIdsJson;
+    } else {
+      $ticketIdsJson = null;
+    }
+  }
+
   try {
     $upd = $pdo->prepare(
       'UPDATE event_coupons
        SET code = ?, discount_type = ?, discount_value_cents = ?, discount_percent = ?,
-           max_uses = ?, min_order_cents = ?, starts_at = ?, ends_at = ?, active = ?
+           max_uses = ?, min_order_cents = ?, starts_at = ?, ends_at = ?, active = ?, ticket_ids_json = ?
        WHERE id = ? AND event_id = ?'
     );
     $upd->execute([
@@ -4805,6 +4821,7 @@ if (preg_match('#^/events/(\\d+)/coupons/(\\d+)$#', $path, $m) && $method === 'P
       $startsAt,
       $endsAt,
       $active,
+      $ticketIdsJson,
       $couponId,
       $eventId,
     ]);
@@ -4851,7 +4868,7 @@ if (preg_match('#^/events/(\\d+)/coupons/apply$#', $path, $m) && $method === 'PO
   $code = (string)($body['code'] ?? $body['couponCode'] ?? '');
   $normalized = normalize_order_items_from_db($pdo, $eventId, $items);
   $subtotalCents = (int)$normalized['totalCents'];
-  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $code);
+  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $code, $normalized['items']);
   $coupon = $priced['coupon'];
   if (!$coupon) {
     json_response(400, ['error' => 'invalid_coupon_code', 'message' => 'Enter a coupon code.']);
@@ -4865,10 +4882,12 @@ if (preg_match('#^/events/(\\d+)/coupons/apply$#', $path, $m) && $method === 'PO
     'discountPercent' => (float)($coupon['discount_percent'] ?? 0),
     'discountValue' => ((int)($coupon['discount_value_cents'] ?? 0)) / 100,
     'subtotal' => $subtotalCents / 100,
+    'eligibleSubtotal' => ((int)($priced['eligibleSubtotalCents'] ?? $subtotalCents)) / 100,
     'discountAmount' => ((int)$priced['discountCents']) / 100,
     'extraFeeAmount' => ((int)$feeApplied['extraFeeCents']) / 100,
     'extraFeeLabel' => (string)$feeApplied['label'],
     'total' => ((int)$feeApplied['totalCents']) / 100,
+    'ticketIds' => decode_coupon_ticket_ids($coupon['ticket_ids_json'] ?? null),
   ]);
 }
 
@@ -5071,7 +5090,7 @@ if ($path === '/orders' && $method === 'POST') {
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
   $couponCode = isset($body['couponCode']) ? (string)$body['couponCode'] : '';
-  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode);
+  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode, $normalizedItems);
   $discountCents = (int)$priced['discountCents'];
   $couponRow = $priced['coupon'];
   $feeApplied = apply_event_extra_fee_cents($ev, (int)$priced['totalCents']);
@@ -5199,7 +5218,7 @@ if ($path === '/orders/bank-transfer' && $method === 'POST') {
   ensure_order_extra_fee_columns($pdo);
   ensure_order_tracked_link_columns($pdo);
   $couponCode = isset($body['couponCode']) ? (string)$body['couponCode'] : '';
-  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode);
+  $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode, $normalizedItems);
   $discountCents = (int)$priced['discountCents'];
   $couponRow = $priced['coupon'];
   $feeApplied = apply_event_extra_fee_cents($ev, (int)$priced['totalCents']);
