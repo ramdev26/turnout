@@ -257,7 +257,7 @@ function organizer_earnings_totals(PDO $pdo, int $organizerId): array {
                 AND " . sql_order_excludes_vip_invite('o') . "
             )
           )
-          AND COALESCE(t.reference, '') <> 'vip_invite'
+          AND COALESCE(t.payhere_reference, '') <> 'vip_invite'
         THEN t.amount_cents
         ELSE 0
       END),0) AS gross_cents,
@@ -272,7 +272,7 @@ function organizer_earnings_totals(PDO $pdo, int $organizerId): array {
                 AND " . sql_order_excludes_vip_invite('o') . "
             )
           )
-          AND COALESCE(t.reference, '') <> 'vip_invite'
+          AND COALESCE(t.payhere_reference, '') <> 'vip_invite'
         THEN t.platform_fee_cents
         ELSE 0
       END),0) AS fee_cents,
@@ -287,7 +287,7 @@ function organizer_earnings_totals(PDO $pdo, int $organizerId): array {
                 AND " . sql_order_excludes_vip_invite('o') . "
             )
           )
-          AND COALESCE(t.reference, '') <> 'vip_invite'
+          AND COALESCE(t.payhere_reference, '') <> 'vip_invite'
         THEN t.organizer_amount_cents
         ELSE 0
       END),0) AS net_cents

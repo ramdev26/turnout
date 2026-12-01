@@ -8255,10 +8255,18 @@ if ($path === '/organizer/dashboard-stats' && $method === 'GET') {
     $totals['checkedInCount'] += (int)($stats['checkedInCount'] ?? 0);
   }
 
+  $earnings = null;
+  try {
+    // Earnings are for the signed-in organizer account; don't fail the whole dashboard if this errors.
+    $earnings = organizer_earnings_api_shape($pdo, $uid);
+  } catch (Throwable $e) {
+    error_log(sprintf('[turnout] dashboard earnings failed uid=%d: %s', $uid, $e->getMessage()));
+  }
+
   json_response(200, [
     'totals' => $totals,
     'byEvent' => $byEvent,
-    'earnings' => organizer_earnings_api_shape($pdo, $uid),
+    'earnings' => $earnings,
   ]);
 }
 
