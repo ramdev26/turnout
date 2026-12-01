@@ -6512,7 +6512,7 @@ if (preg_match('#^/events/(\\d+)/invitees$#', $path, $m) && $method === 'GET') {
 
   $stmt = $pdo->prepare(
     'SELECT a.id, a.order_id, a.ticket_id, a.full_name, a.email, a.phone, a.qr_token, a.checked_in_at, a.created_at,
-            t.name AS ticket_name
+            a.custom_fields_json, t.name AS ticket_name
      FROM attendees a
      INNER JOIN orders o ON o.id = a.order_id
      LEFT JOIN tickets t ON t.id = a.ticket_id
