@@ -1,5 +1,45 @@
 /* Arena Nova — refined Arena duplicate with stronger mobile UX */
 
+.landing-arena-nova {
+  /* Standalone contract aliases (checked without merging Arena/Premium). */
+  --nova-page-bg: var(--landing-page-bg);
+  --nova-page-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg));
+  --nova-surface: var(--landing-surface, #fff);
+  --nova-surface-muted: var(--landing-surface-muted, #f7f7f7);
+  --nova-border: var(--landing-border, #eeeeee);
+  --nova-text: var(--landing-text, #111111);
+  --nova-text-muted: var(--landing-text-muted, #666666);
+  --nova-heading: var(--landing-heading, var(--landing-h1-color, var(--nova-text)));
+  --nova-h1-color: var(--landing-h1-color, var(--landing-heading));
+  --nova-p-color: var(--landing-p-color, var(--landing-text));
+  --nova-accent: var(--landing-accent-readable, var(--landing-accent, var(--showcase-accent, var(--primary))));
+  --nova-on-accent: var(--landing-button-text, var(--landing-on-button, var(--landing-on-primary, #fff)));
+  --nova-button: var(--landing-button, var(--nova-accent));
+  --nova-button-text: var(--landing-button-text, var(--landing-on-button, #fff));
+  --nova-accent-text: var(--landing-accent-text, var(--nova-accent));
+  --nova-accent-chip-bg: var(--landing-accent-chip-bg, var(--nova-surface-muted));
+  --nova-button-radius: var(--landing-button-radius, 0.5rem);
+  --nova-button-outline-color: var(--landing-button-outline-color, transparent);
+  --nova-button-outline-width: var(--landing-button-outline-width, 0);
+  --nova-button-shadow: var(--landing-button-shadow, unset);
+  --nova-font-display: var(--landing-font-display);
+  --nova-h1-font: var(--landing-h1-font, var(--landing-font-display));
+  --nova-button-font: var(--landing-button-font, var(--landing-font-body));
+  --nova-h1-size: var(--landing-h1-size, 1.875rem);
+  --nova-h1-size-mobile: var(--landing-h1-size-mobile, 1.5rem);
+  --nova-h2-size: var(--landing-h2-size, 1.375rem);
+  --nova-h2-size-mobile: var(--landing-h2-size-mobile, 1.15rem);
+  --nova-link: var(--landing-link, var(--landing-accent-text, var(--primary)));
+  --nova-icon: var(--landing-icon, var(--landing-accent-readable, var(--primary)));
+  font-family: var(--landing-font-body);
+}
+
+.landing-arena-nova .landing-type-button,
+.landing-arena-nova .landing-arena-checkout-btn {
+  font-family: var(--nova-button-font, var(--landing-button-font, var(--landing-font-body)));
+}
+
+
 /* —— Bulk offers showcase on ticket cards —— */
 .landing-arena-nova .landing-arena-nova-bulk {
   margin-top: 0.85rem;
@@ -9,9 +49,9 @@
   background:
     linear-gradient(
       135deg,
-      color-mix(in srgb, var(--showcase-accent, #0f766e) 8%, #fff) 0%,
+      color-mix(in srgb, var(--nova-accent, #0f766e) 8%, var(--nova-surface, #fff)) 0%,
       var(--arena-surface) 55%,
-      #fff 100%
+      var(--nova-surface, #fff) 100%
     );
 }
 
@@ -28,7 +68,7 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--showcase-accent, #0f766e);
+  color: var(--nova-accent-text, var(--landing-accent-text, #0f766e));
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-hint {
@@ -65,8 +105,8 @@
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-offer:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--showcase-accent, #0f766e) 45%, var(--arena-border));
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--showcase-accent, #0f766e) 12%, transparent);
+  border-color: color-mix(in srgb, var(--nova-accent, #0f766e) 45%, var(--arena-border));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--nova-accent, #0f766e) 12%, transparent);
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-offer:active:not(:disabled) {
@@ -74,9 +114,9 @@
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-offer.is-selected {
-  border-color: color-mix(in srgb, var(--showcase-accent, #0f766e) 55%, var(--arena-border));
-  background: color-mix(in srgb, var(--showcase-accent, #0f766e) 7%, #fff);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--showcase-accent, #0f766e) 25%, transparent);
+  border-color: color-mix(in srgb, var(--nova-accent, #0f766e) 55%, var(--arena-border));
+  background: color-mix(in srgb, var(--nova-accent, #0f766e) 7%, var(--nova-surface, #fff));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nova-accent, #0f766e) 25%, transparent);
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-offer:disabled {
@@ -97,7 +137,7 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  color: var(--showcase-accent, #0f766e);
+  color: var(--nova-accent-text, var(--landing-accent-text, #0f766e));
   justify-self: end;
 }
 
@@ -106,7 +146,7 @@
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #047857;
+  color: var(--landing-accent-text, #047857);
 }
 
 .landing-arena-nova .landing-arena-nova-bulk-save--muted {
@@ -118,12 +158,12 @@
   margin: 0.55rem 0 0;
   font-size: 0.6875rem;
   font-weight: 700;
-  color: #047857;
+  color: var(--landing-accent-text, #047857);
 }
 
 .landing-arena-nova .landing-arena-nova-summary-save {
   font-weight: 700;
-  color: #047857;
+  color: var(--landing-accent-text, #047857);
 }
 
 @media (min-width: 480px) {
@@ -140,7 +180,7 @@
 
 .landing-arena-nova .landing-arena-header-label {
   font-weight: 700;
-  color: var(--arena-text);
+  color: var(--landing-accent-text, var(--nova-accent-text, var(--arena-accent-text)));
   max-width: none;
   overflow: visible;
   text-overflow: clip;
@@ -157,7 +197,7 @@
   width: 1.75rem;
   height: 1.75rem;
   font-size: 0.7rem;
-  background: color-mix(in srgb, var(--arena-text) 10%, #fff);
+  background: color-mix(in srgb, var(--arena-text) 10%, var(--nova-surface, #fff));
   color: var(--arena-text);
 }
 

@@ -95,7 +95,7 @@ export function EventAccessGate({ event, initialCode = '', onUnlocked }: Props) 
         />
 
         {error ? (
-          <p className="mt-3 text-center text-sm font-medium text-rose-600" role="alert">
+          <p className="mt-3 text-center text-sm font-medium" style={{ color: 'var(--landing-danger)' }} role="alert">
             {error}
           </p>
         ) : null}

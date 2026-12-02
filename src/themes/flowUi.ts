@@ -1,6 +1,13 @@
+/**
+ * Organizer / admin / attendee chrome helpers.
+ * Public landings use resolveLandingDesign --landing-* tokens instead.
+ * Kept on CreateThemeUI (minimal app theme) so chrome stays unchanged.
+ */
 import type { CSSProperties } from 'react';
 import { cn } from '../utils/cn';
 import type { CreateThemeUI } from './eventThemes';
+
+export type { CreateThemeUI };
 
 export function fieldClassFor(ui: CreateThemeUI): string {
   return cn(

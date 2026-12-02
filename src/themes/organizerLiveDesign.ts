@@ -1,26 +1,17 @@
 import { useEffect, useMemo } from 'react';
-import type { LandingDesignValue } from '../components/organizer/LandingCustomizer';
+import type { LandingDesignValue } from './landingDesign.types';
 import type { LandingStyle } from '../types';
 import { loadLandingFont, resolveLandingFont, resolveLandingFontKey } from './landingFonts';
-import { EVENT_THEMES, landingCssVars, type CreateThemeUI, type EventThemeId } from './eventThemes';
+import { EVENT_THEMES, type CreateThemeUI, type EventThemeId } from './eventThemes';
+import { resolveLandingDesign } from './landingTokens';
+
+/** @deprecated Import companionSecondaryColor from './color' instead. */
+export { companionSecondaryColor } from './color';
 
 export function uiIsDark(displayMode: LandingDesignValue['displayMode'], fallbackIsDark: boolean): boolean {
   if (displayMode === 'dark') return true;
   if (displayMode === 'light') return false;
   return fallbackIsDark;
-}
-
-/** Lighter companion for custom primary picks (hex #RRGGBB). */
-export function companionSecondaryColor(primaryHex: string): string {
-  const match = /^#?([0-9a-f]{6})$/i.exec(primaryHex.trim());
-  if (!match) return primaryHex;
-  const n = parseInt(match[1], 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  const mix = (channel: number) => Math.min(255, Math.round(channel + (255 - channel) * 0.35));
-  const out = (mix(r) << 16) | (mix(g) << 8) | mix(b);
-  return `#${out.toString(16).padStart(6, '0')}`;
 }
 
 function optionalFontKey(value: string | undefined) {
@@ -97,13 +88,8 @@ export function landingCustomizationFromDesign(
   };
 }
 
-function buildLiveUi(design: LandingDesignValue, baseUi: CreateThemeUI): CreateThemeUI {
-  const isDark = uiIsDark(design.displayMode, baseUi.isDark);
-  // Keep create/settings chrome on the same tokens as the public landing so
-  // page background and cards never diverge (e.g. black page + white cards).
-  const pageBg = 'var(--landing-page-bg)';
-
-  const style = design.landingStyle;
+/** Derive CreateThemeUI fields from the shared --landing-* vars (no parallel palette). */
+function createThemeUiFromLandingVars(baseUi: CreateThemeUI, isDark: boolean, style: LandingStyle): CreateThemeUI {
   const cardBorder =
     style === 'bold'
       ? 'color-mix(in srgb, var(--primary) 42%, var(--landing-border))'
@@ -111,21 +97,22 @@ function buildLiveUi(design: LandingDesignValue, baseUi: CreateThemeUI): CreateT
 
   return {
     ...baseUi,
-    pageBg,
-    headerBg: 'color-mix(in srgb, var(--landing-page-bg) 62%, var(--landing-surface) 38%)',
-    footerBg: 'color-mix(in srgb, var(--landing-page-bg) 68%, var(--landing-surface) 32%)',
+    pageBg: 'var(--landing-page-bg)',
+    headerBg: 'color-mix(in srgb, var(--landing-page-bg-solid) 62%, var(--landing-surface) 38%)',
+    footerBg: 'color-mix(in srgb, var(--landing-page-bg-solid) 68%, var(--landing-surface) 32%)',
     borderColor: cardBorder,
     cardBg: style === 'glass' ? undefined : 'var(--landing-surface)',
     cardMutedBg: 'var(--landing-surface-muted)',
     fieldBg: 'color-mix(in srgb, var(--landing-surface) 76%, transparent)',
     pillBg: 'color-mix(in srgb, var(--landing-surface) 78%, transparent)',
-    accent: 'var(--primary)',
-    accentHover: 'color-mix(in srgb, var(--primary) 84%, black)',
-    accentSoft: 'color-mix(in srgb, var(--primary) 18%, transparent)',
+    accent: 'var(--landing-button)',
+    accentOn: 'var(--landing-on-button)',
+    accentHover: 'color-mix(in srgb, var(--landing-button) 84%, black)',
+    accentSoft: 'color-mix(in srgb, var(--landing-button) 18%, transparent)',
     text: 'var(--landing-text)',
     textMuted: 'var(--landing-text-muted)',
     textSubtle: 'color-mix(in srgb, var(--landing-text-muted) 70%, var(--landing-text) 30%)',
-    dotActive: 'var(--primary)',
+    dotActive: 'var(--landing-button)',
     dotInactive: 'color-mix(in srgb, var(--landing-text-muted) 45%, transparent)',
     lineDashed: 'color-mix(in srgb, var(--landing-border) 72%, transparent)',
     bannerFrame: baseUi.bannerFrame,
@@ -175,12 +162,15 @@ export function useOrganizerLiveDesign(design: LandingDesignValue, themeId: Even
     design.buttonFontFamily,
   ]);
 
-  const landingVars = useMemo(
-    () => landingCssVars(landingCustomizationFromDesign(design, themeId)),
+  const resolved = useMemo(
+    () => resolveLandingDesign(landingCustomizationFromDesign(design, themeId), design.templateId),
     [design, themeId]
   );
 
-  const ui = useMemo(() => buildLiveUi(design, baseUi), [design, baseUi]);
+  const ui = useMemo(
+    () => createThemeUiFromLandingVars(baseUi, resolved.isDark, design.landingStyle),
+    [baseUi, resolved.isDark, design.landingStyle]
+  );
   const fonts = useMemo(() => resolveLandingFont(design.fontFamily), [design.fontFamily]);
   const panelClass = useMemo(() => organizerPanelClassName(design.landingStyle), [design.landingStyle]);
   const cardStyle = useMemo(() => organizerCardStyle(ui, design.landingStyle), [ui, design.landingStyle]);
@@ -191,11 +181,12 @@ export function useOrganizerLiveDesign(design: LandingDesignValue, themeId: Even
 
   return {
     ui,
-    landingVars,
+    landingVars: resolved.cssVars,
     titleFont: fonts.display,
     bodyFont: fonts.body,
     panelClass,
     cardStyle,
     cardMutedStyle,
+    design: resolved,
   };
 }

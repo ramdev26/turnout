@@ -242,6 +242,7 @@ export type AttendeeProfile = {
   bio?: string | null;
 };
 
+/** Active theme id. Stored JSON may still contain neo-green/midnight/sunset until migrated. */
 export type EventThemeId = 'minimal' | 'neo-green' | 'midnight' | 'sunset';
 
 /** Landing page display mode (Apple-style "Display" control) */

@@ -314,7 +314,7 @@ select optgroup {
 .event-policy-editor a,
 .event-policy-content a {
   text-decoration: underline;
-  color: var(--landing-accent-readable, var(--primary, #c0ff72));
+  color: var(--landing-accent-text, var(--landing-accent-readable, var(--primary, #c0ff72)));
 }
 
 
