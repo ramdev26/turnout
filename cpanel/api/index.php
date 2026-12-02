@@ -5503,6 +5503,61 @@ if (preg_match('#^/orders/(\\d+)/reject-bank-transfer$#', $path, $m) && $method 
   json_response(200, ['ok' => true, 'orderId' => (string)$orderId, 'status' => 'failed']);
 }
 
+/** Organizer: mint a fresh shareable ticket link for WhatsApp / manual send. */
+if (preg_match('#^/orders/(\\d+)/ticket-link$#', $path, $m) && $method === 'GET') {
+  $orderId = (int)$m[1];
+  $uid = require_organizer_user_id();
+  $pdo = db();
+  $passParam = (int)($_GET['pass'] ?? 0);
+
+  $stmt = $pdo->prepare('SELECT id, event_id, status FROM orders WHERE id = ? LIMIT 1');
+  $stmt->execute([$orderId]);
+  $row = $stmt->fetch();
+  if (!$row) {
+    json_response(404, ['error' => 'order_not_found']);
+  }
+
+  $ev = load_event_row_or_404($pdo, (int)$row['event_id']);
+  deny_unless_event_row_access($pdo, $ev, $uid, 'viewer');
+
+  if ((string)($row['status'] ?? '') !== 'paid') {
+    json_response(400, [
+      'error' => 'order_not_paid',
+      'message' => 'Ticket links are available after the order is paid or confirmed.',
+    ]);
+  }
+
+  $attendeeIds = null;
+  if ($passParam > 0) {
+    $passStmt = $pdo->prepare('SELECT id FROM attendees WHERE id = ? AND order_id = ? LIMIT 1');
+    $passStmt->execute([$passParam, $orderId]);
+    if (!$passStmt->fetch()) {
+      json_response(404, [
+        'error' => 'pass_not_found',
+        'message' => 'That pass is not on this order.',
+      ]);
+    }
+    $attendeeIds = [$passParam];
+  }
+
+  $url = mail_order_success_url($orderId, null, $attendeeIds);
+  $shortUrl = mail_order_short_ticket_url($orderId);
+  if ($url === '') {
+    json_response(500, [
+      'error' => 'ticket_link_failed',
+      'message' => 'Could not create a shareable ticket link.',
+    ]);
+  }
+
+  json_response(200, [
+    'ok' => true,
+    'url' => $url,
+    'shortUrl' => $shortUrl !== '' ? $shortUrl : $url,
+    'orderId' => (string)$orderId,
+    'attendeeId' => $passParam > 0 ? (string)$passParam : null,
+  ]);
+}
+
 if (preg_match('#^/events/(\\d+)/bank-transfer-orders$#', $path, $m) && $method === 'GET') {
   $eventId = (int)$m[1];
   $uid = require_organizer_user_id();
