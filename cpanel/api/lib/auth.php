@@ -514,7 +514,9 @@ function issue_order_access_token(int $orderId, ?int $attendeeId = null, ?array 
 
   $now = time();
 
-  $payload = ['oid' => $orderId, 'exp' => $now + (60 * 60 * 24 * 14)];
+  // Keep email/SMS ticket links valid through the event window (was 14 days and
+  // expired for buyers who opened confirmation mail a couple weeks later).
+  $payload = ['oid' => $orderId, 'exp' => $now + (60 * 60 * 24 * 120)];
 
   if ($attendeeId !== null && $attendeeId > 0) {
 

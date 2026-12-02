@@ -135,12 +135,12 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
       } as ApiError;
     }
 
+    const apiMessage = typeof data?.message === 'string' ? data.message.trim() : '';
+    const apiError = typeof data?.error === 'string' ? data.error.trim() : '';
+    // Never surface raw JSON bodies as the user-facing message (e.g. {"error":"forbidden"}).
     const fallback: ApiError = {
-      error: (data?.error as string) || (data?.message as string) || `request_failed_${res.status}`,
-      message:
-        (data?.message as string) ||
-        (text && !/^\s*</.test(text) ? text.slice(0, 240) : `Request failed (HTTP ${res.status}).`),
-      ...(data || {}),
+      error: apiError || apiMessage || `request_failed_${res.status}`,
+      message: apiMessage || '',
     };
     throw fallback;
   }
