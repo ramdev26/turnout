@@ -205,10 +205,7 @@ export const Success: React.FC = () => {
         const err = error as { error?: string; message?: string };
         if (err?.error === 'forbidden' || err?.error === 'missing_token') {
           setLoadError(
-            formatApiError(
-              error,
-              'This confirmation link is invalid or expired. Open the link from your SMS or email.'
-            )
+            'This confirmation link is invalid or expired. Open the latest link from your SMS or email.'
           );
         } else if (err?.error === 'order_not_found') {
           setLoadError('We could not find an order with that number.');
@@ -332,7 +329,12 @@ export const Success: React.FC = () => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 36;
-    const eventDate = format(new Date(event.date), 'PPPP p');
+    let eventDate = event.date || 'Date to be announced';
+    try {
+      eventDate = format(new Date(event.date), 'PPPP p');
+    } catch {
+      // Keep raw date string when parsing fails.
+    }
     const template = (event.customization?.ticketPdfTemplateId || 'classic') as TicketPdfTemplate;
     const theme = resolvePassTheme(event, attendee.ticketName);
     const primaryRgb = hexToRgb(theme.primary, [13, 88, 91]);
@@ -407,7 +409,8 @@ export const Success: React.FC = () => {
     doc.setFont('courier', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(darkText[0], darkText[1], darkText[2]);
-    doc.text(attendee.qrToken, margin + 18, panelTop + 45, { maxWidth: 280 });
+    const entryCode = (attendee.qrToken || '').trim() || `order:${order.id}:pass:${attendee.id}`;
+    doc.text(entryCode, margin + 18, panelTop + 45, { maxWidth: 280 });
 
     const qrCanvas = document.getElementById(`ticket-qr-${attendee.id}`) as HTMLCanvasElement | null;
     if (qrCanvas) {
@@ -676,10 +679,10 @@ export const Success: React.FC = () => {
                 </div>
               </div>
 
-              {!isHolderView && order.tickets.length > 0 ? (
+              {!isHolderView && (order.tickets?.length ?? 0) > 0 ? (
                 <div className="confirm-section">
                   <p className="confirm-section-label">Order summary</p>
-                  {order.tickets.map((t, i) => {
+                  {(order.tickets || []).map((t, i) => {
                     const lineTheme = resolvePassTheme(event, t.name);
                     return (
                     <div key={`${t.name}-${i}`} className="confirm-line-item">
@@ -716,8 +719,9 @@ export const Success: React.FC = () => {
                   Mixed ticket types: solo-room QRs use the event color; Both Rooms QRs are gold.
                 </p>
               ) : null}
-              {order.attendees.map((a) => {
+              {(order.attendees || []).map((a) => {
                 const ticketTheme = resolvePassTheme(event, a.ticketName);
+                const qrValue = (a.qrToken || '').trim() || `order:${order.id}:pass:${a.id}`;
                 return (
                 <div key={a.id} className="confirm-pass">
                   {a.ticketName ? (
@@ -734,7 +738,7 @@ export const Success: React.FC = () => {
                   >
                     <QRCodeCanvas
                       id={`ticket-qr-${a.id}`}
-                      value={a.qrToken}
+                      value={qrValue}
                       size={168}
                       bgColor="#ffffff"
                       fgColor={ticketTheme.qrFg}

@@ -1341,12 +1341,39 @@ if ($path === '/cron/event-reminders' && ($method === 'GET' || $method === 'POST
 
 /** Short ticket link from SMS: /t/{code} or /api/t/{code} → full order success URL */
 if (preg_match('#^/t/([A-Za-z0-9]+)$#', $path, $shortMatch) && $method === 'GET') {
+  $wantsHtml = str_contains(strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? '')), 'text/html');
+  $ticketLinkHtmlError = static function (int $status, string $title, string $message) use ($wantsHtml): void {
+    if (!$wantsHtml) {
+      json_response($status, [
+        'error' => $status === 503 ? 'db_unavailable' : 'invalid_ticket_link',
+        'message' => $message,
+      ]);
+    }
+    http_response_code($status);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store, max-age=0');
+    $safeTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+    $safeMessage = htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"/>'
+      . '<meta name="viewport" content="width=device-width, initial-scale=1"/>'
+      . '<title>' . $safeTitle . '</title>'
+      . '<style>body{margin:0;font-family:system-ui,sans-serif;background:#0b1f1c;color:#f3ffe4;'
+      . 'display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}'
+      . '.card{max-width:420px;background:#12352f;border:1px solid rgba(184,242,90,.25);border-radius:16px;padding:28px}'
+      . 'h1{font-size:1.35rem;margin:0 0 10px}p{margin:0;line-height:1.5;color:#cfe3d8}a{color:#b8f25a}</style>'
+      . '</head><body><div class="card"><h1>' . $safeTitle . '</h1><p>' . $safeMessage . '</p>'
+      . '<p style="margin-top:14px">Open the latest link from your confirmation SMS or email, '
+      . 'or contact the event organizer for a new ticket link.</p></div></body></html>';
+    exit;
+  };
+
   $orderId = parse_order_short_code($shortMatch[1]);
   if ($orderId === null) {
-    json_response(404, [
-      'error' => 'invalid_ticket_link',
-      'message' => 'This ticket link is invalid or has expired.',
-    ]);
+    $ticketLinkHtmlError(
+      404,
+      'Ticket link unavailable',
+      'This ticket link is invalid or has expired.'
+    );
   }
   // Confirm the order still exists before minting a long-lived access token.
   try {
@@ -1354,18 +1381,27 @@ if (preg_match('#^/t/([A-Za-z0-9]+)$#', $path, $shortMatch) && $method === 'GET'
     $chk = $pdo->prepare('SELECT id FROM orders WHERE id = ? LIMIT 1');
     $chk->execute([$orderId]);
     if (!$chk->fetch()) {
-      json_response(404, [
-        'error' => 'order_not_found',
-        'message' => 'This ticket link is invalid or has expired.',
-      ]);
+      $ticketLinkHtmlError(
+        404,
+        'Ticket link unavailable',
+        'This ticket link is invalid or has expired.'
+      );
     }
   } catch (Throwable $e) {
-    json_response(503, ['error' => 'db_unavailable']);
+    $ticketLinkHtmlError(
+      503,
+      'Temporarily unavailable',
+      'We could not open your tickets right now. Please try again in a moment.'
+    );
   }
 
   $dest = mail_order_success_url($orderId);
   if ($dest === '') {
-    json_response(500, ['error' => 'link_unavailable']);
+    $ticketLinkHtmlError(
+      500,
+      'Ticket link unavailable',
+      'We could not build your ticket page link. Please use the link from your email.'
+    );
   }
   header('Cache-Control: no-store, max-age=0');
   header('Location: ' . $dest, true, 302);
@@ -5467,6 +5503,61 @@ if (preg_match('#^/orders/(\\d+)/reject-bank-transfer$#', $path, $m) && $method 
   json_response(200, ['ok' => true, 'orderId' => (string)$orderId, 'status' => 'failed']);
 }
 
+/** Organizer: mint a fresh shareable ticket link for WhatsApp / manual send. */
+if (preg_match('#^/orders/(\\d+)/ticket-link$#', $path, $m) && $method === 'GET') {
+  $orderId = (int)$m[1];
+  $uid = require_organizer_user_id();
+  $pdo = db();
+  $passParam = (int)($_GET['pass'] ?? 0);
+
+  $stmt = $pdo->prepare('SELECT id, event_id, status FROM orders WHERE id = ? LIMIT 1');
+  $stmt->execute([$orderId]);
+  $row = $stmt->fetch();
+  if (!$row) {
+    json_response(404, ['error' => 'order_not_found']);
+  }
+
+  $ev = load_event_row_or_404($pdo, (int)$row['event_id']);
+  deny_unless_event_row_access($pdo, $ev, $uid, 'viewer');
+
+  if ((string)($row['status'] ?? '') !== 'paid') {
+    json_response(400, [
+      'error' => 'order_not_paid',
+      'message' => 'Ticket links are available after the order is paid or confirmed.',
+    ]);
+  }
+
+  $attendeeIds = null;
+  if ($passParam > 0) {
+    $passStmt = $pdo->prepare('SELECT id FROM attendees WHERE id = ? AND order_id = ? LIMIT 1');
+    $passStmt->execute([$passParam, $orderId]);
+    if (!$passStmt->fetch()) {
+      json_response(404, [
+        'error' => 'pass_not_found',
+        'message' => 'That pass is not on this order.',
+      ]);
+    }
+    $attendeeIds = [$passParam];
+  }
+
+  $url = mail_order_success_url($orderId, null, $attendeeIds);
+  $shortUrl = mail_order_short_ticket_url($orderId);
+  if ($url === '') {
+    json_response(500, [
+      'error' => 'ticket_link_failed',
+      'message' => 'Could not create a shareable ticket link.',
+    ]);
+  }
+
+  json_response(200, [
+    'ok' => true,
+    'url' => $url,
+    'shortUrl' => $shortUrl !== '' ? $shortUrl : $url,
+    'orderId' => (string)$orderId,
+    'attendeeId' => $passParam > 0 ? (string)$passParam : null,
+  ]);
+}
+
 if (preg_match('#^/events/(\\d+)/bank-transfer-orders$#', $path, $m) && $method === 'GET') {
   $eventId = (int)$m[1];
   $uid = require_organizer_user_id();
@@ -5541,7 +5632,12 @@ if (preg_match('#^/orders/(\\d+)$#', $path, $m) && $method === 'GET') {
   $isOrganizerAccess = ($uid !== null) && user_can_access_event($pdo, (int)$row['event_id'], $uid, 'viewer');
   $tokenPayload = $accessToken !== '' ? order_access_token_payload($accessToken, $orderId) : null;
   $hasAccessToken = $tokenPayload !== null;
-  if (!$isBuyer && !$isOrganizerAccess && !$hasAccessToken) json_response(403, ['error' => 'forbidden']);
+  if (!$isBuyer && !$isOrganizerAccess && !$hasAccessToken) {
+    json_response(403, [
+      'error' => 'forbidden',
+      'message' => 'This confirmation link is invalid or expired. Open the latest link from your SMS or email.',
+    ]);
+  }
 
   if ($hasAccessToken && (string)$row['status'] === 'pending') {
     $pm = trim((string)($row['payment_method'] ?? ''));

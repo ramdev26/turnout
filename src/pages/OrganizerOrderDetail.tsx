@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
+  Copy,
   ExternalLink,
   Landmark,
   Loader2,
@@ -81,6 +82,7 @@ export const OrganizerOrderDetail: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+  const [linkBusyKey, setLinkBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
@@ -107,6 +109,31 @@ export const OrganizerOrderDetail: React.FC = () => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
+
+  const copyTicketLink = async (passId?: string) => {
+    if (!orderId) return;
+    const busyKey = passId || 'order';
+    setLinkBusyKey(busyKey);
+    setError(null);
+    try {
+      const qs = passId ? `?pass=${encodeURIComponent(passId)}` : '';
+      const res = await api.get<{ url?: string; shortUrl?: string }>(`/api/orders/${orderId}/ticket-link${qs}`);
+      const link = (res.shortUrl || res.url || '').trim();
+      if (!link) {
+        throw { error: 'ticket_link_failed', message: 'Could not create a shareable ticket link.' };
+      }
+      await navigator.clipboard.writeText(link);
+      setFeedback(
+        passId
+          ? 'Pass link copied — paste it into WhatsApp or SMS for that guest.'
+          : 'Ticket link copied — paste it into WhatsApp or SMS for the buyer.'
+      );
+    } catch (e: unknown) {
+      setError(formatApiError(e, 'Could not copy ticket link'));
+    } finally {
+      setLinkBusyKey(null);
+    }
+  };
 
   const confirmBankTransfer = async () => {
     if (!orderId) return;
@@ -224,6 +251,22 @@ export const OrganizerOrderDetail: React.FC = () => {
                       Discount {formatLKR(order.discountAmount)}
                       {order.couponCode ? ` · ${order.couponCode}` : ''}
                     </p>
+                  ) : null}
+                  {order.status === 'paid' ? (
+                    <button
+                      type="button"
+                      disabled={linkBusyKey === 'order'}
+                      onClick={() => void copyTicketLink()}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold disabled:opacity-60"
+                      style={{ borderColor: ui.borderColor, color: ui.text }}
+                    >
+                      {linkBusyKey === 'order' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      Copy ticket link
+                    </button>
                   ) : null}
                 </div>
               </div>
@@ -387,16 +430,34 @@ export const OrganizerOrderDetail: React.FC = () => {
                           {a.ticketName || 'Ticket'} · {a.email}
                         </p>
                       </div>
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
-                        style={
-                          a.checkedInAt
-                            ? { background: 'rgba(16, 185, 129, 0.14)', color: '#059669' }
-                            : { background: 'rgba(0,0,0,0.06)', color: '#737373' }
-                        }
-                      >
-                        {a.checkedInAt ? 'Checked in' : 'Not checked in'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {order.status === 'paid' ? (
+                          <button
+                            type="button"
+                            disabled={linkBusyKey === a.id}
+                            onClick={() => void copyTicketLink(a.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-60"
+                            style={{ borderColor: ui.borderColor, color: ui.text }}
+                          >
+                            {linkBusyKey === a.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            Copy pass link
+                          </button>
+                        ) : null}
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+                          style={
+                            a.checkedInAt
+                              ? { background: 'rgba(16, 185, 129, 0.14)', color: '#059669' }
+                              : { background: 'rgba(0,0,0,0.06)', color: '#737373' }
+                          }
+                        >
+                          {a.checkedInAt ? 'Checked in' : 'Not checked in'}
+                        </span>
+                      </div>
                     </li>
                   ))}
                 </ul>
