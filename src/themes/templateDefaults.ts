@@ -1,16 +1,8 @@
 import type { LandingDisplayMode, LandingStyle } from '../types';
+import type { LayoutTemplateId } from '../templates/templates';
 import type { LandingFontKey } from './landingFonts';
 
-/** Layout templates that ship with curated design defaults. */
-export type LayoutTemplateId =
-  | 'template-2'
-  | 'template-5'
-  | 'template-6'
-  | 'template-7'
-  | 'template-8'
-  | 'template-10'
-  | 'template-11'
-  | 'template-12';
+export type { LayoutTemplateId };
 
 export type TemplateDesignDefaults = {
   templateId: LayoutTemplateId;
@@ -24,6 +16,7 @@ export type TemplateDesignDefaults = {
 /**
  * Each landing template owns its own baseline look.
  * Category chips never override these — organizers change them in Customize design.
+ * Template ID membership lives in templates.tsx (LAYOUT_TEMPLATE_IDS).
  */
 export const TEMPLATE_DESIGN_DEFAULTS: Record<LayoutTemplateId, TemplateDesignDefaults> = {
   'template-2': {
@@ -92,21 +85,10 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<LayoutTemplateId, TemplateDesignDe
   },
 };
 
-export function isLayoutTemplateId(id: string | undefined | null): id is LayoutTemplateId {
-  return (
-    id === 'template-2' ||
-    id === 'template-5' ||
-    id === 'template-6' ||
-    id === 'template-10' ||
-    id === 'template-7' ||
-    id === 'template-8' ||
-    id === 'template-11' ||
-    id === 'template-12'
-  );
-}
-
 export function resolveTemplateDesignDefaults(id?: string | null): TemplateDesignDefaults {
-  if (isLayoutTemplateId(id)) return TEMPLATE_DESIGN_DEFAULTS[id];
+  if (id && Object.prototype.hasOwnProperty.call(TEMPLATE_DESIGN_DEFAULTS, id)) {
+    return TEMPLATE_DESIGN_DEFAULTS[id as LayoutTemplateId];
+  }
   // Legacy layout ids map to Showcase
   if (id === 'template-1' || id === 'template-3' || id === 'template-4') {
     return TEMPLATE_DESIGN_DEFAULTS['template-2'];

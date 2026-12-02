@@ -1,17 +1,33 @@
 /* Pulse — dark club-poster landing (black / neon pink) */
 
 .landing-pulse {
-  --pulse-bg: #000000;
-  --pulse-ink: #ffffff;
-  --pulse-muted: #8c8c8c;
-  --pulse-line: #2a2a2a;
-  --pulse-line-strong: #3a3a3a;
-  --pulse-accent: var(--landing-button, var(--landing-accent-readable, var(--primary, #ff2d8f)));
-  --pulse-accent-ink: #000000;
-  --pulse-card-border: #2f2f2f;
-  --pulse-highlight: color-mix(in srgb, var(--pulse-accent) 16%, #0a0a0a);
-  --pulse-font-display: var(--landing-font-display, "Archivo", ui-sans-serif, system-ui, sans-serif);
-  --pulse-font-body: var(--landing-font-body, "Archivo", ui-sans-serif, system-ui, sans-serif);
+  --pulse-bg: var(--landing-page-bg, #000000);
+  --pulse-surface: var(--landing-surface, #0a0a0a);
+  --pulse-surface-muted: var(--landing-surface-muted, #141414);
+  --pulse-ink: var(--landing-text, #ffffff);
+  --pulse-heading: var(--landing-h1-color, var(--landing-heading, var(--landing-text, #ffffff)));
+  --pulse-muted: var(--landing-text-muted, #8c8c8c);
+  --pulse-line: var(--landing-border, #2a2a2a);
+  --pulse-line-strong: color-mix(in srgb, var(--landing-border, #2a2a2a) 70%, var(--landing-text, #fff));
+  --pulse-accent: var(--landing-button, var(--landing-accent-readable, var(--landing-accent, var(--primary, #ff2d8f))));
+  --pulse-accent-ink: var(--landing-button-text, var(--landing-on-button, #000000));
+  --pulse-accent-text: var(--landing-accent-text, var(--landing-accent-readable, var(--pulse-accent)));
+  --pulse-accent-chip-bg: var(--landing-accent-chip-bg);
+  --pulse-card-border: var(--landing-border, #2f2f2f);
+  --pulse-highlight: var(--landing-accent-chip-bg, color-mix(in srgb, var(--pulse-accent) 16%, var(--landing-surface, #0a0a0a)));
+  --pulse-link: var(--landing-link, var(--pulse-accent));
+  --pulse-icon: var(--landing-icon, var(--pulse-accent));
+  --pulse-font-display: var(--landing-h1-font, var(--landing-font-display, "Archivo", ui-sans-serif, system-ui, sans-serif));
+  --pulse-font-body: var(--landing-body-font, var(--landing-p-font, var(--landing-font-body, "Archivo", ui-sans-serif, system-ui, sans-serif)));
+  --pulse-button-font: var(--landing-button-font, var(--pulse-font-display));
+  --pulse-p-color: var(--landing-p-color, var(--landing-text));
+  /* Contract refs so dock type controls affect Pulse */
+  --pulse-h1-size: var(--landing-h1-size, 2.5rem);
+  --pulse-h1-size-mobile: var(--landing-h1-size-mobile, 1.75rem);
+  --pulse-h2-size: var(--landing-h2-size, 1.25rem);
+  --pulse-h2-size-mobile: var(--landing-h2-size-mobile, 1.1rem);
+  --pulse-body-size: var(--landing-body-size, 1rem);
+  --pulse-body-size-mobile: var(--landing-body-size-mobile, 0.9375rem);
   /* Poster look: square CTAs (override global landing-type-button radius). */
   --landing-button-radius: 0;
   --landing-radius: 0;
@@ -32,7 +48,7 @@
 }
 
 .landing-page:has(.landing-pulse) {
-  background: #000000 !important;
+  background: var(--landing-page-bg, #000000) !important;
 }
 
 .pulse-shell {
@@ -80,7 +96,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
   line-height: 1.35;
 }
 
@@ -91,14 +107,14 @@
   justify-content: flex-end;
   gap: 0.35rem;
   /* Pulse page: Access Club Ctrl uses Club Ctrl red */
-  color: #e8342a;
+  color: var(--landing-accent-text, var(--landing-accent-readable, #e8342a));
   text-decoration: none;
 }
 
 /* Ctrl page: Access Take My Bass uses Take My Bass pink */
 .landing-pulse--ctrl .pulse-eyebrow.pulse-eyebrow-link,
 .landing-pulse--ctrl .pulse-eyebrow-link {
-  color: #ff2d8f;
+  color: var(--landing-accent-text, var(--landing-accent-readable, #ff2d8f));
 }
 
 a.pulse-eyebrow-link:hover {
@@ -136,7 +152,7 @@ a.pulse-eyebrow-link:hover {
   max-width: 26rem;
   margin: 0 auto;
   border: 1px solid var(--pulse-line);
-  background: #050505;
+  background: var(--landing-surface, #050505);
   line-height: 0;
   overflow: hidden;
 }
@@ -209,15 +225,21 @@ a.pulse-eyebrow-link:hover {
   margin: 0;
   font-family: var(--pulse-font-display);
   font-weight: 800;
-  font-size: clamp(2.4rem, 5.6vw, 4.4rem);
+  font-size: var(--landing-h1-size, clamp(2.4rem, 5.6vw, 4.4rem));
   line-height: 0.88;
   letter-spacing: -0.045em;
   text-transform: uppercase;
-  color: var(--pulse-ink);
+  color: var(--pulse-heading, var(--pulse-ink));
+}
+
+@media (max-width: 767px) {
+  .pulse-headline {
+    font-size: var(--landing-h1-size-mobile, var(--landing-h1-size, clamp(2.4rem, 5.6vw, 4.4rem)));
+  }
 }
 
 .pulse-headline-accent {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-tagline {
@@ -329,7 +351,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-venue-value {
@@ -381,7 +403,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-story-title {
@@ -400,7 +422,7 @@ a.pulse-eyebrow-link:hover {
   max-width: 40rem;
   font-size: clamp(0.95rem, 2.2vw, 1.1rem);
   line-height: 1.55;
-  color: color-mix(in srgb, var(--pulse-ink) 78%, #888);
+  color: color-mix(in srgb, var(--pulse-ink) 78%, var(--pulse-muted));
 }
 
 /* ── Night runs ── */
@@ -465,7 +487,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 800;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-beat-label {
@@ -517,7 +539,7 @@ a.pulse-eyebrow-link:hover {
   min-height: 100%;
   padding: 1.35rem 1.3rem 1.2rem;
   border: 1px solid var(--pulse-card-border);
-  background: #000000;
+  background: var(--pulse-bg, #000000);
 }
 
 .pulse-rooms--single .pulse-room {
@@ -525,8 +547,8 @@ a.pulse-eyebrow-link:hover {
 }
 
 .pulse-room--accent {
-  border-color: color-mix(in srgb, var(--pulse-accent) 55%, #2a2a2a);
-  background: color-mix(in srgb, var(--pulse-accent) 7%, #000);
+  border-color: color-mix(in srgb, var(--pulse-accent) 55%, var(--pulse-line));
+  background: color-mix(in srgb, var(--pulse-accent) 7%, var(--landing-page-bg-solid, var(--pulse-bg)));
 }
 
 .pulse-room-kicker {
@@ -535,7 +557,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-room-title {
@@ -550,7 +572,7 @@ a.pulse-eyebrow-link:hover {
 }
 
 .pulse-room--accent .pulse-room-title {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-room-body {
@@ -558,7 +580,7 @@ a.pulse-eyebrow-link:hover {
   max-width: 42rem;
   font-size: 0.92rem;
   line-height: 1.55;
-  color: color-mix(in srgb, var(--pulse-ink) 78%, #888);
+  color: color-mix(in srgb, var(--pulse-ink) 78%, var(--pulse-muted));
   flex: 1;
 }
 
@@ -574,7 +596,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--pulse-ink) 70%, #777);
+  color: color-mix(in srgb, var(--pulse-ink) 70%, var(--pulse-muted));
   word-spacing: 0.65rem;
 }
 
@@ -591,7 +613,7 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-safe-title {
@@ -634,7 +656,7 @@ a.pulse-eyebrow-link:hover {
   border: 1px solid var(--pulse-line);
   font-size: 0.84rem;
   line-height: 1.45;
-  color: color-mix(in srgb, var(--pulse-ink) 82%, #888);
+  color: color-mix(in srgb, var(--pulse-ink) 82%, var(--pulse-muted));
 }
 
 .pulse-safe-num {
@@ -643,7 +665,7 @@ a.pulse-eyebrow-link:hover {
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 /* ── Closing band ── */
@@ -793,8 +815,8 @@ a.pulse-eyebrow-link:hover {
   display: inline-block;
   flex: 0 0 auto;
   padding: 0.22rem 0.48rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--landing-surface, #ffffff);
+  color: var(--landing-text, #000000);
   font-family: var(--pulse-font-display);
   font-size: 0.58rem;
   font-weight: 800;
@@ -809,7 +831,7 @@ a.pulse-eyebrow-link:hover {
 }
 
 .pulse-row--featured .pulse-row-name {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-row--featured td {
@@ -842,7 +864,7 @@ a.pulse-eyebrow-link:hover {
 
 .pulse-price-btn:hover .pulse-price,
 .pulse-price-btn:focus-visible .pulse-price {
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-price-select {
@@ -865,7 +887,7 @@ a.pulse-eyebrow-link:hover {
   height: 2rem;
   border: 1px solid var(--pulse-line-strong);
   border-radius: 0;
-  background: #000;
+  background: var(--pulse-bg, #000);
   color: var(--pulse-ink);
   font-size: 1.05rem;
   line-height: 1;
@@ -875,7 +897,7 @@ a.pulse-eyebrow-link:hover {
 
 .pulse-qty button:hover:not(:disabled) {
   border-color: var(--pulse-accent);
-  color: var(--pulse-accent);
+  color: var(--pulse-accent-text);
 }
 
 .pulse-qty button:disabled {
@@ -992,14 +1014,14 @@ a.pulse-eyebrow-link:hover {
   padding: 0.85rem 1.45rem;
   background: var(--pulse-accent);
   color: var(--pulse-accent-ink);
-  font-family: var(--pulse-font-display);
+  font-family: var(--pulse-button-font, var(--landing-button-font, var(--pulse-font-display)));
   font-size: 0.95rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
   transition: filter 0.15s ease, transform 0.15s ease;
-  box-shadow: none;
+  box-shadow: var(--landing-button-shadow, none);
 }
 
 .pulse-cta:hover:not(:disabled) {
@@ -1166,7 +1188,7 @@ a.pulse-eyebrow-link:hover {
     width: 100%;
     margin-bottom: 0.75rem;
     border: 1px solid var(--pulse-line);
-    background: #050505;
+    background: var(--landing-surface, #050505);
     outline: none;
   }
 
@@ -1326,22 +1348,12 @@ a.pulse-eyebrow-link:hover {
 
 /* ── Pulse checkout: colors only (same layout/style as default checkout) ── */
 .landing-pulse-checkout {
-  --landing-page-bg: #000000;
-  --landing-surface: #0a0a0a;
-  --landing-surface-muted: #141414;
-  --landing-text: #ffffff;
-  --landing-text-muted: #8c8c8c;
-  --landing-border: #2a2a2a;
-  --landing-heading: #ffffff;
-  --landing-button: var(--landing-accent-readable, var(--primary, #ff2d8f));
-  --landing-button-text: #000000;
-  --landing-on-button: #000000;
-  --landing-accent-readable: var(--primary, #ff2d8f);
+  /* Prefer organizer/resolver tokens; dark canvas fallbacks only. */
   --landing-button-radius: 0;
   --landing-radius: 0;
   --landing-shadow-hover: 0 10px 30px rgba(0, 0, 0, 0.45);
-  background: var(--landing-page-bg);
-  color: var(--landing-text);
+  background: var(--landing-page-bg, #000000);
+  color: var(--landing-text, #ffffff);
 }
 
 .landing-pulse-checkout .landing-checkout-input::placeholder {
@@ -1349,7 +1361,7 @@ a.pulse-eyebrow-link:hover {
 }
 
 .landing-pulse-checkout .pulse-checkout-error {
-  border: 1px solid color-mix(in srgb, #fb7185 45%, var(--landing-border));
-  background: color-mix(in srgb, #fb7185 12%, #000);
-  color: #fda4af;
+  border: 1px solid color-mix(in srgb, var(--landing-danger, #fb7185) 45%, var(--landing-border));
+  background: color-mix(in srgb, var(--landing-danger, #fb7185) 12%, var(--landing-page-bg-solid, #000));
+  color: var(--landing-danger-soft, #fda4af);
 }

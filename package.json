@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check:landing-tokens": "node scripts/check-landing-tokens.mjs",
+    "check:legacy-migration": "tsx scripts/check-legacy-migration.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

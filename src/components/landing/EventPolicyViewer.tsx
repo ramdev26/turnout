@@ -20,7 +20,7 @@ const solidPanelStyle: React.CSSProperties = {
 
 const solidHeaderStyle: React.CSSProperties = {
   borderColor: 'var(--landing-border, rgba(255,255,255,0.12))',
-  background: 'color-mix(in srgb, var(--landing-page-bg, #0c1f24) 92%, var(--landing-text, #fff) 8%)',
+  background: 'color-mix(in srgb, var(--landing-page-bg-solid, #0c1f24) 92%, var(--landing-text, #fff) 8%)',
 };
 
 export function EventPolicyViewerModal({

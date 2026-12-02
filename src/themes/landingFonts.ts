@@ -29,8 +29,23 @@ export type LandingFontDefinition = {
   display: string;
   /** CSS font-family stack for body copy */
   body: string;
-  /** Google Fonts `family=` query fragments to load (already URL-ready) */
-  googleFamilies: string[];
+  /**
+   * Available display weights actually loaded from Google Fonts.
+   * Bold requests resolve to the heaviest weight at or below the target.
+   */
+  weights: number[];
+  /** Whether the display face ships an italic axis / style. */
+  italic: boolean;
+  /** Body face weights (defaults to `weights` when omitted). */
+  bodyWeights?: number[];
+  /** Whether the body face ships italic (defaults to `italic` when omitted). */
+  bodyItalic?: boolean;
+  /** Google Fonts family name for the display face (URL-encoded later). */
+  displayGoogle: string;
+  /** Optional opsz / other axes for variable display faces, e.g. `opsz,wght`. */
+  displayAxes?: string;
+  /** Google Fonts family name for the body face when different from display. */
+  bodyGoogle?: string;
 };
 
 export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
@@ -40,10 +55,13 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Editorial serif',
     display: '"Fraunces", Georgia, "Times New Roman", serif',
     body: '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: [
-      'Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700',
-      'Plus+Jakarta+Sans:wght@400;500;600;700',
-    ],
+    weights: [400, 500, 600, 700],
+    italic: true,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: false,
+    displayGoogle: 'Fraunces',
+    displayAxes: 'opsz,wght',
+    bodyGoogle: 'Plus Jakarta Sans',
   },
   playfair: {
     key: 'playfair',
@@ -51,7 +69,12 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Luxe & classic',
     display: '"Playfair Display", Georgia, serif',
     body: '"Source Sans 3", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Playfair+Display:wght@500;600;700;800', 'Source+Sans+3:wght@400;500;600;700'],
+    weights: [500, 600, 700, 800],
+    italic: true,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: false,
+    displayGoogle: 'Playfair Display',
+    bodyGoogle: 'Source Sans 3',
   },
   sora: {
     key: 'sora',
@@ -59,7 +82,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Modern & techy',
     display: '"Sora", ui-sans-serif, system-ui, sans-serif',
     body: '"Sora", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Sora:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: false,
+    displayGoogle: 'Sora',
   },
   'space-grotesk': {
     key: 'space-grotesk',
@@ -67,7 +92,12 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Bold & geometric',
     display: '"Space Grotesk", ui-sans-serif, system-ui, sans-serif',
     body: '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Space+Grotesk:wght@400;500;600;700', 'Plus+Jakarta+Sans:wght@400;500;600;700'],
+    weights: [400, 500, 600, 700],
+    italic: false,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: false,
+    displayGoogle: 'Space Grotesk',
+    bodyGoogle: 'Plus Jakarta Sans',
   },
   'dm-serif': {
     key: 'dm-serif',
@@ -75,7 +105,12 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Refined & dramatic',
     display: '"DM Serif Display", Georgia, serif',
     body: '"DM Sans", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['DM+Serif+Display:ital@0;1', 'DM+Sans:wght@400;500;600;700'],
+    weights: [400],
+    italic: true,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: false,
+    displayGoogle: 'DM Serif Display',
+    bodyGoogle: 'DM Sans',
   },
   poppins: {
     key: 'poppins',
@@ -83,7 +118,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Friendly & rounded',
     display: '"Poppins", ui-sans-serif, system-ui, sans-serif',
     body: '"Poppins", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Poppins:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: true,
+    displayGoogle: 'Poppins',
   },
   manrope: {
     key: 'manrope',
@@ -91,7 +128,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Clean & corporate',
     display: '"Manrope", ui-sans-serif, system-ui, sans-serif',
     body: '"Manrope", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Manrope:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: false,
+    displayGoogle: 'Manrope',
   },
   outfit: {
     key: 'outfit',
@@ -99,7 +138,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Soft geometric',
     display: '"Outfit", ui-sans-serif, system-ui, sans-serif',
     body: '"Outfit", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Outfit:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: false,
+    displayGoogle: 'Outfit',
   },
   figtree: {
     key: 'figtree',
@@ -107,7 +148,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Readable modern',
     display: '"Figtree", ui-sans-serif, system-ui, sans-serif',
     body: '"Figtree", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Figtree:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: true,
+    displayGoogle: 'Figtree',
   },
   'libre-baskerville': {
     key: 'libre-baskerville',
@@ -115,7 +158,12 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Classic print',
     display: '"Libre Baskerville", Georgia, serif',
     body: '"Nunito Sans", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Libre+Baskerville:wght@400;700', 'Nunito+Sans:wght@400;500;600;700'],
+    weights: [400, 700],
+    italic: true,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: false,
+    displayGoogle: 'Libre Baskerville',
+    bodyGoogle: 'Nunito Sans',
   },
   archivo: {
     key: 'archivo',
@@ -123,7 +171,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Strong sans',
     display: '"Archivo", ui-sans-serif, system-ui, sans-serif',
     body: '"Archivo", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Archivo:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: true,
+    displayGoogle: 'Archivo',
   },
   raleway: {
     key: 'raleway',
@@ -131,7 +181,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Elegant sans',
     display: '"Raleway", ui-sans-serif, system-ui, sans-serif',
     body: '"Raleway", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Raleway:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: true,
+    displayGoogle: 'Raleway',
   },
   rubik: {
     key: 'rubik',
@@ -139,7 +191,9 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Rounded utilitarian',
     display: '"Rubik", ui-sans-serif, system-ui, sans-serif',
     body: '"Rubik", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Rubik:wght@400;500;600;700;800'],
+    weights: [400, 500, 600, 700, 800],
+    italic: true,
+    displayGoogle: 'Rubik',
   },
   syne: {
     key: 'syne',
@@ -147,7 +201,12 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Expressive display',
     display: '"Syne", ui-sans-serif, system-ui, sans-serif',
     body: '"Figtree", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Syne:wght@500;600;700;800', 'Figtree:wght@400;500;600;700'],
+    weights: [500, 600, 700, 800],
+    italic: false,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: true,
+    displayGoogle: 'Syne',
+    bodyGoogle: 'Figtree',
   },
   'instrument-serif': {
     key: 'instrument-serif',
@@ -155,7 +214,12 @@ export const LANDING_FONTS: Record<LandingFontKey, LandingFontDefinition> = {
     vibe: 'Contemporary serif',
     display: '"Instrument Serif", Georgia, serif',
     body: '"Outfit", ui-sans-serif, system-ui, sans-serif',
-    googleFamilies: ['Instrument+Serif:ital@0;1', 'Outfit:wght@400;500;600;700'],
+    weights: [400],
+    italic: true,
+    bodyWeights: [400, 500, 600, 700],
+    bodyItalic: false,
+    displayGoogle: 'Instrument Serif',
+    bodyGoogle: 'Outfit',
   },
 };
 
@@ -200,25 +264,158 @@ export function resolveLandingFont(fontFamily: string | undefined | null): Landi
   return LANDING_FONTS[resolveLandingFontKey(fontFamily)];
 }
 
+/** Heaviest available weight at or below `target` (falls back to lightest). */
+export function resolveAvailableWeight(weights: readonly number[], target: number): number {
+  if (!weights.length) return target;
+  const sorted = [...weights].sort((a, b) => a - b);
+  let best = sorted[0];
+  for (const w of sorted) {
+    if (w <= target) best = w;
+    else break;
+  }
+  return best;
+}
+
+export function fontSupportsBold(font: LandingFontDefinition, role: 'display' | 'body' = 'display'): boolean {
+  const weights = role === 'body' ? font.bodyWeights ?? font.weights : font.weights;
+  return weights.some((w) => w >= 600);
+}
+
+export function fontSupportsItalic(font: LandingFontDefinition, role: 'display' | 'body' = 'display'): boolean {
+  return role === 'body' ? font.bodyItalic ?? font.italic : font.italic;
+}
+
+function encodeFamilyName(name: string): string {
+  return name.trim().replace(/\s+/g, '+');
+}
+
+function uniqueSorted(weights: readonly number[]): number[] {
+  return [...new Set(weights.filter((w) => Number.isFinite(w)))].sort((a, b) => a - b);
+}
+
+/**
+ * Build a Google Fonts CSS2 `family=` fragment for one face.
+ * Includes italic styles only when requested and supported.
+ */
+export function buildGoogleFamilyParam(
+  familyName: string,
+  weights: readonly number[],
+  opts?: { italic?: boolean; axes?: string }
+): string {
+  const encoded = encodeFamilyName(familyName);
+  const wghts = uniqueSorted(weights);
+  if (!wghts.length) return encoded;
+
+  if (opts?.axes === 'opsz,wght') {
+    // Variable Fraunces-style: opsz + wght (+ optional italic)
+    if (opts.italic) {
+      const pairs = wghts.flatMap((w) => [`9..144,0,${w}`, `9..144,1,${w}`]);
+      return `${encoded}:opsz,ital,wght@${pairs.join(';')}`;
+    }
+    return `${encoded}:opsz,wght@${wghts.map((w) => `9..144,${w}`).join(';')}`;
+  }
+
+  if (opts?.italic) {
+    // ital,wght matrix: roman + italic for each weight
+    const pairs = wghts.flatMap((w) => [`0,${w}`, `1,${w}`]);
+    return `${encoded}:ital,wght@${pairs.join(';')}`;
+  }
+
+  // Single-weight faces that expose ital@0;1 without a wght axis (DM Serif / Instrument).
+  if (wghts.length === 1 && wghts[0] === 400) {
+    return opts?.italic ? `${encoded}:ital@0;1` : encoded;
+  }
+
+  return `${encoded}:wght@${wghts.join(';')}`;
+}
+
+export type LoadLandingFontOptions = {
+  /** Include italic styles for faces that support them. */
+  italic?: boolean;
+  /** Extra weights to request (merged with definition weights). */
+  weights?: number[];
+};
+
+function familyQueryForDefinition(font: LandingFontDefinition, opts?: LoadLandingFontOptions): string {
+  const needItalic = !!opts?.italic;
+  const extra = opts?.weights ?? [];
+  const displayWeights = uniqueSorted([...font.weights, ...extra]);
+  const bodyWeights = uniqueSorted([...(font.bodyWeights ?? font.weights), ...extra]);
+
+  const parts = [
+    buildGoogleFamilyParam(font.displayGoogle, displayWeights, {
+      italic: needItalic && font.italic,
+      axes: font.displayAxes,
+    }),
+  ];
+
+  if (font.bodyGoogle && font.bodyGoogle !== font.displayGoogle) {
+    parts.push(
+      buildGoogleFamilyParam(font.bodyGoogle, bodyWeights, {
+        italic: needItalic && (font.bodyItalic ?? false),
+      })
+    );
+  }
+
+  return parts.map((p) => `family=${p}`).join('&');
+}
+
+/** Build the full Google Fonts CSS2 URL for a pairing. */
+export function buildGoogleFontsUrl(
+  fontFamily: string | undefined | null,
+  opts?: LoadLandingFontOptions
+): string {
+  const font = resolveLandingFont(fontFamily);
+  const query = familyQueryForDefinition(font, opts);
+  return `https://fonts.googleapis.com/css2?${query}&display=swap`;
+}
+
 const loadedFonts = new Set<string>();
 
 /**
  * Inject a Google Fonts stylesheet for the chosen pairing (idempotent).
  * Safe to call repeatedly; only loads each unique family set once.
  */
-export function loadLandingFont(fontFamily: string | undefined | null): void {
+export function loadLandingFont(
+  fontFamily: string | undefined | null,
+  opts?: LoadLandingFontOptions
+): void {
   if (typeof document === 'undefined') return;
   const font = resolveLandingFont(fontFamily);
-  const query = font.googleFamilies.map((f) => `family=${f}`).join('&');
-  if (!query || loadedFonts.has(query)) return;
-  loadedFonts.add(query);
+  const query = familyQueryForDefinition(font, opts);
+  if (!query) return;
+
+  const cacheKey = `${font.key}|${query}`;
+  if (loadedFonts.has(cacheKey)) return;
+  loadedFonts.add(cacheKey);
 
   const href = `https://fonts.googleapis.com/css2?${query}&display=swap`;
-  if (document.querySelector(`link[data-landing-font="${font.key}"]`)) return;
+  const marker = `${font.key}:${opts?.italic ? 'i' : 'r'}:${(opts?.weights ?? []).join(',')}`;
+  if (document.querySelector(`link[data-landing-font="${marker}"]`)) return;
 
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = href;
-  link.dataset.landingFont = font.key;
+  link.dataset.landingFont = marker;
   document.head.appendChild(link);
+}
+
+/** Preload the display face stylesheet, then load it (EventLanding). */
+export function preloadLandingDisplayFont(
+  fontFamily: string | undefined | null,
+  opts?: LoadLandingFontOptions
+): void {
+  if (typeof document === 'undefined') return;
+  const href = buildGoogleFontsUrl(fontFamily, opts);
+  const font = resolveLandingFont(fontFamily);
+  const preloadId = `preload-${font.key}`;
+  if (!document.querySelector(`link[data-landing-font-preload="${preloadId}"]`)) {
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'style';
+    preload.href = href;
+    preload.dataset.landingFontPreload = preloadId;
+    document.head.appendChild(preload);
+  }
+  loadLandingFont(fontFamily, opts);
 }

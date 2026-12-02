@@ -2,17 +2,30 @@
 
 .landing-arena {
   --arena-bg: var(--landing-page-bg, #ffffff);
+  --arena-bg-solid: var(--landing-page-bg-solid, var(--landing-page-bg, #ffffff));
   --arena-header-bg: var(--landing-header-bg, #0a0a0a);
   --arena-border: var(--landing-border, #eeeeee);
   --arena-text: var(--landing-text, #111111);
   --arena-muted: var(--landing-text-muted, #666666);
-  --arena-popular: #e11d48;
+  --arena-popular: var(--landing-accent-readable, var(--landing-accent, var(--landing-button, #e11d48)));
+  --arena-accent-text: var(--landing-accent-text, var(--arena-popular));
   --arena-surface: var(--landing-surface-muted, #f7f7f7);
+  --arena-accent-chip-bg: var(--landing-accent-chip-bg, var(--arena-surface));
   --arena-card: var(--landing-surface, #ffffff);
+  --arena-link: var(--landing-link, var(--landing-accent-text, var(--primary)));
+  --arena-icon: var(--landing-icon, var(--landing-accent-readable, var(--primary)));
+  --arena-h1-mobile: var(--landing-h1-size-mobile, 1.5rem);
+  --arena-h2-mobile: var(--landing-h2-size-mobile, 1.15rem);
+  --arena-body-mobile: var(--landing-body-size-mobile, 0.9375rem);
+  --arena-button-text: var(--landing-button-text, var(--landing-on-button, #fff));
+  --arena-p-color: var(--landing-p-color, var(--landing-text));
+  --arena-h1-color: var(--landing-h1-color, var(--landing-heading));
+  --arena-h1-font: var(--landing-h1-font, var(--landing-font-display));
   container-type: inline-size;
   container-name: arena;
   background: var(--arena-bg);
   color: var(--arena-text);
+  font-family: var(--landing-font-body);
 }
 
 .landing-arena::before {
@@ -70,7 +83,7 @@
   background: var(--arena-card, #fff);
   font-size: 0.75rem;
   font-weight: 800;
-  color: #0a0a0a;
+  color: var(--arena-header-bg, #0a0a0a);
 }
 
 .landing-arena-header-divider {
@@ -87,7 +100,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #fff;
+  color: var(--arena-card, #fff);
   max-width: min(70vw, 28rem);
 }
 
@@ -253,8 +266,8 @@
   min-height: 12rem;
   border-radius: 0.65rem;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 45%, color-mix(in srgb, var(--showcase-accent) 18%, #f0f0f0) 0%, #ececec 65%),
-    linear-gradient(180deg, #f7f7f7 0%, #ececec 100%);
+    radial-gradient(ellipse 70% 55% at 50% 45%, color-mix(in srgb, var(--showcase-accent) 18%, var(--arena-surface)) 0%, var(--arena-border) 65%),
+    linear-gradient(180deg, var(--arena-surface) 0%, var(--arena-border) 100%);
 }
 
 .landing-arena-carousel-nav {
@@ -401,12 +414,12 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--arena-muted);
+  color: var(--landing-accent-text, var(--arena-accent-text));
 }
 
 .landing-arena-title {
   margin-top: 0.35rem;
-  font-family: var(--landing-font-display);
+  font-family: var(--landing-h1-font, var(--landing-font-display));
   font-size: var(--landing-h1-size, clamp(1.5rem, 5vw, 1.875rem));
   font-weight: var(--landing-h1-weight, 800);
   font-style: var(--landing-h1-style, normal);
@@ -414,21 +427,32 @@
   line-height: 1.08;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  color: var(--landing-heading, var(--arena-text));
+  color: var(--landing-h1-color, var(--landing-heading, var(--arena-text)));
+}
+
+@media (max-width: 1023px) {
+  .landing-arena-title {
+    font-size: var(--landing-h1-size-mobile, var(--landing-h1-size, clamp(1.5rem, 5vw, 1.875rem)));
+  }
+
+  .landing-arena-lead {
+    font-size: var(--landing-body-size-mobile, var(--landing-body-size, 0.9375rem));
+  }
 }
 
 @container arena (min-width: 1024px) {
   .landing-arena-title {
-    font-size: clamp(1.75rem, 2.4vw, 2.25rem);
+    font-size: var(--landing-h1-size, clamp(1.75rem, 2.4vw, 2.25rem));
     line-height: 1.05;
   }
 }
 
 .landing-arena-lead {
   margin-top: 0.65rem;
-  font-size: 0.9375rem;
+  font-family: var(--landing-font-body);
+  font-size: var(--landing-body-size, 0.9375rem);
   line-height: 1.55;
-  color: var(--arena-muted);
+  color: var(--landing-p-color, var(--arena-muted));
 }
 
 .landing-arena-about {
@@ -512,6 +536,7 @@
   font-size: 0.875rem;
   font-weight: 800;
   letter-spacing: 0.04em;
+  color: var(--arena-accent-text, var(--landing-accent-text));
 }
 
 .landing-arena-date-sub {
@@ -652,11 +677,19 @@
 }
 
 .landing-arena-section-title {
+  font-family: var(--landing-font-display);
   font-size: var(--landing-h2-size, 1.375rem);
   font-weight: var(--landing-h2-weight, 800);
   font-style: var(--landing-h2-style, normal);
   text-decoration: var(--landing-h2-decoration, none);
   letter-spacing: -0.02em;
+  color: var(--landing-heading, var(--arena-text));
+}
+
+@media (max-width: 1023px) {
+  .landing-arena-section-title {
+    font-size: var(--landing-h2-size-mobile, var(--landing-h2-size, 1.375rem));
+  }
 }
 
 .landing-arena-currency {
@@ -691,7 +724,7 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #fff;
+  color: var(--landing-button-text, var(--landing-on-button, #fff));
 }
 
 .landing-arena-ticket-top {
@@ -739,6 +772,7 @@
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  color: var(--arena-accent-text, var(--landing-accent-text));
 }
 
 .landing-arena-ticket-bar {
@@ -779,15 +813,19 @@
 
 .landing-arena-add-btn {
   margin-left: auto;
-  border-radius: 0.4rem;
-  border: none;
+  border-radius: var(--landing-button-radius, 0.4rem);
+  border-style: solid;
+  border-width: var(--landing-button-outline-width, 0);
+  border-color: var(--landing-button-outline-color, transparent);
   background: var(--landing-button, var(--arena-text));
   padding: 0.45rem 1rem;
-  font-size: 0.75rem;
+  font-family: var(--landing-button-font, var(--landing-font-body));
+  font-size: var(--landing-button-size, 0.75rem);
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--landing-on-button, #fff);
+  color: var(--landing-button-text, var(--landing-on-button, #fff));
+  box-shadow: var(--landing-button-shadow, unset);
 }
 
 .landing-arena-add-btn:disabled {
@@ -810,14 +848,18 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: none;
-  border-radius: 0.5rem;
+  border-style: solid;
+  border-width: var(--landing-button-outline-width, 0);
+  border-color: var(--landing-button-outline-color, transparent);
+  border-radius: var(--landing-button-radius, 0.5rem);
   background: var(--landing-button, var(--arena-text));
-  font-size: 0.8125rem;
+  font-family: var(--landing-button-font, var(--landing-font-body));
+  font-size: var(--landing-button-size, 0.8125rem);
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--landing-on-button, #fff);
+  color: var(--landing-button-text, var(--landing-on-button, #fff));
+  box-shadow: var(--landing-button-shadow, unset);
 }
 
 .landing-arena-checkout-btn:disabled {
