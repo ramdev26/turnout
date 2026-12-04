@@ -19,6 +19,11 @@ type CheckinResult = {
   alreadyCheckedIn?: boolean;
   message?: string;
   attendee?: Attendee;
+  scannedEvent?: {
+    eventId: string;
+    title: string;
+    crossEvent?: boolean;
+  } | null;
 };
 
 function tierAccentColor(ticketName?: string | null): string | null {
@@ -43,6 +48,7 @@ export type CheckInScannerPanelProps = {
   offlineCheckIn?: ((qrToken: string) => Promise<CheckinResult>) | null;
   /** Shown under the status strip when offline mode is active. */
   offlineModeActive?: boolean;
+  allowOrganizerWide?: boolean;
   className?: string;
   onCheckInSuccess?: (result: CheckinResult) => void;
 };
@@ -53,6 +59,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
   volunteerSessionId = null,
   offlineCheckIn = null,
   offlineModeActive = false,
+  allowOrganizerWide = false,
   className,
   onCheckInSuccess,
 }) => {
@@ -70,6 +77,8 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
   const [manualToken, setManualToken] = useState('');
   const [showManual, setShowManual] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [organizerWide, setOrganizerWide] = useState(allowOrganizerWide);
+  const [lastScannedEvent, setLastScannedEvent] = useState<CheckinResult['scannedEvent']>(null);
 
   const qrRef = useRef<Html5Qrcode | null>(null);
   const readerIdRef = useRef(`${READER_ID}-${eventId}`);
@@ -95,7 +104,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
     async (rawScan: string) => {
       if (!eventId || processingRef.current) return;
 
-      const parsed = parseQrCheckInPayload(rawScan, eventId);
+      const parsed = parseQrCheckInPayload(rawScan, organizerWide ? undefined : eventId);
       if (parsed.error === 'empty' || parsed.error === 'invalid' || !parsed.qrToken) {
         setStatus('error');
         setStatusMsg('Unrecognized QR code. Scan the ticket QR from the confirmation email.');
@@ -132,15 +141,17 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
             return;
           }
         } else {
-          const body: { qrToken: string; staffPin?: string; volunteerSessionId?: string } = {
+          const body: { qrToken: string; organizerWide?: boolean; staffPin?: string; volunteerSessionId?: string } = {
             qrToken: parsed.qrToken,
           };
+          if (organizerWide) body.organizerWide = true;
           if (staffPinRef.current) body.staffPin = staffPinRef.current;
           if (volunteerSessionIdRef.current) body.volunteerSessionId = volunteerSessionIdRef.current;
           res = await api.post<CheckinResult>(`/api/events/${eventId}/checkin`, body);
         }
 
         setLastAttendee(res.attendee || null);
+        setLastScannedEvent(res.scannedEvent || null);
         if (res.alreadyCheckedIn) {
           setStatus('warning');
           setStatusMsg(res.message || 'Already checked in');
@@ -156,6 +167,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
         setStatus('error');
         setStatusMsg(err?.message || err?.error || 'Check-in failed');
         setLastAttendee(null);
+        setLastScannedEvent(null);
         lastScannedTokenRef.current = null;
       } finally {
         window.setTimeout(() => {
@@ -313,6 +325,17 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
         </div>
       </div>
 
+      {allowOrganizerWide && !offlineModeActive && !staffPin && (
+        <label className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium" style={cardStyle}>
+          <input
+            type="checkbox"
+            checked={organizerWide}
+            onChange={(e) => setOrganizerWide(e.target.checked)}
+          />
+          Organizer-wide scan (accept tickets from your other events)
+        </label>
+      )}
+
       {cameraError && (
         <p className="rounded-xl border px-4 py-3 text-sm" style={{ borderColor: '#fbbf24', background: 'rgba(245,158,11,0.12)', color: ui.text }}>
           {cameraError}
@@ -337,6 +360,12 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
                 <p className="text-sm" style={{ color: ui.textMuted }}>
                   {lastAttendee.ticketName} · {lastAttendee.email}
                 </p>
+                {lastScannedEvent?.title ? (
+                  <p className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                    Event: {lastScannedEvent.title}
+                    {lastScannedEvent.crossEvent ? ' (cross-event)' : ''}
+                  </p>
+                ) : null}
                 {tierAccentColor(lastAttendee.ticketName) ? (
                   <p className="mt-1 text-xs font-semibold uppercase tracking-wide" style={{ color: successAccent }}>
                     Tier color matched

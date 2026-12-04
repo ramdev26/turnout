@@ -615,3 +615,54 @@ function apply_attendee_checkin(
     'message' => 'Welcome, ' . $attendee['fullName'] . '!',
   ];
 }
+
+/**
+ * Organizer-wide scan mode: resolve QR across accessible events, then apply check-in on the owning event.
+ * Useful when one door scans combined tiers from sibling events.
+ *
+ * @return array<string,mixed>
+ */
+function apply_attendee_checkin_organizer_wide(
+  PDO $pdo,
+  int $organizerUid,
+  int $fallbackEventId,
+  string $rawToken,
+  string $volunteerSessionId = '',
+  ?string $scannedAtRaw = null
+): array {
+  $token = normalize_qr_token_lookup($rawToken);
+  if ($token === '') {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'invalid_qr_token', 'message' => 'Scan a valid ticket QR code.'];
+  }
+
+  $scanStmt = $pdo->prepare(
+    'SELECT a.event_id, e.title, e.organizer_user_id
+     FROM attendees a
+     INNER JOIN events e ON e.id = a.event_id
+     WHERE LOWER(a.qr_token) = ?
+     LIMIT 1'
+  );
+  $scanStmt->execute([$token]);
+  $hit = $scanStmt->fetch();
+  if (!$hit) {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'attendee_not_found', 'message' => 'Ticket not found. Check the QR code or token.'];
+  }
+
+  $resolvedEventId = (int)($hit['event_id'] ?? 0);
+  if ($resolvedEventId <= 0) {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'event_not_found', 'message' => 'This ticket event could not be resolved.'];
+  }
+  if (!user_can_access_event_row($pdo, $hit, $organizerUid, 'editor')) {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'forbidden', 'message' => 'This ticket belongs to an event outside your workspace.'];
+  }
+
+  $result = apply_attendee_checkin($pdo, $resolvedEventId, $token, $volunteerSessionId, $scannedAtRaw);
+  if (!empty($result['ok'])) {
+    $result['scannedEvent'] = [
+      'eventId' => (string)$resolvedEventId,
+      'title' => (string)($hit['title'] ?? ''),
+      'crossEvent' => $resolvedEventId !== $fallbackEventId,
+    ];
+  }
+  return $result;
+}

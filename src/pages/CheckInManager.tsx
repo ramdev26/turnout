@@ -45,6 +45,11 @@ type CheckinResult = {
   alreadyCheckedIn?: boolean;
   message?: string;
   attendee?: Attendee;
+  scannedEvent?: {
+    eventId: string;
+    title: string;
+    crossEvent?: boolean;
+  } | null;
 };
 
 type PanelView = 'scan' | 'list' | 'transfers' | 'invitees' | 'access';
@@ -294,7 +299,8 @@ export const CheckInManager: React.FC = () => {
       setLastCheckIn(res.attendee || null);
       setMsg(res.message || (res.alreadyCheckedIn ? 'Already checked in' : 'Checked in successfully'));
       setErr(null);
-      if (res.attendee && !res.alreadyCheckedIn) {
+      const sameEvent = !res.scannedEvent?.eventId || res.scannedEvent.eventId === eventId;
+      if (res.attendee && !res.alreadyCheckedIn && sameEvent) {
         setAttendees((prev) => {
           const idx = prev.findIndex((a) => a.id === res.attendee!.id || a.qrToken === res.attendee!.qrToken);
           if (idx < 0) return prev;
@@ -439,6 +445,7 @@ export const CheckInManager: React.FC = () => {
             />
             <CheckInScannerPanel
               eventId={eventId!}
+              allowOrganizerWide
               offlineModeActive={offline.offlineEnabled}
               offlineCheckIn={
                 offline.offlineEnabled

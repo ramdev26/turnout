@@ -7319,16 +7319,19 @@ if (preg_match('#^/events/(\\d+)/checkin$#', $path, $m) && $method === 'POST') {
   $eventId = (int)$m[1];
   $body = read_json_body();
   $token = (string)($body['qrToken'] ?? '');
+  $organizerWide = !empty($body['organizerWide']);
   if (normalize_qr_token_lookup($token) === '') {
     json_response(400, ['error' => 'invalid_qr_token', 'message' => 'Scan a valid ticket QR code.']);
   }
 
   $pdo = db();
-  require_checkin_access($pdo, $eventId, $body);
+  $accessUid = require_checkin_access($pdo, $eventId, $body);
 
   $volunteerSessionId = (string)($body['volunteerSessionId'] ?? '');
   $scannedAt = isset($body['scannedAt']) ? (string)$body['scannedAt'] : null;
-  $result = apply_attendee_checkin($pdo, $eventId, $token, $volunteerSessionId, $scannedAt);
+  $result = ($organizerWide && $accessUid > 0)
+    ? apply_attendee_checkin_organizer_wide($pdo, $accessUid, $eventId, $token, $volunteerSessionId, $scannedAt)
+    : apply_attendee_checkin($pdo, $eventId, $token, $volunteerSessionId, $scannedAt);
 
   if (empty($result['ok'])) {
     $status = ($result['error'] ?? '') === 'attendee_not_found' ? 404 : 400;
@@ -7343,6 +7346,7 @@ if (preg_match('#^/events/(\\d+)/checkin$#', $path, $m) && $method === 'POST') {
     'alreadyCheckedIn' => !empty($result['alreadyCheckedIn']),
     'checkedInAt' => $result['checkedInAt'] ?? null,
     'attendee' => $result['attendee'] ?? null,
+    'scannedEvent' => $result['scannedEvent'] ?? null,
     'message' => $result['message'] ?? 'Checked in',
   ]);
 }
