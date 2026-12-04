@@ -10,6 +10,9 @@ import { Camera, CheckCircle2, Keyboard, RefreshCw, ScanLine, XCircle } from 'lu
 
 const READER_ID = 'checkin-qr-reader';
 const SCAN_COOLDOWN_MS = 2800;
+const BOTH_ROOMS_RE = /both|combo|bundle|pair/i;
+const TAKE_MY_BASS_RE = /take\s*my\s*bass|\btmb\b/i;
+const CLUB_CTRL_RE = /club\s*ctrl|\bctrl\b/i;
 
 type CheckinResult = {
   ok: boolean;
@@ -17,6 +20,15 @@ type CheckinResult = {
   message?: string;
   attendee?: Attendee;
 };
+
+function tierAccentColor(ticketName?: string | null): string | null {
+  const label = (ticketName || '').trim();
+  if (!label) return null;
+  if (BOTH_ROOMS_RE.test(label)) return '#d4af37';
+  if (TAKE_MY_BASS_RE.test(label)) return '#ff2d8f';
+  if (CLUB_CTRL_RE.test(label)) return '#e8342a';
+  return null;
+}
 
 export type CheckInScannerPanelProps = {
   eventId: string;
@@ -244,16 +256,17 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
 
   const statusBorder =
     status === 'success'
-      ? ui.accent
+      ? tierAccentColor(lastAttendee?.ticketName) || ui.accent
       : status === 'warning'
         ? '#fbbf24'
         : status === 'error'
           ? '#f87171'
           : ui.borderColor;
 
+  const successAccent = tierAccentColor(lastAttendee?.ticketName) || ui.accent;
   const statusBg =
     status === 'success'
-      ? ui.accentSoft
+      ? `${successAccent}20`
       : status === 'warning'
         ? 'rgba(245, 158, 11, 0.12)'
         : status === 'error'
@@ -308,7 +321,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
 
       <div className="rounded-2xl border p-4 sm:p-5" style={{ borderColor: statusBorder, background: statusBg }}>
         <div className="flex items-start gap-3">
-          {status === 'success' && <CheckCircle2 className="h-6 w-6 shrink-0" style={{ color: ui.accent }} />}
+          {status === 'success' && <CheckCircle2 className="h-6 w-6 shrink-0" style={{ color: successAccent }} />}
           {status === 'warning' && <CheckCircle2 className="h-6 w-6 shrink-0 text-amber-400" />}
           {status === 'error' && <XCircle className="h-6 w-6 shrink-0 text-red-400" />}
           {status === 'idle' && <ScanLine className="h-6 w-6 shrink-0" style={{ color: ui.textMuted }} />}
@@ -324,6 +337,11 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
                 <p className="text-sm" style={{ color: ui.textMuted }}>
                   {lastAttendee.ticketName} · {lastAttendee.email}
                 </p>
+                {tierAccentColor(lastAttendee.ticketName) ? (
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-wide" style={{ color: successAccent }}>
+                    Tier color matched
+                  </p>
+                ) : null}
               </div>
             )}
           </div>
