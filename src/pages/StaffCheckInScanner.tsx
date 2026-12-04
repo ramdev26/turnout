@@ -177,6 +177,7 @@ export const StaffCheckInScanner: React.FC = () => {
         />
         <CheckInScannerPanel
           eventId={eventId}
+          allowOrganizerWide
           staffPin={storedPin}
           volunteerSessionId={volunteerSessionId}
           offlineModeActive={offline.offlineEnabled}

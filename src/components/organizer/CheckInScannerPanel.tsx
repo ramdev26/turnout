@@ -331,7 +331,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
             <input
               type="checkbox"
               checked={organizerWide}
-              disabled={offlineModeActive || !!staffPin}
+              disabled={offlineModeActive}
               onChange={(e) => setOrganizerWide(e.target.checked)}
             />
             Organizer-wide scan (accept tickets from your other events)
@@ -339,11 +339,6 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
           {offlineModeActive ? (
             <p className="mt-1 text-[11px]" style={{ color: ui.textMuted }}>
               Turn off offline mode to enable organizer-wide scanning.
-            </p>
-          ) : null}
-          {staffPin ? (
-            <p className="mt-1 text-[11px]" style={{ color: ui.textMuted }}>
-              Available in organizer dashboard scanner (not staff PIN mode).
             </p>
           ) : null}
         </div>

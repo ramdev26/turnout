@@ -622,9 +622,9 @@ function apply_attendee_checkin(
  *
  * @return array<string,mixed>
  */
-function apply_attendee_checkin_organizer_wide(
+function apply_attendee_checkin_owner_wide(
   PDO $pdo,
-  int $organizerUid,
+  int $ownerUserId,
   int $fallbackEventId,
   string $rawToken,
   string $volunteerSessionId = '',
@@ -652,7 +652,8 @@ function apply_attendee_checkin_organizer_wide(
   if ($resolvedEventId <= 0) {
     return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'event_not_found', 'message' => 'This ticket event could not be resolved.'];
   }
-  if (!user_can_access_event_row($pdo, $hit, $organizerUid, 'editor')) {
+  $hitOwnerId = (int)($hit['organizer_user_id'] ?? 0);
+  if ($ownerUserId <= 0 || $hitOwnerId !== $ownerUserId) {
     return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'forbidden', 'message' => 'This ticket belongs to an event outside your workspace.'];
   }
 

@@ -7326,11 +7326,18 @@ if (preg_match('#^/events/(\\d+)/checkin$#', $path, $m) && $method === 'POST') {
 
   $pdo = db();
   $accessUid = require_checkin_access($pdo, $eventId, $body);
+  $ownerStmt = $pdo->prepare('SELECT organizer_user_id FROM events WHERE id = ? LIMIT 1');
+  $ownerStmt->execute([$eventId]);
+  $ownerRow = $ownerStmt->fetch();
+  if (!$ownerRow) {
+    json_response(404, ['error' => 'event_not_found']);
+  }
+  $ownerUserId = (int)($ownerRow['organizer_user_id'] ?? 0);
 
   $volunteerSessionId = (string)($body['volunteerSessionId'] ?? '');
   $scannedAt = isset($body['scannedAt']) ? (string)$body['scannedAt'] : null;
-  $result = ($organizerWide && $accessUid > 0)
-    ? apply_attendee_checkin_organizer_wide($pdo, $accessUid, $eventId, $token, $volunteerSessionId, $scannedAt)
+  $result = ($organizerWide && $ownerUserId > 0)
+    ? apply_attendee_checkin_owner_wide($pdo, $ownerUserId, $eventId, $token, $volunteerSessionId, $scannedAt)
     : apply_attendee_checkin($pdo, $eventId, $token, $volunteerSessionId, $scannedAt);
 
   if (empty($result['ok'])) {
