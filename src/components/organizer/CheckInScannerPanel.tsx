@@ -325,15 +325,28 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
         </div>
       </div>
 
-      {allowOrganizerWide && !offlineModeActive && !staffPin && (
-        <label className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium" style={cardStyle}>
-          <input
-            type="checkbox"
-            checked={organizerWide}
-            onChange={(e) => setOrganizerWide(e.target.checked)}
-          />
-          Organizer-wide scan (accept tickets from your other events)
-        </label>
+      {allowOrganizerWide && (
+        <div className="rounded-xl border px-3 py-2" style={cardStyle}>
+          <label className="flex items-center gap-2 text-xs font-medium">
+            <input
+              type="checkbox"
+              checked={organizerWide}
+              disabled={offlineModeActive || !!staffPin}
+              onChange={(e) => setOrganizerWide(e.target.checked)}
+            />
+            Organizer-wide scan (accept tickets from your other events)
+          </label>
+          {offlineModeActive ? (
+            <p className="mt-1 text-[11px]" style={{ color: ui.textMuted }}>
+              Turn off offline mode to enable organizer-wide scanning.
+            </p>
+          ) : null}
+          {staffPin ? (
+            <p className="mt-1 text-[11px]" style={{ color: ui.textMuted }}>
+              Available in organizer dashboard scanner (not staff PIN mode).
+            </p>
+          ) : null}
+        </div>
       )}
 
       {cameraError && (
