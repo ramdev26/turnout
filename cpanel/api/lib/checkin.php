@@ -389,7 +389,7 @@ function log_volunteer_checkin_scan(
   ]);
 }
 
-function fetch_volunteer_checkin_scans(PDO $pdo, int $eventId, string $volunteerSessionId, int $limit = 100): array {
+function fetch_volunteer_checkin_scans(PDO $pdo, int $eventId, string $volunteerSessionId, int $limit = 100, bool $organizerWide = false): array {
   $sessionId = normalize_volunteer_session_id($volunteerSessionId);
   if ($sessionId === '') return [];
 
@@ -397,18 +397,40 @@ function fetch_volunteer_checkin_scans(PDO $pdo, int $eventId, string $volunteer
   if ($limit < 1) $limit = 1;
   if ($limit > 200) $limit = 200;
 
-  $stmt = $pdo->prepare(
-    'SELECT id, attendee_id, full_name, ticket_name, email, outcome, scanned_at
-     FROM checkin_scans
-     WHERE event_id = ? AND volunteer_session_id = ?
-     ORDER BY scanned_at DESC
-     LIMIT ' . (int)$limit
-  );
-  $stmt->execute([$eventId, $sessionId]);
+  if ($organizerWide) {
+    $ownerStmt = $pdo->prepare('SELECT organizer_user_id FROM events WHERE id = ? LIMIT 1');
+    $ownerStmt->execute([$eventId]);
+    $ownerRow = $ownerStmt->fetch();
+    $ownerId = (int)($ownerRow['organizer_user_id'] ?? 0);
+    if ($ownerId <= 0) return [];
+
+    $stmt = $pdo->prepare(
+      'SELECT s.id, s.event_id, s.attendee_id, s.full_name, s.ticket_name, s.email, s.outcome, s.scanned_at, e.title AS event_title
+       FROM checkin_scans s
+       INNER JOIN events e ON e.id = s.event_id
+       WHERE e.organizer_user_id = ? AND s.volunteer_session_id = ?
+       ORDER BY s.scanned_at DESC
+       LIMIT ' . (int)$limit
+    );
+    $stmt->execute([$ownerId, $sessionId]);
+  } else {
+    $stmt = $pdo->prepare(
+      'SELECT s.id, s.event_id, s.attendee_id, s.full_name, s.ticket_name, s.email, s.outcome, s.scanned_at, e.title AS event_title
+       FROM checkin_scans s
+       LEFT JOIN events e ON e.id = s.event_id
+       WHERE s.event_id = ? AND s.volunteer_session_id = ?
+       ORDER BY s.scanned_at DESC
+       LIMIT ' . (int)$limit
+    );
+    $stmt->execute([$eventId, $sessionId]);
+  }
+
   $rows = [];
   while ($r = $stmt->fetch()) {
     $rows[] = [
       'id' => (string)$r['id'],
+      'eventId' => (string)($r['event_id'] ?? ''),
+      'eventTitle' => (string)($r['event_title'] ?? ''),
       'attendeeId' => $r['attendee_id'] !== null ? (string)$r['attendee_id'] : null,
       'fullName' => (string)$r['full_name'],
       'ticketName' => (string)$r['ticket_name'],

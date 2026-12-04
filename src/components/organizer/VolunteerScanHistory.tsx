@@ -7,6 +7,8 @@ import { CheckCircle2, Clock, History, RefreshCw } from 'lucide-react';
 
 export type VolunteerScanRecord = {
   id: string;
+  eventId?: string;
+  eventTitle?: string;
   attendeeId: string | null;
   fullName: string;
   ticketName: string;
@@ -19,6 +21,7 @@ type VolunteerScanHistoryProps = {
   eventId: string;
   staffPin: string;
   volunteerSessionId: string;
+  organizerWide?: boolean;
   refreshKey?: number;
   className?: string;
 };
@@ -40,6 +43,7 @@ export const VolunteerScanHistory: React.FC<VolunteerScanHistoryProps> = ({
   eventId,
   staffPin,
   volunteerSessionId,
+  organizerWide = false,
   refreshKey = 0,
   className,
 }) => {
@@ -61,6 +65,7 @@ export const VolunteerScanHistory: React.FC<VolunteerScanHistoryProps> = ({
           volunteerSessionId,
           limit: '100',
         });
+        if (organizerWide) params.set('organizerWide', '1');
         const res = await api.get<{ scans: VolunteerScanRecord[] }>(
           `/api/events/${eventId}/checkin/scans?${params.toString()}`
         );
@@ -143,6 +148,11 @@ export const VolunteerScanHistory: React.FC<VolunteerScanHistoryProps> = ({
                       {scan.ticketName}
                       {scan.email ? ` · ${scan.email}` : ''}
                     </p>
+                    {scan.eventTitle ? (
+                      <p className="truncate text-[11px]" style={{ color: ui.textSubtle }}>
+                        Event: {scan.eventTitle}
+                      </p>
+                    ) : null}
                     <p className="mt-0.5 text-xs font-medium" style={{ color: isSuccess ? ui.accent : '#fbbf24' }}>
                       {isSuccess ? 'Checked in' : 'Already checked in'}
                     </p>

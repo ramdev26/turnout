@@ -6392,6 +6392,7 @@ if (preg_match('#^/events/(\\d+)/checkin/scans$#', $path, $m) && $method === 'GE
   $eventId = (int)$m[1];
   $pin = normalize_checkin_pin((string)($_GET['staffPin'] ?? ''));
   $volunteerSessionId = normalize_volunteer_session_id((string)($_GET['volunteerSessionId'] ?? ''));
+  $organizerWide = !empty($_GET['organizerWide']);
   if ($pin === '') json_response(401, ['error' => 'checkin_unauthorized']);
   if ($volunteerSessionId === '') json_response(400, ['error' => 'invalid_volunteer_session']);
 
@@ -6401,7 +6402,7 @@ if (preg_match('#^/events/(\\d+)/checkin/scans$#', $path, $m) && $method === 'GE
   }
 
   $limit = min(200, max(1, (int)($_GET['limit'] ?? 100)));
-  $scans = fetch_volunteer_checkin_scans($pdo, $eventId, $volunteerSessionId, $limit);
+  $scans = fetch_volunteer_checkin_scans($pdo, $eventId, $volunteerSessionId, $limit, $organizerWide);
   json_response(200, ['scans' => $scans, 'total' => count($scans)]);
 }
 

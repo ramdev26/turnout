@@ -204,6 +204,7 @@ export const StaffCheckInScanner: React.FC = () => {
             eventId={eventId}
             staffPin={storedPin}
             volunteerSessionId={volunteerSessionId}
+            organizerWide
             refreshKey={historyRefreshKey}
           />
         )}
