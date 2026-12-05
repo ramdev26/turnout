@@ -590,13 +590,23 @@ export function TicketsList({
   tickets,
   selectedTickets,
   onTicketChange,
+  ticketSalesClosed = false,
 }: {
   tickets: EventTicket[];
   selectedTickets: Record<string, number>;
   onTicketChange: (ticketId: string, quantity: number) => void;
   accent?: string;
   variant?: 'default' | 'dark';
+  ticketSalesClosed?: boolean;
 }) {
+  if (ticketSalesClosed) {
+    return (
+      <div className="landing-showcase-card p-8 text-center text-sm" style={{ color: 'var(--landing-text-muted)' }}>
+        Ticket sales closed when this event started. New purchases are no longer available.
+      </div>
+    );
+  }
+
   if (tickets.length === 0) {
     return (
       <div className="landing-showcase-card p-8 text-center text-sm" style={{ color: 'var(--landing-text-muted)' }}>
@@ -699,14 +709,16 @@ export function CheckoutPanel({
   totalAmount,
   onCheckout,
   isPurchasing,
+  ticketSalesClosed = false,
 }: {
   tickets: EventTicket[];
   selectedTickets: Record<string, number>;
   totalAmount: number;
   onCheckout: () => void;
   isPurchasing: boolean;
+  ticketSalesClosed?: boolean;
 }) {
-  const hasSelection = tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
+  const hasSelection = !ticketSalesClosed && tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
   const lines = tickets.filter((t) => (selectedTickets[t.id] || 0) > 0);
 
   return (
@@ -720,7 +732,14 @@ export function CheckoutPanel({
           Summary
         </h3>
 
-        {!hasSelection ? (
+        {ticketSalesClosed ? (
+          <div className="landing-showcase-cart-empty">
+            <Ticket className="landing-icon mx-auto h-9 w-9 opacity-35" />
+            <p className="landing-type-p mt-3 text-sm leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
+              Ticket sales closed when this event started. New purchases are no longer available.
+            </p>
+          </div>
+        ) : !hasSelection ? (
           <div className="landing-showcase-cart-empty">
             <Ticket className="landing-icon mx-auto h-9 w-9 opacity-35" />
             <p className="landing-type-p mt-3 text-sm leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
@@ -754,11 +773,19 @@ export function CheckoutPanel({
         <button
           type="button"
           onClick={onCheckout}
-          disabled={!hasSelection || isPurchasing}
+          disabled={ticketSalesClosed || !hasSelection || isPurchasing}
           className="landing-showcase-btn-cta landing-type-btn mt-6 flex w-full min-h-[48px] items-center justify-center gap-2 disabled:opacity-45"
         >
-          {isPurchasing ? 'Processing…' : hasSelection ? (totalAmount <= 0 ? 'Complete registration' : 'Proceed to payment') : 'Select passes'}
-          {hasSelection && !isPurchasing ? <ArrowRight className="h-4 w-4" /> : null}
+          {ticketSalesClosed
+            ? 'Sales closed'
+            : isPurchasing
+              ? 'Processing…'
+              : hasSelection
+                ? totalAmount <= 0
+                  ? 'Complete registration'
+                  : 'Proceed to payment'
+                : 'Select passes'}
+          {hasSelection && !isPurchasing && !ticketSalesClosed ? <ArrowRight className="h-4 w-4" /> : null}
         </button>
 
         <div className="mt-5 flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--showcase-border)' }}>

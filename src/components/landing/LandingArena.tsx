@@ -387,6 +387,7 @@ export function LandingArenaPage({
   totalAmount,
   onCheckout,
   isPurchasing,
+  ticketSalesClosed,
 }: LandingTemplateProps) {
   const popularId = useMemo(() => popularTicketId(tickets), [tickets]);
   const tone = landingToneIsDark(event.customization) ? 'dark' : 'light';
@@ -415,7 +416,13 @@ export function LandingArenaPage({
               <span className="landing-arena-currency">Pay in LKR</span>
             </div>
 
-            {tickets.length === 0 ? (
+            {ticketSalesClosed ? (
+              <div className="landing-arena-ticket">
+                <p className="text-sm" style={{ color: 'var(--arena-muted)' }}>
+                  Ticket sales closed when this event started. New purchases are no longer available.
+                </p>
+              </div>
+            ) : tickets.length === 0 ? (
               <div className="landing-arena-ticket">
                 <p className="text-sm" style={{ color: 'var(--arena-muted)' }}>
                   Registration opens soon.
@@ -433,13 +440,15 @@ export function LandingArenaPage({
               ))
             )}
 
-            <ArenaSummary
-              tickets={tickets}
-              selectedTickets={selectedTickets}
-              totalAmount={totalAmount}
-              onCheckout={onCheckout}
-              isPurchasing={isPurchasing}
-            />
+            {!ticketSalesClosed ? (
+              <ArenaSummary
+                tickets={tickets}
+                selectedTickets={selectedTickets}
+                totalAmount={totalAmount}
+                onCheckout={onCheckout}
+                isPurchasing={isPurchasing}
+              />
+            ) : null}
           </main>
         </div>
       </div>
