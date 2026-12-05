@@ -17,6 +17,7 @@ import {
 } from '../lib/eventAccessToken';
 import { trackOrganizerInitiateCheckout } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
+import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../utils/eventSales';
 
 type LocationState = {
   selectedTickets?: Record<string, number>;
@@ -261,6 +262,24 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
           <h2 className="text-2xl font-semibold tracking-tight">{event.title}</h2>
           <p className="mt-2 text-sm text-zinc-500">This event is not published yet. Check back when tickets go live.</p>
           <Link to={backHref} className="mt-6 inline-flex text-sm font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--primary)', ...landingCssVars(event.customization, event.templateId) }}>
+            Back to event
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!eventTicketSalesOpen(event)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white px-4">
+        <div className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-8 text-center text-zinc-900">
+          <h2 className="text-2xl font-semibold tracking-tight">{event.title}</h2>
+          <p className="mt-2 text-sm text-zinc-500">{eventTicketSalesClosedMessage()}</p>
+          <Link
+            to={backHref}
+            className="mt-6 inline-flex text-sm font-semibold underline-offset-2 hover:underline"
+            style={{ color: 'var(--primary)', ...landingCssVars(event.customization, event.templateId) }}
+          >
             Back to event
           </Link>
         </div>
