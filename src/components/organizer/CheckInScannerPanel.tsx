@@ -10,13 +10,64 @@ import { Camera, CheckCircle2, Keyboard, RefreshCw, ScanLine, XCircle } from 'lu
 
 const READER_ID = 'checkin-qr-reader';
 const SCAN_COOLDOWN_MS = 2800;
+const BOTH_ROOMS_RE = /both|combo|bundle|pair/i;
+const TAKE_MY_BASS_RE = /take\s*my\s*bass|\btmb\b/i;
+const CLUB_CTRL_RE = /club\s*ctrl|\bctrl\b/i;
 
 type CheckinResult = {
   ok: boolean;
   alreadyCheckedIn?: boolean;
   message?: string;
   attendee?: Attendee;
+  scannedEvent?: {
+    eventId: string;
+    title: string;
+    crossEvent?: boolean;
+  } | null;
 };
+
+type TierAccent = {
+  color: string;
+  softBg: string;
+  strongBg: string;
+  label: string;
+  shortLabel: string;
+};
+
+function resolveTierAccent(ticketName?: string | null): TierAccent | null {
+  const label = (ticketName || '').trim();
+  if (!label) return null;
+  // Keep QR brand hues, but make scanner feedback much louder so pink vs red
+  // stays obvious under door lighting / small phone borders.
+  if (BOTH_ROOMS_RE.test(label)) {
+    return {
+      color: '#d4af37',
+      softBg: 'rgba(212, 175, 55, 0.22)',
+      strongBg: 'rgba(212, 175, 55, 0.55)',
+      label: 'Both Rooms',
+      shortLabel: 'BOTH',
+    };
+  }
+  if (TAKE_MY_BASS_RE.test(label)) {
+    return {
+      color: '#ff2d8f',
+      softBg: 'rgba(255, 45, 143, 0.24)',
+      strongBg: 'rgba(255, 45, 143, 0.72)',
+      label: 'Take My Bass',
+      shortLabel: 'TMB',
+    };
+  }
+  if (CLUB_CTRL_RE.test(label)) {
+    return {
+      color: '#e8342a',
+      softBg: 'rgba(232, 52, 42, 0.24)',
+      strongBg: 'rgba(232, 52, 42, 0.72)',
+      label: 'Club CTRL',
+      shortLabel: 'CTRL',
+    };
+  }
+  return null;
+}
 
 export type CheckInScannerPanelProps = {
   eventId: string;
@@ -31,6 +82,7 @@ export type CheckInScannerPanelProps = {
   offlineCheckIn?: ((qrToken: string) => Promise<CheckinResult>) | null;
   /** Shown under the status strip when offline mode is active. */
   offlineModeActive?: boolean;
+  allowOrganizerWide?: boolean;
   className?: string;
   onCheckInSuccess?: (result: CheckinResult) => void;
 };
@@ -41,6 +93,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
   volunteerSessionId = null,
   offlineCheckIn = null,
   offlineModeActive = false,
+  allowOrganizerWide = false,
   className,
   onCheckInSuccess,
 }) => {
@@ -58,6 +111,8 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
   const [manualToken, setManualToken] = useState('');
   const [showManual, setShowManual] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [organizerWide, setOrganizerWide] = useState(allowOrganizerWide);
+  const [lastScannedEvent, setLastScannedEvent] = useState<CheckinResult['scannedEvent']>(null);
 
   const qrRef = useRef<Html5Qrcode | null>(null);
   const readerIdRef = useRef(`${READER_ID}-${eventId}`);
@@ -83,7 +138,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
     async (rawScan: string) => {
       if (!eventId || processingRef.current) return;
 
-      const parsed = parseQrCheckInPayload(rawScan, eventId);
+      const parsed = parseQrCheckInPayload(rawScan, organizerWide ? undefined : eventId);
       if (parsed.error === 'empty' || parsed.error === 'invalid' || !parsed.qrToken) {
         setStatus('error');
         setStatusMsg('Unrecognized QR code. Scan the ticket QR from the confirmation email.');
@@ -120,15 +175,17 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
             return;
           }
         } else {
-          const body: { qrToken: string; staffPin?: string; volunteerSessionId?: string } = {
+          const body: { qrToken: string; organizerWide?: boolean; staffPin?: string; volunteerSessionId?: string } = {
             qrToken: parsed.qrToken,
           };
+          if (organizerWide) body.organizerWide = true;
           if (staffPinRef.current) body.staffPin = staffPinRef.current;
           if (volunteerSessionIdRef.current) body.volunteerSessionId = volunteerSessionIdRef.current;
           res = await api.post<CheckinResult>(`/api/events/${eventId}/checkin`, body);
         }
 
         setLastAttendee(res.attendee || null);
+        setLastScannedEvent(res.scannedEvent || null);
         if (res.alreadyCheckedIn) {
           setStatus('warning');
           setStatusMsg(res.message || 'Already checked in');
@@ -144,6 +201,7 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
         setStatus('error');
         setStatusMsg(err?.message || err?.error || 'Check-in failed');
         setLastAttendee(null);
+        setLastScannedEvent(null);
         lastScannedTokenRef.current = null;
       } finally {
         window.setTimeout(() => {
@@ -242,20 +300,23 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
     };
   }, [startCamera, stopCamera]);
 
+  const tierAccent =
+    status === 'success' || status === 'warning' ? resolveTierAccent(lastAttendee?.ticketName) : null;
+  const successAccent = tierAccent?.color || ui.accent;
   const statusBorder =
     status === 'success'
-      ? ui.accent
+      ? successAccent
       : status === 'warning'
-        ? '#fbbf24'
+        ? tierAccent?.color || '#fbbf24'
         : status === 'error'
           ? '#f87171'
           : ui.borderColor;
 
   const statusBg =
     status === 'success'
-      ? ui.accentSoft
+      ? tierAccent?.softBg || `${successAccent}20`
       : status === 'warning'
-        ? 'rgba(245, 158, 11, 0.12)'
+        ? tierAccent?.softBg || 'rgba(245, 158, 11, 0.12)'
         : status === 'error'
           ? 'rgba(248, 113, 113, 0.12)'
           : ui.cardMutedBg;
@@ -300,16 +361,58 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
         </div>
       </div>
 
+      {allowOrganizerWide && (
+        <div className="rounded-xl border px-3 py-2" style={cardStyle}>
+          <label className="flex items-center gap-2 text-xs font-medium">
+            <input
+              type="checkbox"
+              checked={organizerWide}
+              disabled={offlineModeActive}
+              onChange={(e) => setOrganizerWide(e.target.checked)}
+            />
+            Organizer-wide scan (accept tickets from your other events)
+          </label>
+          {offlineModeActive ? (
+            <p className="mt-1 text-[11px]" style={{ color: ui.textMuted }}>
+              Turn off offline mode to enable organizer-wide scanning.
+            </p>
+          ) : null}
+        </div>
+      )}
+
       {cameraError && (
         <p className="rounded-xl border px-4 py-3 text-sm" style={{ borderColor: '#fbbf24', background: 'rgba(245,158,11,0.12)', color: ui.text }}>
           {cameraError}
         </p>
       )}
 
-      <div className="rounded-2xl border p-4 sm:p-5" style={{ borderColor: statusBorder, background: statusBg }}>
+      <div
+        className={cn('overflow-hidden rounded-2xl border-2 p-4 sm:p-5', tierAccent && 'border-l-[10px]')}
+        style={{
+          borderColor: statusBorder,
+          background: statusBg,
+          boxShadow: tierAccent ? `0 0 0 1px ${tierAccent.color}55, 0 10px 28px ${tierAccent.color}33` : undefined,
+        }}
+      >
+        {tierAccent ? (
+          <div
+            className="mb-3 inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-black uppercase tracking-[0.14em] text-black"
+            style={{ background: tierAccent.strongBg, color: '#111827', boxShadow: `inset 0 0 0 1px ${tierAccent.color}` }}
+          >
+            <span
+              className="inline-block h-3 w-3 rounded-full"
+              style={{ background: tierAccent.color, boxShadow: `0 0 0 3px ${tierAccent.color}55` }}
+              aria-hidden
+            />
+            {tierAccent.shortLabel}
+            <span className="font-bold tracking-normal normal-case opacity-80">· {tierAccent.label}</span>
+          </div>
+        ) : null}
         <div className="flex items-start gap-3">
-          {status === 'success' && <CheckCircle2 className="h-6 w-6 shrink-0" style={{ color: ui.accent }} />}
-          {status === 'warning' && <CheckCircle2 className="h-6 w-6 shrink-0 text-amber-400" />}
+          {status === 'success' && <CheckCircle2 className="h-7 w-7 shrink-0" style={{ color: successAccent }} />}
+          {status === 'warning' && (
+            <CheckCircle2 className="h-7 w-7 shrink-0" style={{ color: tierAccent?.color || '#fbbf24' }} />
+          )}
           {status === 'error' && <XCircle className="h-6 w-6 shrink-0 text-red-400" />}
           {status === 'idle' && <ScanLine className="h-6 w-6 shrink-0" style={{ color: ui.textMuted }} />}
           <div className="min-w-0 flex-1">
@@ -321,9 +424,21 @@ export const CheckInScannerPanel: React.FC<CheckInScannerPanelProps> = ({
                 <p className="text-lg font-bold" style={{ color: ui.text }}>
                   {lastAttendee.fullName}
                 </p>
-                <p className="text-sm" style={{ color: ui.textMuted }}>
-                  {lastAttendee.ticketName} · {lastAttendee.email}
+                <p
+                  className="text-sm font-semibold"
+                  style={{ color: tierAccent?.color || ui.textMuted }}
+                >
+                  {lastAttendee.ticketName}
                 </p>
+                <p className="text-sm" style={{ color: ui.textMuted }}>
+                  {lastAttendee.email}
+                </p>
+                {lastScannedEvent?.title ? (
+                  <p className="mt-1 text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                    Event: {lastScannedEvent.title}
+                    {lastScannedEvent.crossEvent ? ' (cross-event)' : ''}
+                  </p>
+                ) : null}
               </div>
             )}
           </div>

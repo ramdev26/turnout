@@ -6392,6 +6392,7 @@ if (preg_match('#^/events/(\\d+)/checkin/scans$#', $path, $m) && $method === 'GE
   $eventId = (int)$m[1];
   $pin = normalize_checkin_pin((string)($_GET['staffPin'] ?? ''));
   $volunteerSessionId = normalize_volunteer_session_id((string)($_GET['volunteerSessionId'] ?? ''));
+  $organizerWide = !empty($_GET['organizerWide']);
   if ($pin === '') json_response(401, ['error' => 'checkin_unauthorized']);
   if ($volunteerSessionId === '') json_response(400, ['error' => 'invalid_volunteer_session']);
 
@@ -6401,7 +6402,7 @@ if (preg_match('#^/events/(\\d+)/checkin/scans$#', $path, $m) && $method === 'GE
   }
 
   $limit = min(200, max(1, (int)($_GET['limit'] ?? 100)));
-  $scans = fetch_volunteer_checkin_scans($pdo, $eventId, $volunteerSessionId, $limit);
+  $scans = fetch_volunteer_checkin_scans($pdo, $eventId, $volunteerSessionId, $limit, $organizerWide);
   json_response(200, ['scans' => $scans, 'total' => count($scans)]);
 }
 
@@ -6636,10 +6637,11 @@ if (preg_match('#^/events/(\\d+)/invitees$#', $path, $m) && $method === 'GET') {
   $pdo = db();
   require_event_owner($pdo, $eventId, $uid, 'editor');
   ensure_order_bank_transfer_columns($pdo);
+  ensure_attendees_custom_fields_column($pdo);
 
   $stmt = $pdo->prepare(
     'SELECT a.id, a.order_id, a.ticket_id, a.full_name, a.email, a.phone, a.qr_token, a.checked_in_at, a.created_at,
-            t.name AS ticket_name
+            a.custom_fields_json, t.name AS ticket_name
      FROM attendees a
      INNER JOIN orders o ON o.id = a.order_id
      LEFT JOIN tickets t ON t.id = a.ticket_id
@@ -6694,13 +6696,17 @@ if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'PO
   $failed = 0;
   $emailed = 0;
   $seenEmails = [];
+  $seenPassIds = [];
+  $seatRows = [];
 
-  foreach ($rawInvitees as $idx => $raw) {
+  // Expand sheet rows (optional passId + quantity) into one VIP seat each.
+  foreach ($rawInvitees as $raw) {
     if (!is_array($raw)) {
       $failed++;
       $results[] = [
         'fullName' => '',
         'email' => '',
+        'passId' => null,
         'ok' => false,
         'error' => 'Invalid invitee row.',
       ];
@@ -6708,30 +6714,129 @@ if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'PO
     }
 
     $fullName = trim((string)($raw['fullName'] ?? $raw['name'] ?? ''));
-    $email = strtolower(trim((string)($raw['email'] ?? '')));
+    $emailRaw = strtolower(trim((string)($raw['email'] ?? '')));
     $phone = trim((string)($raw['phone'] ?? ''));
+    $passReason = trim((string)($raw['passReason'] ?? $raw['reason'] ?? ''));
+    $basePassId = normalize_vip_pass_id($raw['passId'] ?? $raw['id'] ?? null);
+    $qty = (int)($raw['quantity'] ?? $raw['tickets'] ?? 1);
+    if ($qty < 1) $qty = 1;
+    if ($qty > 20) $qty = 20;
 
-    if ($fullName === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if ($fullName === '') {
       $failed++;
       $results[] = [
-        'fullName' => $fullName,
-        'email' => $email,
+        'fullName' => '',
+        'email' => $emailRaw,
+        'passId' => $basePassId,
         'ok' => false,
-        'error' => 'Name and a valid email are required.',
+        'error' => 'Name is required.',
       ];
       continue;
     }
+
+    if ($emailRaw !== '' && !filter_var($emailRaw, FILTER_VALIDATE_EMAIL)) {
+      $failed++;
+      $results[] = [
+        'fullName' => $fullName,
+        'email' => $emailRaw,
+        'passId' => $basePassId,
+        'ok' => false,
+        'error' => 'Enter a valid email, or leave email blank for QR-only passes.',
+      ];
+      continue;
+    }
+
+    if ($basePassId === null && $emailRaw === '') {
+      $failed++;
+      $results[] = [
+        'fullName' => $fullName,
+        'email' => '',
+        'passId' => null,
+        'ok' => false,
+        'error' => 'Provide an email or a pass ID (e.g. TMBCC0001).',
+      ];
+      continue;
+    }
+
+    for ($seat = 1; $seat <= $qty; $seat++) {
+      $passId = $basePassId;
+      if ($passId !== null && $qty > 1) {
+        $passId = $seat === 1 ? $passId : ($basePassId . '-' . $seat);
+        $passId = normalize_vip_pass_id($passId);
+      }
+      $email = $emailRaw;
+      if ($email === '') {
+        if ($passId === null) {
+          $failed++;
+          $results[] = [
+            'fullName' => $fullName,
+            'email' => '',
+            'passId' => null,
+            'ok' => false,
+            'error' => 'Provide an email or a pass ID (e.g. TMBCC0001).',
+          ];
+          continue;
+        }
+        $email = synthetic_vip_pass_email($passId);
+      } elseif ($qty > 1 && $seat > 1) {
+        // Unique synthetic mailbox per extra seat when one email covers multiple tickets.
+        $local = explode('@', $email, 2);
+        $email = $local[0] . '+p' . $seat . '@' . ($local[1] ?? 'pass.turnout.local');
+      }
+
+      $seatRows[] = [
+        'fullName' => $fullName,
+        'email' => $email,
+        'phone' => $phone,
+        'passId' => $passId,
+        'passReason' => $passReason,
+        'hasRealEmail' => $emailRaw !== '' && $seat === 1 && !is_synthetic_vip_pass_email($email),
+      ];
+    }
+  }
+
+  if (count($seatRows) > 200) {
+    json_response(400, [
+      'error' => 'too_many_invitees',
+      'message' => 'Upload at most 200 VIP passes at a time (after expanding ticket quantities).',
+    ]);
+  }
+
+  foreach ($seatRows as $seat) {
+    $fullName = (string)$seat['fullName'];
+    $email = (string)$seat['email'];
+    $phone = (string)$seat['phone'];
+    $passId = $seat['passId'] !== null ? (string)$seat['passId'] : null;
+    $passReason = (string)$seat['passReason'];
+    $hasRealEmail = !empty($seat['hasRealEmail']);
+
     if (isset($seenEmails[$email])) {
       $failed++;
       $results[] = [
         'fullName' => $fullName,
         'email' => $email,
+        'passId' => $passId,
         'ok' => false,
         'error' => 'Duplicate email in this upload.',
       ];
       continue;
     }
     $seenEmails[$email] = true;
+
+    if ($passId !== null) {
+      if (isset($seenPassIds[$passId]) || event_has_vip_pass_id($pdo, $eventId, $passId)) {
+        $failed++;
+        $results[] = [
+          'fullName' => $fullName,
+          'email' => $email,
+          'passId' => $passId,
+          'ok' => false,
+          'error' => 'Pass ID ' . $passId . ' is already used on this event.',
+        ];
+        continue;
+      }
+      $seenPassIds[$passId] = true;
+    }
 
     $orderId = 0;
     $attRow = null;
@@ -6768,6 +6873,8 @@ if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'PO
         'fullName' => $fullName,
         'email' => $email,
         'phone' => $phone,
+        'passId' => $passId,
+        'passReason' => $passReason,
         'customFields' => [],
       ]];
 
@@ -6838,6 +6945,7 @@ if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'PO
       $results[] = [
         'fullName' => $fullName,
         'email' => $email,
+        'passId' => $passId,
         'ok' => false,
         'error' => $rowError,
       ];
@@ -6846,7 +6954,7 @@ if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'PO
 
     $created++;
     $emailSent = false;
-    if ($sendEmail && $orderId > 0) {
+    if ($sendEmail && $hasRealEmail && $orderId > 0) {
       try {
         $emailSent = send_vip_invite_pass_email($pdo, $orderId);
         if ($emailSent) $emailed++;
@@ -6859,9 +6967,11 @@ if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'PO
     $results[] = [
       'fullName' => $fullName,
       'email' => $email,
+      'passId' => $shape['passId'] ?? $passId,
       'ok' => true,
       'attendeeId' => $shape['id'],
       'orderId' => (string)$orderId,
+      'qrToken' => $shape['qrToken'] ?? null,
       'emailSent' => $emailSent,
     ];
   }
@@ -6964,7 +7074,7 @@ if (preg_match('#^/events/(\\d+)/invitees/(\\d+)/pass-link$#', $path, $m) && $me
   ensure_order_bank_transfer_columns($pdo);
 
   $stmt = $pdo->prepare(
-    'SELECT a.id, a.order_id, a.full_name, a.email, a.qr_token, o.payment_method, o.status AS order_status,
+    'SELECT a.id, a.order_id, a.full_name, a.email, a.qr_token, a.custom_fields_json, o.payment_method, o.status AS order_status,
             e.title AS event_title, e.event_date, e.location, e.banner_url, t.name AS ticket_name
      FROM attendees a
      INNER JOIN orders o ON o.id = a.order_id
@@ -7012,6 +7122,7 @@ if (preg_match('#^/events/(\\d+)/invitees/(\\d+)/pass-link$#', $path, $m) && $me
       'fullName' => (string)$row['full_name'],
       'email' => (string)$row['email'],
       'qrToken' => (string)$row['qr_token'],
+      'passId' => attendee_pass_id_from_custom($row['custom_fields_json'] ?? null),
       'ticketName' => (string)($row['ticket_name'] ?? 'VIP Pass'),
     ],
     'event' => [
@@ -7209,16 +7320,26 @@ if (preg_match('#^/events/(\\d+)/checkin$#', $path, $m) && $method === 'POST') {
   $eventId = (int)$m[1];
   $body = read_json_body();
   $token = (string)($body['qrToken'] ?? '');
+  $organizerWide = !empty($body['organizerWide']);
   if (normalize_qr_token_lookup($token) === '') {
     json_response(400, ['error' => 'invalid_qr_token', 'message' => 'Scan a valid ticket QR code.']);
   }
 
   $pdo = db();
-  require_checkin_access($pdo, $eventId, $body);
+  $accessUid = require_checkin_access($pdo, $eventId, $body);
+  $ownerStmt = $pdo->prepare('SELECT organizer_user_id FROM events WHERE id = ? LIMIT 1');
+  $ownerStmt->execute([$eventId]);
+  $ownerRow = $ownerStmt->fetch();
+  if (!$ownerRow) {
+    json_response(404, ['error' => 'event_not_found']);
+  }
+  $ownerUserId = (int)($ownerRow['organizer_user_id'] ?? 0);
 
   $volunteerSessionId = (string)($body['volunteerSessionId'] ?? '');
   $scannedAt = isset($body['scannedAt']) ? (string)$body['scannedAt'] : null;
-  $result = apply_attendee_checkin($pdo, $eventId, $token, $volunteerSessionId, $scannedAt);
+  $result = ($organizerWide && $ownerUserId > 0)
+    ? apply_attendee_checkin_owner_wide($pdo, $ownerUserId, $eventId, $token, $volunteerSessionId, $scannedAt)
+    : apply_attendee_checkin($pdo, $eventId, $token, $volunteerSessionId, $scannedAt);
 
   if (empty($result['ok'])) {
     $status = ($result['error'] ?? '') === 'attendee_not_found' ? 404 : 400;
@@ -7233,6 +7354,7 @@ if (preg_match('#^/events/(\\d+)/checkin$#', $path, $m) && $method === 'POST') {
     'alreadyCheckedIn' => !empty($result['alreadyCheckedIn']),
     'checkedInAt' => $result['checkedInAt'] ?? null,
     'attendee' => $result['attendee'] ?? null,
+    'scannedEvent' => $result['scannedEvent'] ?? null,
     'message' => $result['message'] ?? 'Checked in',
   ]);
 }

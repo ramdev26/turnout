@@ -139,6 +139,72 @@ function validate_attendees_for_order(array $normalizedItems, array $attendees, 
   }
 }
 
+/**
+ * Organizer pass list IDs (e.g. TMBCC0001) stored on VIP invitees.
+ */
+function normalize_vip_pass_id(mixed $raw): ?string {
+  $id = strtoupper(trim((string)$raw));
+  $id = preg_replace('/\s+/', '', $id) ?? $id;
+  if ($id === '') return null;
+  if (!preg_match('/^[A-Z0-9][A-Z0-9_-]{1,31}$/', $id)) return null;
+  return $id;
+}
+
+function attendee_pass_id_from_custom(mixed $customFieldsJson): ?string {
+  $custom = decode_attendee_custom_fields($customFieldsJson);
+  if (!is_array($custom)) return null;
+  return normalize_vip_pass_id($custom['passId'] ?? $custom['pass_id'] ?? null);
+}
+
+function is_synthetic_vip_pass_email(string $email): bool {
+  $email = strtolower(trim($email));
+  return (bool)preg_match('/@pass\.turnout\.local$/', $email);
+}
+
+function synthetic_vip_pass_email(string $passId): string {
+  $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '', $passId) ?? '');
+  if ($slug === '') $slug = 'pass' . substr(bin2hex(random_bytes(4)), 0, 8);
+  return $slug . '@pass.turnout.local';
+}
+
+function merge_attendee_custom_fields_json(?string $checkoutJson, array $systemFields): ?string {
+  $stored = [];
+  if ($checkoutJson !== null && $checkoutJson !== '') {
+    $decoded = json_decode($checkoutJson, true);
+    if (is_array($decoded)) $stored = $decoded;
+  }
+  foreach ($systemFields as $key => $value) {
+    $key = trim((string)$key);
+    $value = trim((string)$value);
+    if ($key === '' || $value === '') continue;
+    if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/', $key)) continue;
+    $stored[$key] = function_exists('mb_substr') ? mb_substr($value, 0, 80) : substr($value, 0, 80);
+  }
+  if ($stored === []) return null;
+  return json_encode($stored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+}
+
+function event_has_vip_pass_id(PDO $pdo, int $eventId, string $passId): bool {
+  $passId = normalize_vip_pass_id($passId);
+  if ($passId === null) return false;
+  // Match stored passId in custom_fields_json (JSON/JSONB or plain text).
+  // Postgres JSONB cannot use LIKE without a text cast.
+  $needle = '"passId":"' . $passId . '"';
+  $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+  $jsonExpr = $driver === 'pgsql'
+    ? 'CAST(custom_fields_json AS TEXT)'
+    : 'custom_fields_json';
+  $stmt = $pdo->prepare(
+    "SELECT id FROM attendees
+     WHERE event_id = ?
+       AND custom_fields_json IS NOT NULL
+       AND {$jsonExpr} LIKE ?
+     LIMIT 1"
+  );
+  $stmt->execute([$eventId, '%' . $needle . '%']);
+  return (bool)$stmt->fetch();
+}
+
 function attendee_api_shape(array $a, int $eventId): array {
   $shape = [
     'id' => (string)$a['id'],
@@ -154,6 +220,9 @@ function attendee_api_shape(array $a, int $eventId): array {
   ];
   $custom = decode_attendee_custom_fields($a['custom_fields_json'] ?? null);
   if ($custom !== null) $shape['customFields'] = $custom;
+  $passId = attendee_pass_id_from_custom($a['custom_fields_json'] ?? null);
+  if ($passId !== null) $shape['passId'] = $passId;
+  if (isset($a['order_id'])) $shape['orderId'] = (string)$a['order_id'];
   return $shape;
 }
 
@@ -183,6 +252,16 @@ function insert_attendees_for_order(
     }
     validate_attendee_custom_fields($checkoutFields, $a['customFields'] ?? null);
     $customJson = sanitize_attendee_custom_fields($checkoutFields, $a['customFields'] ?? null);
+    $systemFields = [];
+    $passId = normalize_vip_pass_id($a['passId'] ?? null);
+    if ($passId !== null) $systemFields['passId'] = $passId;
+    $passReason = trim((string)($a['passReason'] ?? ''));
+    if ($passReason !== '') {
+      $systemFields['passReason'] = function_exists('mb_substr')
+        ? mb_substr($passReason, 0, 80)
+        : substr($passReason, 0, 80);
+    }
+    $customJson = merge_attendee_custom_fields_json($customJson, $systemFields);
     $qr = bin2hex(random_bytes(16));
     $attIns->execute([$orderId, $eventId, $ticketId, $fullName, $email, $phone !== '' ? $phone : null, $qr, $customJson]);
     $created++;
@@ -310,7 +389,7 @@ function log_volunteer_checkin_scan(
   ]);
 }
 
-function fetch_volunteer_checkin_scans(PDO $pdo, int $eventId, string $volunteerSessionId, int $limit = 100): array {
+function fetch_volunteer_checkin_scans(PDO $pdo, int $eventId, string $volunteerSessionId, int $limit = 100, bool $organizerWide = false): array {
   $sessionId = normalize_volunteer_session_id($volunteerSessionId);
   if ($sessionId === '') return [];
 
@@ -318,18 +397,40 @@ function fetch_volunteer_checkin_scans(PDO $pdo, int $eventId, string $volunteer
   if ($limit < 1) $limit = 1;
   if ($limit > 200) $limit = 200;
 
-  $stmt = $pdo->prepare(
-    'SELECT id, attendee_id, full_name, ticket_name, email, outcome, scanned_at
-     FROM checkin_scans
-     WHERE event_id = ? AND volunteer_session_id = ?
-     ORDER BY scanned_at DESC
-     LIMIT ' . (int)$limit
-  );
-  $stmt->execute([$eventId, $sessionId]);
+  if ($organizerWide) {
+    $ownerStmt = $pdo->prepare('SELECT organizer_user_id FROM events WHERE id = ? LIMIT 1');
+    $ownerStmt->execute([$eventId]);
+    $ownerRow = $ownerStmt->fetch();
+    $ownerId = (int)($ownerRow['organizer_user_id'] ?? 0);
+    if ($ownerId <= 0) return [];
+
+    $stmt = $pdo->prepare(
+      'SELECT s.id, s.event_id, s.attendee_id, s.full_name, s.ticket_name, s.email, s.outcome, s.scanned_at, e.title AS event_title
+       FROM checkin_scans s
+       INNER JOIN events e ON e.id = s.event_id
+       WHERE e.organizer_user_id = ? AND s.volunteer_session_id = ?
+       ORDER BY s.scanned_at DESC
+       LIMIT ' . (int)$limit
+    );
+    $stmt->execute([$ownerId, $sessionId]);
+  } else {
+    $stmt = $pdo->prepare(
+      'SELECT s.id, s.event_id, s.attendee_id, s.full_name, s.ticket_name, s.email, s.outcome, s.scanned_at, e.title AS event_title
+       FROM checkin_scans s
+       LEFT JOIN events e ON e.id = s.event_id
+       WHERE s.event_id = ? AND s.volunteer_session_id = ?
+       ORDER BY s.scanned_at DESC
+       LIMIT ' . (int)$limit
+    );
+    $stmt->execute([$eventId, $sessionId]);
+  }
+
   $rows = [];
   while ($r = $stmt->fetch()) {
     $rows[] = [
       'id' => (string)$r['id'],
+      'eventId' => (string)($r['event_id'] ?? ''),
+      'eventTitle' => (string)($r['event_title'] ?? ''),
       'attendeeId' => $r['attendee_id'] !== null ? (string)$r['attendee_id'] : null,
       'fullName' => (string)$r['full_name'],
       'ticketName' => (string)$r['ticket_name'],
@@ -535,4 +636,56 @@ function apply_attendee_checkin(
     'attendee' => $attendee,
     'message' => 'Welcome, ' . $attendee['fullName'] . '!',
   ];
+}
+
+/**
+ * Organizer-wide scan mode: resolve QR across accessible events, then apply check-in on the owning event.
+ * Useful when one door scans combined tiers from sibling events.
+ *
+ * @return array<string,mixed>
+ */
+function apply_attendee_checkin_owner_wide(
+  PDO $pdo,
+  int $ownerUserId,
+  int $fallbackEventId,
+  string $rawToken,
+  string $volunteerSessionId = '',
+  ?string $scannedAtRaw = null
+): array {
+  $token = normalize_qr_token_lookup($rawToken);
+  if ($token === '') {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'invalid_qr_token', 'message' => 'Scan a valid ticket QR code.'];
+  }
+
+  $scanStmt = $pdo->prepare(
+    'SELECT a.event_id, e.title, e.organizer_user_id
+     FROM attendees a
+     INNER JOIN events e ON e.id = a.event_id
+     WHERE LOWER(a.qr_token) = ?
+     LIMIT 1'
+  );
+  $scanStmt->execute([$token]);
+  $hit = $scanStmt->fetch();
+  if (!$hit) {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'attendee_not_found', 'message' => 'Ticket not found. Check the QR code or token.'];
+  }
+
+  $resolvedEventId = (int)($hit['event_id'] ?? 0);
+  if ($resolvedEventId <= 0) {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'event_not_found', 'message' => 'This ticket event could not be resolved.'];
+  }
+  $hitOwnerId = (int)($hit['organizer_user_id'] ?? 0);
+  if ($ownerUserId <= 0 || $hitOwnerId !== $ownerUserId) {
+    return ['ok' => false, 'alreadyCheckedIn' => false, 'error' => 'forbidden', 'message' => 'This ticket belongs to an event outside your workspace.'];
+  }
+
+  $result = apply_attendee_checkin($pdo, $resolvedEventId, $token, $volunteerSessionId, $scannedAtRaw);
+  if (!empty($result['ok'])) {
+    $result['scannedEvent'] = [
+      'eventId' => (string)$resolvedEventId,
+      'title' => (string)($hit['title'] ?? ''),
+      'crossEvent' => $resolvedEventId !== $fallbackEventId,
+    ];
+  }
+  return $result;
 }
