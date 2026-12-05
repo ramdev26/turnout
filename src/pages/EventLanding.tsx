@@ -25,6 +25,7 @@ import {
   shouldRecordTrackedLinkClick,
 } from '../lib/trackedLinkStorage';
 import { purchaseLimitsFromEvent, purchaseLimitsSummary } from '../utils/purchaseLimits';
+import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../utils/eventSales';
 import {
   trackOrganizerInitiateCheckout,
   trackOrganizerViewContent,
@@ -202,7 +203,11 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
     [event]
   );
 
+  const ticketSalesOpen = eventTicketSalesOpen(event);
+  const ticketSalesClosed = Boolean(event) && !ticketSalesOpen;
+
   const handleTicketChange = (ticketId: string, quantity: number) => {
+    if (!eventTicketSalesOpen(event)) return;
     const ticket = tickets.find((t) => t.id === ticketId);
     const inventoryMax = ticket ? ticketRemaining(ticket) : 0;
     const limits = purchaseLimitsFromEvent(event);
@@ -271,7 +276,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
   const hasSelectedTickets = tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
 
   const handlePurchase = () => {
-    if (!event || !hasSelectedTickets) return;
+    if (!event || !hasSelectedTickets || !eventTicketSalesOpen(event)) return;
 
     const isDesktop = window.matchMedia('(min-width: 768px)').matches;
     if (isDesktop) {
@@ -378,7 +383,18 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
 
   return (
     <div style={landingCssVars(event.customization, event.templateId)} className="min-h-dvh transition-[background] duration-700">
-      {limitsSummary ? (
+      {ticketSalesClosed ? (
+        <div
+          className="relative z-20 border-b px-4 py-2.5 text-center text-xs font-semibold sm:text-sm"
+          style={{
+            borderColor: 'var(--landing-border)',
+            background: 'color-mix(in srgb, #b45309 16%, var(--landing-surface))',
+            color: 'var(--landing-text)',
+          }}
+        >
+          {eventTicketSalesClosedMessage()}
+        </div>
+      ) : limitsSummary ? (
         <div
           className="relative z-20 border-b px-4 py-2.5 text-center text-xs font-semibold sm:text-sm"
           style={{
@@ -393,14 +409,15 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
       {template.render({
         event,
         tickets,
-        selectedTickets,
+        selectedTickets: ticketSalesClosed ? {} : selectedTickets,
         onTicketChange: handleTicketChange,
-        totalAmount: payableTotal,
+        totalAmount: ticketSalesClosed ? 0 : payableTotal,
         onCheckout: handlePurchase,
         isPurchasing,
+        ticketSalesClosed,
       })}
 
-      {hasSelectedTickets && !checkoutOpen && (
+      {hasSelectedTickets && !checkoutOpen && !ticketSalesClosed && (
         <div
           className="landing-glass fixed inset-x-0 bottom-0 z-[60] border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
           style={{ borderColor: 'var(--landing-border)' }}
@@ -416,7 +433,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
         </div>
       )}
 
-      {checkoutOpen && (
+      {checkoutOpen && !ticketSalesClosed && (
         <EventCheckoutForm
           key={`checkout-${event.id}-${orderItems.map((i) => `${i.ticketId}:${i.quantity}`).join('|')}`}
           event={event}
@@ -428,7 +445,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
         />
       )}
 
-      {hasSelectedTickets && !checkoutOpen ? (
+      {hasSelectedTickets && !checkoutOpen && !ticketSalesClosed ? (
         <div className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" aria-hidden />
       ) : null}
     </div>

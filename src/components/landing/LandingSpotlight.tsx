@@ -424,6 +424,7 @@ export function LandingSpotlightPage({
   totalAmount,
   onCheckout,
   isPurchasing,
+  ticketSalesClosed,
 }: LandingTemplateProps) {
   const title = event.customization?.heroText?.trim() || event.title;
   const lead = (event.customization?.heroSubtext || '').trim();
@@ -432,11 +433,15 @@ export function LandingSpotlightPage({
   const category = resolveEventCategory(event.customization?.eventCategory);
 
   const hasSelection = useMemo(
-    () => tickets.some((t) => (selectedTickets[t.id] || 0) > 0),
-    [tickets, selectedTickets]
+    () => !ticketSalesClosed && tickets.some((t) => (selectedTickets[t.id] || 0) > 0),
+    [tickets, selectedTickets, ticketSalesClosed]
   );
 
   const handleGetTickets = () => {
+    if (ticketSalesClosed) {
+      scrollTo('landing-tickets');
+      return;
+    }
     if (hasSelection) onCheckout();
     else scrollTo('landing-tickets');
   };
@@ -486,10 +491,18 @@ export function LandingSpotlightPage({
                 <section id="landing-tickets" className="sp-block scroll-mt-28">
                   <div className="sp-tickets-head">
                     <h2 className="sp-h2 landing-type-h2">Choose your tickets</h2>
-                    <p className="sp-muted">Select seats, then continue to secure checkout.</p>
+                    <p className="sp-muted">
+                      {ticketSalesClosed
+                        ? 'Ticket sales closed when this event started.'
+                        : 'Select seats, then continue to secure checkout.'}
+                    </p>
                   </div>
 
-                  {tickets.length === 0 ? (
+                  {ticketSalesClosed ? (
+                    <div className="sp-empty">
+                      Ticket sales closed when this event started. New purchases are no longer available.
+                    </div>
+                  ) : tickets.length === 0 ? (
                     <div className="sp-empty">Tickets will appear here when registration opens.</div>
                   ) : (
                     <div className="sp-ticket-list">

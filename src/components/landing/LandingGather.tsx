@@ -20,6 +20,7 @@ import {
   resolveEventLocationLabel,
   resolveOnlinePlatform,
 } from '../../utils/eventLocation';
+import { eventTicketSalesOpen } from '../../utils/eventSales';
 
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -155,10 +156,10 @@ function GatherRegisterCard({
   totalAmount,
   onCheckout,
   isPurchasing,
+  ticketSalesClosed,
 }: LandingTemplateProps) {
-  const tba = !!event.customization?.scheduleTba;
-  const ended = !tba && new Date(event.date).getTime() < Date.now();
-  const hasSelection = tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
+  const ended = Boolean(ticketSalesClosed) || !eventTicketSalesOpen(event);
+  const hasSelection = !ended && tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
   const available = tickets.some((t) => ticketRemaining(t) > 0);
 
   return (
@@ -175,7 +176,7 @@ function GatherRegisterCard({
       <div className="gt-register-body">
         <p className="gt-register-lead">
           {ended
-            ? 'This event has ended. Check back for future dates from the host.'
+            ? 'Ticket sales closed when this event started. New purchases are no longer available.'
             : 'Welcome! Select your tickets below to secure your spot.'}
         </p>
 
