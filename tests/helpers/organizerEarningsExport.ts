@@ -301,49 +301,185 @@ export async function buildStatementXlsxBuffer(
   return Buffer.from(buf);
 }
 
+function lkr(amount: number): string {
+  return `LKR ${money(amount).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function statementRef(slug: string, generatedAtIso: string): string {
+  const d = new Date(generatedAtIso);
+  const ymd = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(d)
+    .replace(/-/g, '');
+  const clean = slug.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'organizer';
+  return `TRN-${clean}-${ymd}-001`;
+}
+
 export function buildSummaryPdfBase64(statement: EarningsStatement, meta: StatementMeta): string {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-  const margin = 48;
-  let y = margin;
+  const margin = 56.7; // ~20mm
+  const pageW = 595.28;
+  const pageH = 841.89;
+  const contentW = pageW - margin * 2;
+  const dark = '#0A1F18';
+  const green = '#1F6B3A';
+  const muted = '#5B6B63';
+  const ink = '#12201A';
+
+  // Header band
+  doc.setFillColor(dark);
+  doc.rect(0, 0, pageW, 68, 'F');
+  doc.setTextColor('#FFFFFF');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('TURNOUT', margin, y);
-  y += 22;
-  doc.setFontSize(12);
-  doc.text('Organizer earnings statement', margin, y);
-  y += 28;
+  doc.text('TURNOUT', margin, 32);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  const lines = [
-    `Organizer: ${meta.organizerName}`,
-    `Period: ${meta.periodLabel}`,
-    `Events: ${meta.eventScopeLabel}`,
-    `Generated: ${formatColomboDateTime(meta.generatedAtIso)} (${meta.currency})`,
-    '',
-    `Qualifying orders: ${statement.totals.qualifyingOrders}`,
-    `Tickets sold: ${statement.totals.ticketsSold}`,
-    `Gross ticket revenue: LKR ${money(statement.totals.gross).toFixed(2)}`,
-    `Platform fee (${pctLabel(statement.rate)}): LKR ${money(statement.totals.platformFee).toFixed(2)}`,
-    `Organizer payout: LKR ${money(statement.totals.payout).toFixed(2)}`,
-    '',
-    'This is the amount Turnout will transfer for the filtered sales above.',
-  ];
-  for (const line of lines) {
-    doc.text(line, margin, y);
-    y += 16;
-  }
-  y += 12;
+  doc.setFontSize(7.5);
+  doc.setTextColor('#B7C7BE');
+  doc.text(
+    ['Scale Beyond (Private) Limited', '5 De Fonseka Road, Colombo 5, Sri Lanka', 'info@buildastore.io · bigturnout.co'],
+    pageW - margin,
+    24,
+    { align: 'right' }
+  );
+
+  let y = 92;
+  doc.setTextColor(muted);
   doc.setFont('helvetica', 'bold');
-  doc.text('Per-event breakdown', margin, y);
+  doc.setFontSize(8);
+  doc.text('EARNINGS STATEMENT', margin, y);
   y += 18;
+  doc.setTextColor(ink);
+  doc.setFontSize(18);
+  doc.text(meta.organizerName, margin, y);
+  y += 16;
   doc.setFont('helvetica', 'normal');
-  for (const row of statement.byEvent) {
-    const text = `${row.eventTitle}: ${row.orders} orders · ${row.tickets} tickets · Gross ${money(row.gross).toFixed(2)} · Fee ${money(row.platformFee).toFixed(2)} · Payout ${money(row.payout).toFixed(2)}`;
-    const wrapped = doc.splitTextToSize(text, 500);
+  doc.setFontSize(9);
+  doc.setTextColor(muted);
+  const generated = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Colombo',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(meta.generatedAtIso));
+  doc.text(`Statement period: ${meta.periodLabel} · Generated: ${generated} · Currency: ${meta.currency}`, margin, y);
+  y += 18;
+
+  // Hero card
+  doc.setDrawColor('#D5DED8');
+  doc.setLineWidth(1.2);
+  doc.roundedRect(margin, y, contentW, 100, 6, 6, 'S');
+  const heroY = y + 18;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(muted);
+  doc.text('AMOUNT PAYABLE TO ORGANIZER', margin + 14, heroY);
+  doc.setFontSize(22);
+  doc.setTextColor(green);
+  doc.text(lkr(statement.totals.payout), margin + 14, heroY + 28);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(ink);
+  const rightX = margin + contentW - 14;
+  doc.text(`Gross ticket revenue · ${lkr(statement.totals.gross)}`, rightX, heroY, { align: 'right' });
+  doc.text(`Platform fee (${pctLabel(statement.rate)}) · ${lkr(statement.totals.platformFee)}`, rightX, heroY + 14, {
+    align: 'right',
+  });
+  doc.text(
+    `Qualifying sales · ${statement.totals.qualifyingOrders} orders · ${statement.totals.ticketsSold} tickets`,
+    rightX,
+    heroY + 28,
+    { align: 'right' }
+  );
+  y += 112;
+  doc.setFontSize(8.5);
+  doc.setTextColor(muted);
+  doc.text('Platform fee is inclusive of all payment-gateway charges. See Terms below.', margin, y);
+  y += 22;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(ink);
+  doc.text('Breakdown by event', margin, y);
+  y += 14;
+  doc.setFontSize(8);
+  doc.setTextColor(muted);
+  const cols = [
+    { x: margin, label: 'Event', align: 'left' as const },
+    { x: margin + 180, label: 'Orders', align: 'right' as const },
+    { x: margin + 230, label: 'Tickets', align: 'right' as const },
+    { x: margin + 310, label: 'Gross', align: 'right' as const },
+    { x: margin + 390, label: 'Platform fee', align: 'right' as const },
+    { x: margin + contentW, label: 'Payout', align: 'right' as const },
+  ];
+  for (const c of cols) doc.text(c.label, c.x, y, { align: c.align });
+  y += 4;
+  doc.setDrawColor('#D5DED8');
+  doc.line(margin, y, margin + contentW, y);
+  y += 12;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(ink);
+  statement.byEvent.forEach((row, idx) => {
+    if (idx % 2 === 1) {
+      doc.setFillColor(244, 247, 245);
+      doc.rect(margin, y - 9, contentW, 14, 'F');
+    }
+    doc.text(row.eventTitle.slice(0, 28), cols[0].x, y, { align: 'left' });
+    doc.text(String(row.orders), cols[1].x, y, { align: 'right' });
+    doc.text(String(row.tickets), cols[2].x, y, { align: 'right' });
+    doc.text(lkr(row.gross), cols[3].x, y, { align: 'right' });
+    doc.text(lkr(row.platformFee), cols[4].x, y, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(green);
+    doc.text(lkr(row.payout), cols[5].x, y, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(ink);
+    y += 14;
+  });
+  doc.setDrawColor('#C9D4CE');
+  doc.line(margin, y - 8, margin + contentW, y - 8);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Total', cols[0].x, y);
+  doc.text(String(statement.totals.qualifyingOrders), cols[1].x, y, { align: 'right' });
+  doc.text(String(statement.totals.ticketsSold), cols[2].x, y, { align: 'right' });
+  doc.text(lkr(statement.totals.gross), cols[3].x, y, { align: 'right' });
+  doc.text(lkr(statement.totals.platformFee), cols[4].x, y, { align: 'right' });
+  doc.setTextColor(green);
+  doc.text(lkr(statement.totals.payout), cols[5].x, y, { align: 'right' });
+  y += 22;
+
+  doc.setTextColor(ink);
+  doc.setFontSize(11);
+  doc.text('Terms', margin, y);
+  y += 14;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  const terms = [
+    `Turnout charges a single platform fee of ${pctLabel(statement.rate)} of gross ticket value. This fee is inclusive of all PayHere gateway charges — the organizer is not billed separately for payment processing.`,
+    'This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.',
+    `Payout will be transferred to the organizer's nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to ${ORGANIZER_EARNINGS_SUPPORT_EMAIL} quoting the statement reference below.`,
+  ];
+  for (const para of terms) {
+    const wrapped = doc.splitTextToSize(para, contentW);
     doc.text(wrapped, margin, y);
-    y += wrapped.length * 14 + 4;
-    if (y > 760) break;
+    y += wrapped.length * 12 + 6;
   }
+
+  doc.setDrawColor('#D5DED8');
+  doc.line(margin, pageH - 42, margin + contentW, pageH - 42);
+  doc.setFontSize(7.5);
+  doc.setTextColor(muted);
+  doc.text(`Statement ref: ${statementRef(meta.organizerSlug, meta.generatedAtIso)}`, margin, pageH - 28);
+  doc.text('Page 1 of 1', pageW / 2, pageH - 28, { align: 'center' });
+  doc.text('Generated by Turnout · bigturnout.co', pageW - margin, pageH - 28, { align: 'right' });
+
   return doc.output('datauristring').split(',')[1] || '';
 }
 

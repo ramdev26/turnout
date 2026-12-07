@@ -114,7 +114,7 @@ function earnings_parse_date_param(?string $raw): ?string {
  *
  * @return array{
  *   from:?string,to:?string,eventIds:list<int>,ticketTypes:list<string>,
- *   couponCodes:list<string>,minOrderValue:float,page:int,pageSize:int,sort:string,dir:string
+ *   couponCodes:list<string>,minOrderValue:float,q:?string,page:int,pageSize:int,sort:string,dir:string
  * }
  */
 function earnings_parse_filters(array $src): array {
@@ -174,6 +174,9 @@ function earnings_parse_filters(array $src): array {
   $minOrderValue = (float)($src['minOrderValue'] ?? 0);
   if ($minOrderValue < 0) $minOrderValue = 0;
 
+  $q = trim((string)($src['q'] ?? ($src['search'] ?? '')));
+  if ($q === '') $q = null;
+
   $page = max(1, (int)($src['page'] ?? 1));
   $pageSize = (int)($src['pageSize'] ?? 50);
   if ($pageSize < 1) $pageSize = 50;
@@ -203,6 +206,7 @@ function earnings_parse_filters(array $src): array {
     'ticketTypes' => $ticketTypes,
     'couponCodes' => $couponCodes,
     'minOrderValue' => $minOrderValue,
+    'q' => $q,
     'page' => $page,
     'pageSize' => $pageSize,
     'sort' => $sortKey,
@@ -255,7 +259,7 @@ function earnings_load_organizer_orders(PDO $pdo, int $organizerUserId, array $f
   $sql =
     'SELECT o.id, o.event_id, o.status, o.payment_method, o.buyer_name, o.buyer_email,
             o.tickets_json, o.total_amount_cents, o.created_at, o.coupon_code,
-            e.title AS event_title, e.slug AS event_slug,
+            e.title AS event_title, e.slug AS event_slug, e.event_date AS event_date,
             (
               SELECT t.refund_requested FROM transactions t
               WHERE t.order_id = o.id
@@ -320,6 +324,16 @@ function earnings_load_organizer_orders(PDO $pdo, int $organizerUserId, array $f
       }
     }
 
+    $q = isset($filters['q']) ? trim((string)$filters['q']) : '';
+    if ($q !== '') {
+      $hay = strtolower(
+        (string)$row['id'] . ' ' .
+        (string)($row['buyer_name'] ?? '') . ' ' .
+        (string)($row['buyer_email'] ?? '')
+      );
+      if (strpos($hay, strtolower($q)) === false) continue;
+    }
+
     $out[] = [
       'orderId' => (string)$row['id'],
       'createdAt' => !empty($row['created_at']) ? gmdate('c', strtotime((string)$row['created_at'])) : null,
@@ -328,6 +342,7 @@ function earnings_load_organizer_orders(PDO $pdo, int $organizerUserId, array $f
       'eventId' => (string)$row['event_id'],
       'eventTitle' => (string)($row['event_title'] ?? ''),
       'eventSlug' => (string)($row['event_slug'] ?? ''),
+      'eventDate' => !empty($row['event_date']) ? gmdate('c', strtotime((string)$row['event_date'])) : null,
       'buyerName' => (string)($row['buyer_name'] ?? ''),
       'buyerEmail' => (string)($row['buyer_email'] ?? ''),
       'ticketCount' => (int)($summary['ticketCount'] ?? 0),
@@ -423,6 +438,7 @@ function earnings_build_statement(PDO $pdo, int $organizerUserId, array $filters
         'eventId' => $order['eventId'],
         'eventTitle' => $order['eventTitle'],
         'eventSlug' => $order['eventSlug'] ?? null,
+        'eventDate' => $order['eventDate'] ?? null,
         'ticketTypes' => $order['ticketTypes'],
         'ticketCount' => (int)$order['ticketCount'],
         'buyerName' => $order['buyerName'],
@@ -466,14 +482,17 @@ function earnings_build_statement(PDO $pdo, int $organizerUserId, array $filters
   $diff = earnings_money($totals['payout'] - $linePayoutSum);
   $roundingAdjustment = $diff == 0.0 ? null : $diff;
 
+  $hasCoupons = false;
   $byEventMap = [];
   foreach ($lines as $line) {
+    if (!empty($line['couponCode'])) $hasCoupons = true;
     $eid = (string)$line['eventId'];
     if (!isset($byEventMap[$eid])) {
       $byEventMap[$eid] = [
         'eventId' => $eid,
         'eventTitle' => $line['eventTitle'],
         'eventSlug' => $line['eventSlug'] ?? null,
+        'eventDate' => $line['eventDate'] ?? null,
         'orders' => 0,
         'tickets' => 0,
         'gross' => 0.0,
@@ -491,6 +510,7 @@ function earnings_build_statement(PDO $pdo, int $organizerUserId, array $filters
       'eventId' => $row['eventId'],
       'eventTitle' => $row['eventTitle'],
       'eventSlug' => $row['eventSlug'],
+      'eventDate' => $row['eventDate'],
       'orders' => $row['orders'],
       'tickets' => $row['tickets'],
       'gross' => $row['gross'],
@@ -516,10 +536,12 @@ function earnings_build_statement(PDO $pdo, int $organizerUserId, array $filters
       'ticketTypes' => $filters['ticketTypes'],
       'couponCodes' => $filters['couponCodes'],
       'minOrderValue' => $filters['minOrderValue'],
+      'q' => $filters['q'] ?? null,
     ],
     'totals' => $totals,
     'byEvent' => $byEvent,
     'lines' => $lines,
+    'hasCoupons' => $hasCoupons,
     'roundingAdjustment' => $roundingAdjustment,
     'adminExceptions' => $exceptions,
     'adminExceptionCount' => count($exceptions),
@@ -876,55 +898,278 @@ function earnings_export_xlsx_xml(array $statement, array $meta): string {
     . '</Workbook>';
 }
 
-/** Minimal one-page PDF (Summary) as binary string. */
-function earnings_export_pdf(array $statement, array $meta): string {
-  $lines = [];
-  $lines[] = 'TURNOUT';
-  $lines[] = 'Organizer earnings statement';
-  $lines[] = '';
-  $lines[] = 'Organizer: ' . $meta['organizerName'];
-  $lines[] = 'Period: ' . $meta['periodLabel'];
-  $lines[] = 'Events: ' . $meta['eventScopeLabel'];
-  $lines[] = 'Generated: ' . earnings_format_colombo_datetime($meta['generatedAtIso']) . ' (LKR)';
-  $lines[] = '';
-  $lines[] = 'Qualifying orders: ' . (int)$statement['totals']['qualifyingOrders'];
-  $lines[] = 'Tickets sold: ' . (int)$statement['totals']['ticketsSold'];
-  $lines[] = 'Gross ticket revenue: LKR ' . number_format((float)$statement['totals']['gross'], 2);
-  $lines[] = 'Platform fee (' . earnings_money(((float)$statement['rate']) * 100) . '%): LKR ' . number_format((float)$statement['totals']['platformFee'], 2);
-  $lines[] = 'Organizer payout: LKR ' . number_format((float)$statement['totals']['payout'], 2);
-  $lines[] = '';
-  $lines[] = 'This is the amount Turnout will transfer for the filtered sales above.';
-  $lines[] = '';
-  $lines[] = 'Per-event breakdown';
-  foreach ($statement['byEvent'] as $row) {
-    $lines[] = sprintf(
-      '%s — %d orders, %d tickets, Gross %s, Fee %s, Payout %s',
-      $row['eventTitle'],
-      (int)$row['orders'],
-      (int)$row['tickets'],
-      number_format((float)$row['gross'], 2),
-      number_format((float)$row['platformFee'], 2),
-      number_format((float)$row['payout'], 2)
-    );
-  }
+function earnings_format_money_lkr(float $amount): string {
+  return 'LKR ' . number_format($amount, 2, '.', ',');
+}
 
-  $content = "BT /F1 11 Tf 48 780 Td 14 TL\n";
-  foreach ($lines as $i => $line) {
-    $safe = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $line);
-    if ($i === 0) {
-      $content .= "/F1 16 Tf ($safe) Tj T*\n/F1 11 Tf\n";
-    } else {
-      $content .= "($safe) Tj T*\n";
+function earnings_statement_ref(array $meta): string {
+  $slug = preg_replace('/[^a-z0-9]+/i', '-', (string)($meta['organizerSlug'] ?? 'organizer')) ?: 'organizer';
+  $slug = strtolower(trim($slug, '-')) ?: 'organizer';
+  try {
+    $dt = new DateTimeImmutable((string)($meta['generatedAtIso'] ?? 'now'), new DateTimeZone('Asia/Colombo'));
+  } catch (Throwable $e) {
+    $dt = new DateTimeImmutable('now', new DateTimeZone('Asia/Colombo'));
+  }
+  return 'TRN-' . $slug . '-' . $dt->format('Ymd') . '-001';
+}
+
+function earnings_format_period_human(?string $from, ?string $to): string {
+  $fmt = function (?string $ymd): ?string {
+    if (!$ymd || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) return null;
+    try {
+      $dt = new DateTimeImmutable($ymd . ' 12:00:00', new DateTimeZone('Asia/Colombo'));
+      return $dt->format('j M Y');
+    } catch (Throwable $e) {
+      return $ymd;
     }
-  }
-  $content .= "ET";
+  };
+  $a = $fmt($from);
+  $b = $fmt($to);
+  if ($a && $b) return $a . ' – ' . $b;
+  if ($a) return 'From ' . $a;
+  if ($b) return 'Until ' . $b;
+  return 'All dates';
+}
 
+/** HTML statement template matching the branded PDF mockup. */
+function earnings_statement_html(array $statement, array $meta, bool $printSafe = false): string {
+  $esc = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  $ratePct = earnings_money(((float)$statement['rate']) * 100);
+  $green = $printSafe ? '#1F6B3A' : '#84CC16';
+  $dark = '#0A1F18';
+  $muted = '#5B6B63';
+  $ink = '#12201A';
+  $period = earnings_format_period_human($meta['from'] ?? null, $meta['to'] ?? null);
+  if (($meta['from'] ?? '') === 'all' || ($meta['to'] ?? '') === 'all') {
+    $period = (string)($meta['periodLabel'] ?? $period);
+  }
+  try {
+    $gen = (new DateTimeImmutable((string)$meta['generatedAtIso']))
+      ->setTimezone(new DateTimeZone('Asia/Colombo'))
+      ->format('j M Y');
+  } catch (Throwable $e) {
+    $gen = earnings_format_colombo_datetime((string)$meta['generatedAtIso']);
+  }
+  $ref = earnings_statement_ref($meta);
+  $rowsHtml = '';
+  $alt = false;
+  foreach ($statement['byEvent'] as $row) {
+    $bg = $alt ? 'background:#F4F7F5;' : '';
+    $alt = !$alt;
+    $rowsHtml .= '<tr style="' . $bg . '">'
+      . '<td style="padding:8px 6px;text-align:left;">' . $esc($row['eventTitle']) . '</td>'
+      . '<td style="padding:8px 6px;text-align:right;">' . (int)$row['orders'] . '</td>'
+      . '<td style="padding:8px 6px;text-align:right;">' . (int)$row['tickets'] . '</td>'
+      . '<td style="padding:8px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$row['gross'])) . '</td>'
+      . '<td style="padding:8px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$row['platformFee'])) . '</td>'
+      . '<td style="padding:8px 6px;text-align:right;font-weight:700;color:' . $green . ';">' . $esc(earnings_format_money_lkr((float)$row['payout'])) . '</td>'
+      . '</tr>';
+  }
+  $rowsHtml .= '<tr style="border-top:1px solid #C9D4CE;font-weight:700;">'
+    . '<td style="padding:10px 6px;text-align:left;">Total</td>'
+    . '<td style="padding:10px 6px;text-align:right;">' . (int)$statement['totals']['qualifyingOrders'] . '</td>'
+    . '<td style="padding:10px 6px;text-align:right;">' . (int)$statement['totals']['ticketsSold'] . '</td>'
+    . '<td style="padding:10px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$statement['totals']['gross'])) . '</td>'
+    . '<td style="padding:10px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$statement['totals']['platformFee'])) . '</td>'
+    . '<td style="padding:10px 6px;text-align:right;color:' . $green . ';">' . $esc(earnings_format_money_lkr((float)$statement['totals']['payout'])) . '</td>'
+    . '</tr>';
+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@page { size: A4 portrait; margin: 20mm; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: Inter, Arial, Helvetica, sans-serif; color:' . $ink . '; font-size:10.5pt; }
+.header { background:' . $dark . '; color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; margin: -20mm -20mm 12mm -20mm; height:24mm; }
+.logo { font-size:18pt; font-weight:800; letter-spacing:0.04em; }
+.addr { text-align:right; font-size:7.5pt; line-height:1.35; color:#B7C7BE; }
+.eyebrow { font-size:8pt; letter-spacing:0.18em; font-weight:700; color:' . $muted . '; margin:0 0 4px; }
+h1 { font-size:20pt; margin:0 0 6px; font-weight:800; }
+.meta { color:' . $muted . '; font-size:9pt; margin-bottom:14px; }
+.hero { border:1.5px solid #D5DED8; border-radius:10px; padding:16px 18px; display:flex; justify-content:space-between; gap:18px; min-height:40mm; }
+.hero-left .label { font-size:7.5pt; letter-spacing:0.14em; font-weight:700; color:' . $muted . '; }
+.amount { font-size:26pt; font-weight:800; color:' . $green . '; margin-top:6px; }
+.hero-right { text-align:right; font-size:9pt; line-height:1.7; color:' . $ink . '; min-width:42%; }
+.caption { margin-top:8px; font-size:8.5pt; color:' . $muted . '; }
+h2 { font-size:11pt; margin:18px 0 8px; font-weight:700; }
+table { width:100%; border-collapse:collapse; font-size:9pt; }
+th { text-align:right; padding:8px 6px; color:' . $muted . '; font-weight:700; border-bottom:1px solid #D5DED8; }
+th:first-child, td:first-child { text-align:left; }
+.terms p { font-size:9pt; line-height:1.45; margin:0 0 8px; color:' . $ink . '; }
+.footer { margin-top:18px; padding-top:8px; border-top:1px solid #D5DED8; display:flex; justify-content:space-between; font-size:7.5pt; color:' . $muted . '; }
+</style></head><body>
+<div class="header">
+  <div class="logo">TURNOUT</div>
+  <div class="addr">Scale Beyond (Private) Limited<br>5 De Fonseka Road, Colombo 5, Sri Lanka<br>info@buildastore.io · bigturnout.co</div>
+</div>
+<div class="eyebrow">EARNINGS STATEMENT</div>
+<h1>' . $esc($meta['organizerName']) . '</h1>
+<div class="meta">Statement period: ' . $esc($period) . ' · Generated: ' . $esc($gen) . ' · Currency: LKR</div>
+<div class="hero">
+  <div class="hero-left">
+    <div class="label">AMOUNT PAYABLE TO ORGANIZER</div>
+    <div class="amount">' . $esc(earnings_format_money_lkr((float)$statement['totals']['payout'])) . '</div>
+  </div>
+  <div class="hero-right">
+    <div>Gross ticket revenue · ' . $esc(earnings_format_money_lkr((float)$statement['totals']['gross'])) . '</div>
+    <div>Platform fee (' . $esc((string)$ratePct) . '%) · ' . $esc(earnings_format_money_lkr((float)$statement['totals']['platformFee'])) . '</div>
+    <div>Qualifying sales · ' . (int)$statement['totals']['qualifyingOrders'] . ' orders · ' . (int)$statement['totals']['ticketsSold'] . ' tickets</div>
+  </div>
+</div>
+<div class="caption">Platform fee is inclusive of all payment-gateway charges. See Terms below.</div>
+<h2>Breakdown by event</h2>
+<table>
+  <thead><tr>
+    <th>Event</th><th>Orders</th><th>Tickets</th><th>Gross</th><th>Platform fee</th><th>Payout</th>
+  </tr></thead>
+  <tbody>' . $rowsHtml . '</tbody>
+</table>
+<div class="terms">
+  <h2>Terms</h2>
+  <p>Turnout charges a single platform fee of ' . $esc((string)$ratePct) . '% of gross ticket value. This fee is inclusive of all PayHere gateway charges — the organizer is not billed separately for payment processing.</p>
+  <p>This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.</p>
+  <p>Payout will be transferred to the organizer\'s nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to info@buildastore.io quoting the statement reference below.</p>
+</div>
+<div class="footer">
+  <div>Statement ref: ' . $esc($ref) . '</div>
+  <div>Page 1 of 1</div>
+  <div>Generated by Turnout · bigturnout.co</div>
+</div>
+</body></html>';
+}
+
+function earnings_pdf_via_chrome(string $html): ?string {
+  $chrome = null;
+  foreach (['google-chrome', 'chromium', 'chromium-browser', '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'] as $bin) {
+    $which = trim((string)@shell_exec('command -v ' . escapeshellarg($bin) . ' 2>/dev/null'));
+    if ($which !== '') { $chrome = $which; break; }
+    if (is_executable($bin)) { $chrome = $bin; break; }
+  }
+  if (!$chrome) return null;
+
+  $dir = sys_get_temp_dir() . '/turnout-earnings-' . bin2hex(random_bytes(6));
+  if (!@mkdir($dir, 0700, true) && !is_dir($dir)) return null;
+  $htmlPath = $dir . '/statement.html';
+  $pdfPath = $dir . '/statement.pdf';
+  file_put_contents($htmlPath, $html);
+  $cmd = 'timeout 20s ' . escapeshellarg($chrome)
+    . ' --headless --disable-gpu --no-sandbox --no-pdf-header-footer'
+    . ' --print-to-pdf=' . escapeshellarg($pdfPath)
+    . ' ' . escapeshellarg('file://' . $htmlPath)
+    . ' >/dev/null 2>&1';
+  @exec($cmd, $out, $code);
+  $bytes = is_file($pdfPath) ? (string)@file_get_contents($pdfPath) : '';
+  @unlink($htmlPath);
+  @unlink($pdfPath);
+  @rmdir($dir);
+  if ($code !== 0 || strlen($bytes) < 100 || strncmp($bytes, '%PDF', 4) !== 0) return null;
+  return $bytes;
+}
+
+/** Branded one-page PDF (Summary) — Chrome HTML print when available, else native PDF. */
+function earnings_export_pdf(array $statement, array $meta): string {
+  $html = earnings_statement_html($statement, $meta, false);
+  $viaChrome = earnings_pdf_via_chrome($html);
+  if ($viaChrome !== null) return $viaChrome;
+  return earnings_export_pdf_native($statement, $meta);
+}
+
+function earnings_pdf_esc(string $s): string {
+  return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $s);
+}
+
+function earnings_export_pdf_native(array $statement, array $meta): string {
+  $ratePct = earnings_money(((float)$statement['rate']) * 100);
+  $period = earnings_format_period_human(
+    (($meta['from'] ?? '') === 'all' ? null : ($meta['from'] ?? null)),
+    (($meta['to'] ?? '') === 'all' ? null : ($meta['to'] ?? null))
+  );
+  if (($meta['from'] ?? '') === 'all') $period = (string)($meta['periodLabel'] ?? $period);
+  try {
+    $gen = (new DateTimeImmutable((string)$meta['generatedAtIso']))
+      ->setTimezone(new DateTimeZone('Asia/Colombo'))
+      ->format('j M Y');
+  } catch (Throwable $e) {
+    $gen = earnings_format_colombo_datetime((string)$meta['generatedAtIso']);
+  }
+  $ref = earnings_statement_ref($meta);
+  $payout = earnings_format_money_lkr((float)$statement['totals']['payout']);
+  $gross = earnings_format_money_lkr((float)$statement['totals']['gross']);
+  $fee = earnings_format_money_lkr((float)$statement['totals']['platformFee']);
+
+  // A4 595x842, 20mm ≈ 56.7pt margins → content ~482 wide
+  $ops = [];
+  $ops[] = '0.039 0.122 0.094 rg 0 770 595 72 re f'; // header band
+  $ops[] = '1 1 1 rg BT /F2 16 Tf 56 800 Td (TURNOUT) Tj ET';
+  $ops[] = '0.72 0.78 0.75 rg BT /F1 7 Tf 320 812 Td (Scale Beyond (Private) Limited) Tj T* (5 De Fonseka Road, Colombo 5, Sri Lanka) Tj T* (info@buildastore.io · bigturnout.co) Tj ET';
+
+  $ops[] = '0.36 0.42 0.39 rg BT /F2 8 Tf 56 745 Td (EARNINGS STATEMENT) Tj ET';
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 18 Tf 56 722 Td (' . earnings_pdf_esc((string)$meta['organizerName']) . ') Tj ET';
+  $ops[] = '0.36 0.42 0.39 rg BT /F1 9 Tf 56 705 Td (' . earnings_pdf_esc('Statement period: ' . $period . ' · Generated: ' . $gen . ' · Currency: LKR') . ') Tj ET';
+
+  // Hero card border
+  $ops[] = '0.84 0.87 0.85 RG 1.5 w 56 575 483 110 re S';
+  $ops[] = '0.36 0.42 0.39 rg BT /F2 7 Tf 70 665 Td (AMOUNT PAYABLE TO ORGANIZER) Tj ET';
+  $ops[] = '0.12 0.42 0.23 rg BT /F2 22 Tf 70 630 Td (' . earnings_pdf_esc($payout) . ') Tj ET';
+  $ops[] = '0.07 0.125 0.1 rg BT /F1 9 Tf 300 660 Td (' . earnings_pdf_esc('Gross ticket revenue · ' . $gross) . ') Tj T* (' . earnings_pdf_esc('Platform fee (' . $ratePct . '%) · ' . $fee) . ') Tj T* (' . earnings_pdf_esc('Qualifying sales · ' . (int)$statement['totals']['qualifyingOrders'] . ' orders · ' . (int)$statement['totals']['ticketsSold'] . ' tickets') . ') Tj ET';
+  $ops[] = '0.36 0.42 0.39 rg BT /F1 8 Tf 56 558 Td (Platform fee is inclusive of all payment-gateway charges. See Terms below.) Tj ET';
+
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 11 Tf 56 530 Td (Breakdown by event) Tj ET';
+  $y = 510;
+  $ops[] = '0.36 0.42 0.39 rg BT /F2 8 Tf 56 ' . $y . ' Td (Event) Tj 160 0 Td (Orders) Tj 45 0 Td (Tickets) Tj 55 0 Td (Gross) Tj 75 0 Td (Platform fee) Tj 80 0 Td (Payout) Tj ET';
+  $y -= 6;
+  $ops[] = '0.84 0.87 0.85 RG 0.6 w 56 ' . $y . ' m 539 ' . $y . ' l S';
+  $y -= 16;
+  $i = 0;
+  foreach ($statement['byEvent'] as $row) {
+    if ($y < 220) break;
+    if ($i % 2 === 1) {
+      $ops[] = '0.96 0.97 0.96 rg 56 ' . ($y - 4) . ' 483 16 re f';
+    }
+    $ops[] = '0.07 0.125 0.1 rg BT /F1 8 Tf 56 ' . $y . ' Td (' . earnings_pdf_esc(substr((string)$row['eventTitle'], 0, 28)) . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 220 ' . $y . ' Td (' . (int)$row['orders'] . ') Tj 50 0 Td (' . (int)$row['tickets'] . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 310 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['gross'])) . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 390 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['platformFee'])) . ') Tj ET';
+    $ops[] = '0.12 0.42 0.23 rg BT /F2 8 Tf 470 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['payout'])) . ') Tj ET';
+    $y -= 18;
+    $i++;
+  }
+  $ops[] = '0.84 0.87 0.85 RG 0.8 w 56 ' . ($y + 10) . ' m 539 ' . ($y + 10) . ' l S';
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 8 Tf 56 ' . $y . ' Td (Total) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 220 ' . $y . ' Td (' . (int)$statement['totals']['qualifyingOrders'] . ') Tj 50 0 Td (' . (int)$statement['totals']['ticketsSold'] . ') Tj ET';
+  $ops[] = 'BT /F2 8 Tf 310 ' . $y . ' Td (' . earnings_pdf_esc($gross) . ') Tj ET';
+  $ops[] = 'BT /F2 8 Tf 390 ' . $y . ' Td (' . earnings_pdf_esc($fee) . ') Tj ET';
+  $ops[] = '0.12 0.42 0.23 rg BT /F2 8 Tf 470 ' . $y . ' Td (' . earnings_pdf_esc($payout) . ') Tj ET';
+
+  $y = min($y - 30, 190);
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 11 Tf 56 ' . $y . ' Td (Terms) Tj ET';
+  $y -= 16;
+  $terms = [
+    'Turnout charges a single platform fee of ' . $ratePct . '% of gross ticket value. This fee is inclusive of all PayHere gateway charges — the organizer is not billed separately for payment processing.',
+    'This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.',
+    'Payout will be transferred to the organizer\'s nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to info@buildastore.io quoting the statement reference below.',
+  ];
+  foreach ($terms as $para) {
+    $wrapped = earnings_pdf_wrap($para, 92);
+    foreach ($wrapped as $line) {
+      if ($y < 70) break 2;
+      $ops[] = '0.07 0.125 0.1 rg BT /F1 8 Tf 56 ' . $y . ' Td (' . earnings_pdf_esc($line) . ') Tj ET';
+      $y -= 11;
+    }
+    $y -= 6;
+  }
+
+  $ops[] = '0.84 0.87 0.85 RG 0.6 w 56 48 m 539 48 l S';
+  $ops[] = '0.36 0.42 0.39 rg BT /F1 7 Tf 56 34 Td (' . earnings_pdf_esc('Statement ref: ' . $ref) . ') Tj ET';
+  $ops[] = 'BT /F1 7 Tf 270 34 Td (Page 1 of 1) Tj ET';
+  $ops[] = 'BT /F1 7 Tf 420 34 Td (Generated by Turnout · bigturnout.co) Tj ET';
+
+  $content = implode("\n", $ops);
   $objects = [];
   $objects[] = "<< /Type /Catalog /Pages 2 0 R >>";
   $objects[] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
-  $objects[] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>";
+  $objects[] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>";
   $objects[] = "<< /Length " . strlen($content) . " >>\nstream\n" . $content . "\nendstream";
   $objects[] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  $objects[] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
 
   $pdf = "%PDF-1.4\n";
   $offsets = [0];
@@ -941,6 +1186,24 @@ function earnings_export_pdf(array $statement, array $meta): string {
   $pdf .= "trailer << /Size " . (count($objects) + 1) . " /Root 1 0 R >>\n";
   $pdf .= "startxref\n" . $xref . "\n%%EOF";
   return $pdf;
+}
+
+/** @return list<string> */
+function earnings_pdf_wrap(string $text, int $width): array {
+  $words = preg_split('/\s+/', trim($text)) ?: [];
+  $lines = [];
+  $cur = '';
+  foreach ($words as $w) {
+    $next = $cur === '' ? $w : $cur . ' ' . $w;
+    if (strlen($next) > $width && $cur !== '') {
+      $lines[] = $cur;
+      $cur = $w;
+    } else {
+      $cur = $next;
+    }
+  }
+  if ($cur !== '') $lines[] = $cur;
+  return $lines;
 }
 
 function earnings_period_label(?string $from, ?string $to): string {

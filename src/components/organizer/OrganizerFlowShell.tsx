@@ -12,6 +12,8 @@ export type OrganizerFlowShellProps = {
   subtitle?: string;
   backTo?: string;
   backLabel?: string;
+  /** When false, hide the back control (primary nav destinations). Default true. */
+  showBack?: boolean;
   /** @deprecated Navigation lives in the left sidebar — kept for API compatibility */
   navLinks?: FlowNavLink[];
   children: React.ReactNode;
@@ -24,6 +26,7 @@ export const OrganizerFlowShell: React.FC<OrganizerFlowShellProps> = ({
   subtitle,
   backTo = '/dashboard',
   backLabel = 'Back',
+  showBack = true,
   children,
   footer,
   maxWidth = 'default',
@@ -38,14 +41,16 @@ export const OrganizerFlowShell: React.FC<OrganizerFlowShellProps> = ({
     >
       <div className={cn('mx-auto w-full px-4 py-5 sm:px-6 lg:px-8', maxClass)}>
         <div className="mb-6 flex min-w-0 items-start gap-3 sm:items-center">
-          <Link
-            to={backTo}
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium transition hover:opacity-80"
-            style={{ color: ui.textMuted }}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">{backLabel}</span>
-          </Link>
+          {showBack ? (
+            <Link
+              to={backTo}
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium transition hover:opacity-80"
+              style={{ color: ui.textMuted }}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">{backLabel}</span>
+            </Link>
+          ) : null}
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold sm:text-xl" style={{ color: ui.text }}>
               {title}

@@ -211,8 +211,11 @@ describe('Organizer earnings — reconciliation & three-format parity', () => {
     const pdf = buildSummaryPdfBase64(statement, meta);
     expect(pdf.length).toBeGreaterThan(100);
     const pdfText = Buffer.from(pdf, 'base64').toString('latin1');
-    expect(pdfText).toContain('620891.50');
-    expect(pdfText).toContain('653570.00');
+    expect(pdfText).toContain('620,891.50');
+    expect(pdfText).toContain('653,570.00');
+    expect(pdfText).toContain('AMOUNT PAYABLE TO ORGANIZER');
+    expect(pdfText).toContain('EARNINGS STATEMENT');
+    expect(pdfText).toContain('PayHere');
     expect(txFee + 0).toBeTypeOf('number');
   });
 });
