@@ -2848,6 +2848,7 @@ if ($path === '/payhere/initiate' && $method === 'POST') {
   ensure_order_bank_transfer_columns($pdo);
 
   $ev = require_publishable_event($pdo, $eventId);
+  assert_event_ticket_sales_open($ev);
 
   if (!event_allows_payhere($ev)) {
     json_response(400, [
@@ -5134,6 +5135,7 @@ if ($path === '/orders' && $method === 'POST') {
   ensure_order_extra_fee_columns($pdo);
   ensure_order_tracked_link_columns($pdo);
   $ev = require_publishable_event($pdo, $eventId);
+  assert_event_ticket_sales_open($ev);
   $normalized = normalize_order_items_from_db($pdo, $eventId, $items);
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
@@ -5239,6 +5241,7 @@ if ($path === '/orders/bank-transfer' && $method === 'POST') {
   ensure_payhere_tables($pdo);
 
   $ev = require_publishable_event($pdo, $eventId);
+  assert_event_ticket_sales_open($ev);
   if (!event_allows_bank_transfer($ev)) {
     json_response(400, [
       'error' => 'bank_transfer_not_enabled',

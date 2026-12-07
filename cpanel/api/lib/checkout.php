@@ -105,6 +105,36 @@ function require_publishable_event(PDO $pdo, int $eventId): array {
   return $row;
 }
 
+/**
+ * Public ticket sales close once the event's listed start time is reached.
+ * Schedule TBA events stay buyable (no fixed start to enforce).
+ */
+function event_ticket_sales_open(array $eventRow): bool {
+  $customization = json_decode((string)($eventRow['customization_json'] ?? ''), true);
+  if (is_array($customization) && !empty($customization['scheduleTba'])) {
+    return true;
+  }
+  $raw = (string)($eventRow['event_date'] ?? '');
+  if ($raw === '') {
+    return true;
+  }
+  $startsAt = strtotime($raw);
+  if ($startsAt === false) {
+    return true;
+  }
+  return time() < $startsAt;
+}
+
+function assert_event_ticket_sales_open(array $eventRow): void {
+  if (event_ticket_sales_open($eventRow)) {
+    return;
+  }
+  json_response(400, [
+    'error' => 'event_sales_closed',
+    'message' => 'Ticket sales closed when this event started. New purchases are no longer available.',
+  ]);
+}
+
 function ensure_order_policy_acceptance_columns(PDO $pdo): void {
   static $checked = false;
   if ($checked) return;

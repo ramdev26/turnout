@@ -105,6 +105,8 @@ export type LandingTemplateProps = {
   totalAmount: number;
   onCheckout: () => void;
   isPurchasing: boolean;
+  /** When true, public ticket sales are closed because the event start time has passed. */
+  ticketSalesClosed?: boolean;
 };
 
 function checkoutAside(props: LandingTemplateProps) {
@@ -115,17 +117,25 @@ function checkoutAside(props: LandingTemplateProps) {
       totalAmount={props.totalAmount}
       onCheckout={props.onCheckout}
       isPurchasing={props.isPurchasing}
+      ticketSalesClosed={props.ticketSalesClosed}
     />
   );
 }
 
 function ticketsMain(props: LandingTemplateProps) {
   return (
-    <TicketsSection>
+    <TicketsSection
+      subtitle={
+        props.ticketSalesClosed
+          ? 'Ticket sales closed when this event started.'
+          : 'Choose your pass. Secure checkout powered by PayHere.'
+      }
+    >
       <TicketsList
         tickets={props.tickets}
         selectedTickets={props.selectedTickets}
         onTicketChange={props.onTicketChange}
+        ticketSalesClosed={props.ticketSalesClosed}
       />
     </TicketsSection>
   );

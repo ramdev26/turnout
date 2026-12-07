@@ -272,6 +272,7 @@ export function LandingPulsePage({
   totalAmount,
   onCheckout,
   isPurchasing,
+  ticketSalesClosed,
 }: LandingTemplateProps) {
   const ctrlTheme = isCtrlTemplate(event);
   const brandLines = stackBrand(event.title || 'Event');
@@ -334,11 +335,15 @@ export function LandingPulsePage({
       : 'Second release — select a room pass below, then continue to checkout.');
 
   const hasSelection = useMemo(
-    () => visibleTickets.some((t) => (selectedTickets[t.id] || 0) > 0),
-    [visibleTickets, selectedTickets]
+    () => !ticketSalesClosed && visibleTickets.some((t) => (selectedTickets[t.id] || 0) > 0),
+    [visibleTickets, selectedTickets, ticketSalesClosed]
   );
 
   const handleGetTickets = () => {
+    if (ticketSalesClosed) {
+      scrollTo('landing-tickets');
+      return;
+    }
     if (hasSelection) onCheckout();
     else scrollTo('landing-tickets');
   };
@@ -476,7 +481,11 @@ export function LandingPulsePage({
               <p className="pulse-prices-currency">LKR · Per person</p>
             </div>
 
-            {visibleTickets.length === 0 ? (
+            {ticketSalesClosed ? (
+              <div className="pulse-empty">
+                Ticket sales closed when this event started. New purchases are no longer available.
+              </div>
+            ) : visibleTickets.length === 0 ? (
               <div className="pulse-empty">Tickets will appear here when sales open.</div>
             ) : (
               <table className="pulse-table">
@@ -560,9 +569,15 @@ export function LandingPulsePage({
                 type="button"
                 className="pulse-cta landing-type-button"
                 onClick={handleGetTickets}
-                disabled={isPurchasing}
+                disabled={isPurchasing || Boolean(ticketSalesClosed)}
               >
-                {isPurchasing ? 'Processing…' : hasSelection ? 'Checkout →' : 'Get tickets →'}
+                {ticketSalesClosed
+                  ? 'Sales closed'
+                  : isPurchasing
+                    ? 'Processing…'
+                    : hasSelection
+                      ? 'Checkout →'
+                      : 'Get tickets →'}
               </button>
               {hasSelection ? (
                 <p className="pulse-total">
@@ -616,9 +631,15 @@ export function LandingPulsePage({
               type="button"
               className="pulse-cta pulse-cta--bar landing-type-button"
               onClick={handleGetTickets}
-              disabled={isPurchasing}
+              disabled={isPurchasing || Boolean(ticketSalesClosed)}
             >
-              {isPurchasing ? 'Processing…' : hasSelection ? 'Checkout →' : 'Get tickets →'}
+              {ticketSalesClosed
+                ? 'Sales closed'
+                : isPurchasing
+                  ? 'Processing…'
+                  : hasSelection
+                    ? 'Checkout →'
+                    : 'Get tickets →'}
             </button>
           </div>
         </div>

@@ -280,11 +280,21 @@ function ShowcaseTickets({
   tickets,
   selectedTickets,
   onTicketChange,
+  ticketSalesClosed = false,
 }: {
   tickets: EventTicket[];
   selectedTickets: Record<string, number>;
   onTicketChange: (id: string, qty: number) => void;
+  ticketSalesClosed?: boolean;
 }) {
+  if (ticketSalesClosed) {
+    return (
+      <div className="landing-showcase-card p-8 text-center text-sm" style={{ color: 'var(--landing-text-muted)' }}>
+        Ticket sales closed when this event started. New purchases are no longer available.
+      </div>
+    );
+  }
+
   if (tickets.length === 0) {
     return (
       <div className="landing-showcase-card p-8 text-center text-sm" style={{ color: 'var(--landing-text-muted)' }}>
@@ -401,14 +411,16 @@ function ShowcaseCheckout({
   totalAmount,
   onCheckout,
   isPurchasing,
+  ticketSalesClosed = false,
 }: {
   tickets: EventTicket[];
   selectedTickets: Record<string, number>;
   totalAmount: number;
   onCheckout: () => void;
   isPurchasing: boolean;
+  ticketSalesClosed?: boolean;
 }) {
-  const hasSelection = tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
+  const hasSelection = !ticketSalesClosed && tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
   const lines = tickets.filter((t) => (selectedTickets[t.id] || 0) > 0);
 
   return (
@@ -422,7 +434,14 @@ function ShowcaseCheckout({
           Summary
         </h3>
 
-        {!hasSelection ? (
+        {ticketSalesClosed ? (
+          <div className="landing-showcase-cart-empty">
+            <Ticket className="mx-auto h-9 w-9 opacity-35" style={{ color: 'var(--landing-text-muted)' }} />
+            <p className="mt-3 text-sm leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
+              Ticket sales closed when this event started. New purchases are no longer available.
+            </p>
+          </div>
+        ) : !hasSelection ? (
           <div className="landing-showcase-cart-empty">
             <Ticket className="mx-auto h-9 w-9 opacity-35" style={{ color: 'var(--landing-text-muted)' }} />
             <p className="mt-3 text-sm leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
@@ -456,11 +475,19 @@ function ShowcaseCheckout({
         <button
           type="button"
           onClick={onCheckout}
-          disabled={!hasSelection || isPurchasing}
+          disabled={ticketSalesClosed || !hasSelection || isPurchasing}
           className="landing-showcase-btn-cta landing-type-btn mt-6 flex w-full min-h-[48px] items-center justify-center gap-2 disabled:opacity-45"
         >
-          {isPurchasing ? 'Processing…' : hasSelection ? (totalAmount <= 0 ? 'Complete registration' : 'Proceed to payment') : 'Select passes'}
-          {hasSelection && !isPurchasing ? <ArrowRight className="h-4 w-4" /> : null}
+          {ticketSalesClosed
+            ? 'Sales closed'
+            : isPurchasing
+              ? 'Processing…'
+              : hasSelection
+                ? totalAmount <= 0
+                  ? 'Complete registration'
+                  : 'Proceed to payment'
+                : 'Select passes'}
+          {hasSelection && !isPurchasing && !ticketSalesClosed ? <ArrowRight className="h-4 w-4" /> : null}
         </button>
 
         <div className="mt-5 flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--showcase-border)' }}>
@@ -643,7 +670,16 @@ function ShowcaseFooter({ event }: { event: Event }) {
 }
 
 export function LandingShowcasePage(props: LandingTemplateProps) {
-  const { event, tickets, selectedTickets, onTicketChange, totalAmount, onCheckout, isPurchasing } = props;
+  const {
+    event,
+    tickets,
+    selectedTickets,
+    onTicketChange,
+    totalAmount,
+    onCheckout,
+    isPurchasing,
+    ticketSalesClosed,
+  } = props;
   const fast = useMemo(() => sellingFast(tickets), [tickets]);
   const scrollTickets = () => document.getElementById('landing-tickets')?.scrollIntoView({ behavior: 'smooth' });
 
@@ -659,10 +695,17 @@ export function LandingShowcasePage(props: LandingTemplateProps) {
           <section id="landing-tickets" className="scroll-mt-28">
             <h2 className="landing-showcase-section-title">Passes &amp; registration</h2>
             <p className="mt-2 text-sm" style={{ color: 'var(--landing-text-muted)' }}>
-              Choose your pass level. Secure checkout powered by PayHere.
+              {ticketSalesClosed
+                ? 'Ticket sales closed when this event started.'
+                : 'Choose your pass level. Secure checkout powered by PayHere.'}
             </p>
             <div className="mt-5">
-              <ShowcaseTickets tickets={tickets} selectedTickets={selectedTickets} onTicketChange={onTicketChange} />
+              <ShowcaseTickets
+                tickets={tickets}
+                selectedTickets={selectedTickets}
+                onTicketChange={onTicketChange}
+                ticketSalesClosed={ticketSalesClosed}
+              />
             </div>
           </section>
         </div>
@@ -674,8 +717,9 @@ export function LandingShowcasePage(props: LandingTemplateProps) {
             totalAmount={totalAmount}
             onCheckout={onCheckout}
             isPurchasing={isPurchasing}
+            ticketSalesClosed={ticketSalesClosed}
           />
-          <ShowcaseTicketPulse tickets={tickets} onReserve={scrollTickets} />
+          {!ticketSalesClosed ? <ShowcaseTicketPulse tickets={tickets} onReserve={scrollTickets} /> : null}
         </aside>
       </div>
 

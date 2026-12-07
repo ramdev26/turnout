@@ -18,6 +18,7 @@ import { resolveEventPolicyHtml } from '../../utils/eventPolicy';
 import { resolveOrganizerTermsHtml } from '../../utils/organizerTerms';
 import { purchaseLimitsFromEvent, purchaseLimitsSummary } from '../../utils/purchaseLimits';
 import { computeEventExtraFeeLkr, eventExtraFeeFromEvent } from '../../utils/eventExtraFee';
+import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../../utils/eventSales';
 import { getTrackedLinkCode } from '../../lib/trackedLinkStorage';
 import { EventPolicyViewerModal } from './EventPolicyViewer';
 import { useEmailDeliverability } from '../../hooks/useEmailDeliverability';
@@ -344,6 +345,10 @@ export const EventCheckoutForm: React.FC<Props> = ({
     attendeePhone: string;
   }) => {
     if (!hasSelectedTickets) return;
+    if (!eventTicketSalesOpen(event)) {
+      setPayError(eventTicketSalesClosedMessage());
+      return;
+    }
     const limits = purchaseLimitsFromEvent(event);
     if (limits.maxTicketsPerOrder != null && totalTicketQuantity > limits.maxTicketsPerOrder) {
       setPayError(

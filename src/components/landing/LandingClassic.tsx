@@ -21,7 +21,8 @@ function landingHeroSubtitle(event: LandingTemplateProps['event']): string {
 }
 
 export function LandingClassicPage(props: LandingTemplateProps) {
-  const { event, tickets, selectedTickets, onTicketChange, totalAmount, onCheckout, isPurchasing } = props;
+  const { event, tickets, selectedTickets, onTicketChange, totalAmount, onCheckout, isPurchasing, ticketSalesClosed } =
+    props;
   const subtitle = landingHeroSubtitle(event);
   const hasBanner = !!event.bannerUrl?.trim();
 
@@ -55,11 +56,18 @@ export function LandingClassicPage(props: LandingTemplateProps) {
         </div>
 
         <div id="landing-tickets" className="mt-14 scroll-mt-24">
-          <TicketsSection>
+          <TicketsSection
+            subtitle={
+              ticketSalesClosed
+                ? 'Ticket sales closed when this event started.'
+                : 'Choose your pass. Secure checkout powered by PayHere.'
+            }
+          >
             <TicketsList
               tickets={tickets}
               selectedTickets={selectedTickets}
               onTicketChange={onTicketChange}
+              ticketSalesClosed={ticketSalesClosed}
             />
           </TicketsSection>
         </div>
@@ -71,6 +79,7 @@ export function LandingClassicPage(props: LandingTemplateProps) {
             totalAmount={totalAmount}
             onCheckout={onCheckout}
             isPurchasing={isPurchasing}
+            ticketSalesClosed={ticketSalesClosed}
           />
         </div>
       </main>
