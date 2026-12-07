@@ -29,6 +29,7 @@ require __DIR__ . '/lib/event_extra_fee.php';
 require __DIR__ . '/lib/access_codes.php';
 require __DIR__ . '/lib/organizer_orders.php';
 require __DIR__ . '/lib/tracked_links.php';
+require __DIR__ . '/lib/organizer_earnings_statement.php';
 
 set_cors_headers_for_same_domain();
 
@@ -8645,6 +8646,145 @@ if ($path === '/organizer/earnings' && $method === 'GET') {
     'earnings' => array_merge(organizer_earnings_api_shape($pdo, $uid), [
       'payoutHistory' => $payouts,
     ]),
+  ]);
+}
+
+if ($path === '/organizer/earnings/statement/options' && $method === 'GET') {
+  $uid = require_organizer_user_id();
+  // Organizers cannot load another organizer's earnings via query tampering.
+  if (isset($_GET['organizerId']) && (int)$_GET['organizerId'] !== $uid) {
+    json_response(404, ['error' => 'not_found']);
+  }
+  $pdo = db();
+  json_response(200, earnings_filter_options($pdo, $uid));
+}
+
+if ($path === '/organizer/earnings/statement' && $method === 'GET') {
+  $uid = require_organizer_user_id();
+  if (isset($_GET['organizerId']) && (int)$_GET['organizerId'] !== $uid) {
+    json_response(404, ['error' => 'not_found']);
+  }
+  $pdo = db();
+  $filters = earnings_parse_filters($_GET);
+  $full = earnings_build_statement($pdo, $uid, array_merge($filters, [
+    // Load all qualifying lines then paginate for response.
+  ]));
+  // Preserve full lines for totals; paginate a copy for the table.
+  $allLines = $full['lines'];
+  $pageFilters = $filters;
+  $paged = $full;
+  $paged['lines'] = $allLines;
+  $paged = earnings_paginate_statement($paged, $pageFilters);
+  // Remove admin exceptions from organizer-facing payload (count only if needed internally).
+  unset($paged['adminExceptions']);
+  $paged['organizerName'] = earnings_organizer_display_name($pdo, $uid);
+  $paged['organizerSlug'] = earnings_organizer_slug($pdo, $uid);
+  json_response(200, ['statement' => $paged]);
+}
+
+if ($path === '/organizer/earnings/statement/export' && $method === 'GET') {
+  $uid = require_organizer_user_id();
+  if (isset($_GET['organizerId']) && (int)$_GET['organizerId'] !== $uid) {
+    json_response(404, ['error' => 'not_found']);
+  }
+  $pdo = db();
+  $filters = earnings_parse_filters($_GET);
+  // Export uses the full filtered set (ignore page).
+  $filters['page'] = 1;
+  $filters['pageSize'] = 100000;
+  $statement = earnings_build_statement($pdo, $uid, $filters);
+  unset($statement['adminExceptions']);
+
+  $format = strtolower(trim((string)($_GET['format'] ?? 'csv')));
+  if (!in_array($format, ['csv', 'xlsx', 'pdf'], true)) {
+    json_response(400, ['error' => 'invalid_format', 'message' => 'format must be csv, xlsx, or pdf']);
+  }
+
+  $organizerName = earnings_organizer_display_name($pdo, $uid);
+  $organizerSlug = earnings_organizer_slug($pdo, $uid);
+  $eventSlug = null;
+  $filteredEventTitle = null;
+  if (count($filters['eventIds']) === 1 && $statement['byEvent'] !== []) {
+    $eventSlug = $statement['byEvent'][0]['eventSlug'] ?? null;
+    $filteredEventTitle = $statement['byEvent'][0]['eventTitle'] ?? null;
+  }
+  $meta = [
+    'organizerName' => $organizerName,
+    'organizerSlug' => $organizerSlug,
+    'eventSlug' => $eventSlug,
+    'filteredEventTitle' => $filteredEventTitle,
+    'from' => $filters['from'] ?: 'all',
+    'to' => $filters['to'] ?: 'all',
+    'periodLabel' => earnings_format_period_human($filters['from'], $filters['to']),
+    'eventScopeLabel' => earnings_event_scope_label($statement, $filters),
+    'generatedAtIso' => gmdate('c'),
+  ];
+  $filename = earnings_build_filename($meta, $format);
+
+  if ($format === 'csv') {
+    $body = earnings_export_csv($statement);
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    echo $body;
+    exit;
+  }
+  if ($format === 'xlsx') {
+    // SpreadsheetML workbook — Excel-compatible; filename uses .xlsx per product convention.
+    $body = earnings_export_xlsx_xml($statement, $meta);
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    echo $body;
+    exit;
+  }
+
+  $body = earnings_export_pdf($statement, $meta);
+  header('Content-Type: application/pdf');
+  header('Content-Disposition: attachment; filename="' . $filename . '"');
+  echo $body;
+  exit;
+}
+
+if (preg_match('#^/admin/organizers/(\\d+)/earnings/statement$#', $path, $m) && $method === 'GET') {
+  require_super_admin_user_id();
+  $organizerId = (int)$m[1];
+  $pdo = db();
+  $stmt = $pdo->prepare('SELECT id FROM users WHERE id = ? LIMIT 1');
+  $stmt->execute([$organizerId]);
+  if (!$stmt->fetch()) {
+    json_response(404, ['error' => 'organizer_not_found']);
+  }
+  $filters = earnings_parse_filters($_GET);
+  $full = earnings_build_statement($pdo, $organizerId, $filters);
+  $allLines = $full['lines'];
+  $paged = $full;
+  $paged['lines'] = $allLines;
+  $paged = earnings_paginate_statement($paged, $filters);
+  $paged['impersonation'] = true;
+  $paged['organizerId'] = (string)$organizerId;
+  $paged['organizerName'] = earnings_organizer_display_name($pdo, $organizerId);
+  $paged['organizerSlug'] = earnings_organizer_slug($pdo, $organizerId);
+  json_response(200, ['statement' => $paged]);
+}
+
+if (preg_match('#^/admin/organizers/(\\d+)/earnings/exceptions$#', $path, $m) && $method === 'GET') {
+  require_super_admin_user_id();
+  $organizerId = (int)$m[1];
+  $pdo = db();
+  $stmt = $pdo->prepare('SELECT id FROM users WHERE id = ? LIMIT 1');
+  $stmt->execute([$organizerId]);
+  if (!$stmt->fetch()) {
+    json_response(404, ['error' => 'organizer_not_found']);
+  }
+  $filters = earnings_parse_filters(array_merge($_GET, [
+    'from' => $_GET['from'] ?? '2000-01-01',
+    'to' => $_GET['to'] ?? gmdate('Y-m-d', strtotime('+1 day')),
+  ]));
+  $statement = earnings_build_statement($pdo, $organizerId, $filters);
+  json_response(200, [
+    'organizerId' => (string)$organizerId,
+    'organizerName' => earnings_organizer_display_name($pdo, $organizerId),
+    'count' => (int)$statement['adminExceptionCount'],
+    'exceptions' => $statement['adminExceptions'],
   ]);
 }
 
