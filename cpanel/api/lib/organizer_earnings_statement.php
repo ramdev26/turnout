@@ -935,7 +935,8 @@ function earnings_format_period_human(?string $from, ?string $to): string {
 function earnings_statement_html(array $statement, array $meta, bool $printSafe = false): string {
   $esc = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
   $ratePct = earnings_money(((float)$statement['rate']) * 100);
-  $green = $printSafe ? '#1F6B3A' : '#84CC16';
+  // Print-safe green for ink; brighter green only when explicitly screen-viewing.
+  $green = $printSafe ? '#1F6B3A' : '#1F6B3A';
   $dark = '#0A1F18';
   $muted = '#5B6B63';
   $ink = '#12201A';
@@ -951,87 +952,196 @@ function earnings_statement_html(array $statement, array $meta, bool $printSafe 
     $gen = earnings_format_colombo_datetime((string)$meta['generatedAtIso']);
   }
   $ref = earnings_statement_ref($meta);
+  $filteredEvent = trim((string)($meta['filteredEventTitle'] ?? ''));
+  $filterLine = $filteredEvent !== ''
+    ? '<div class="filter-line">Filtered to: ' . $esc($filteredEvent) . ' only</div>'
+    : '';
+
+  $num = 'font-variant-numeric:tabular-nums;font-feature-settings:"tnum";';
   $rowsHtml = '';
   $alt = false;
   foreach ($statement['byEvent'] as $row) {
     $bg = $alt ? 'background:#F4F7F5;' : '';
     $alt = !$alt;
     $rowsHtml .= '<tr style="' . $bg . '">'
-      . '<td style="padding:8px 6px;text-align:left;">' . $esc($row['eventTitle']) . '</td>'
-      . '<td style="padding:8px 6px;text-align:right;">' . (int)$row['orders'] . '</td>'
-      . '<td style="padding:8px 6px;text-align:right;">' . (int)$row['tickets'] . '</td>'
-      . '<td style="padding:8px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$row['gross'])) . '</td>'
-      . '<td style="padding:8px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$row['platformFee'])) . '</td>'
-      . '<td style="padding:8px 6px;text-align:right;font-weight:700;color:' . $green . ';">' . $esc(earnings_format_money_lkr((float)$row['payout'])) . '</td>'
+      . '<td class="c-event">' . $esc($row['eventTitle']) . '</td>'
+      . '<td class="c-num">' . (int)$row['orders'] . '</td>'
+      . '<td class="c-num">' . (int)$row['tickets'] . '</td>'
+      . '<td class="c-num">' . $esc(earnings_format_money_lkr((float)$row['gross'])) . '</td>'
+      . '<td class="c-num">' . $esc(earnings_format_money_lkr((float)$row['platformFee'])) . '</td>'
+      . '<td class="c-num c-payout">' . $esc(earnings_format_money_lkr((float)$row['payout'])) . '</td>'
       . '</tr>';
   }
-  $rowsHtml .= '<tr style="border-top:1px solid #C9D4CE;font-weight:700;">'
-    . '<td style="padding:10px 6px;text-align:left;">Total</td>'
-    . '<td style="padding:10px 6px;text-align:right;">' . (int)$statement['totals']['qualifyingOrders'] . '</td>'
-    . '<td style="padding:10px 6px;text-align:right;">' . (int)$statement['totals']['ticketsSold'] . '</td>'
-    . '<td style="padding:10px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$statement['totals']['gross'])) . '</td>'
-    . '<td style="padding:10px 6px;text-align:right;">' . $esc(earnings_format_money_lkr((float)$statement['totals']['platformFee'])) . '</td>'
-    . '<td style="padding:10px 6px;text-align:right;color:' . $green . ';">' . $esc(earnings_format_money_lkr((float)$statement['totals']['payout'])) . '</td>'
+  $rowsHtml .= '<tr class="totals">'
+    . '<td class="c-event">Total</td>'
+    . '<td class="c-num">' . (int)$statement['totals']['qualifyingOrders'] . '</td>'
+    . '<td class="c-num">' . (int)$statement['totals']['ticketsSold'] . '</td>'
+    . '<td class="c-num">' . $esc(earnings_format_money_lkr((float)$statement['totals']['gross'])) . '</td>'
+    . '<td class="c-num">' . $esc(earnings_format_money_lkr((float)$statement['totals']['platformFee'])) . '</td>'
+    . '<td class="c-num c-payout">' . $esc(earnings_format_money_lkr((float)$statement['totals']['payout'])) . '</td>'
     . '</tr>';
 
+  // No flex/gap — older PDF engines collapse gap. Use table cells + margin-bottom.
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@page { size: A4 portrait; margin: 20mm; }
+@page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
-body { margin:0; font-family: Inter, Arial, Helvetica, sans-serif; color:' . $ink . '; font-size:10.5pt; }
-.header { background:' . $dark . '; color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; margin: -20mm -20mm 12mm -20mm; height:24mm; }
-.logo { font-size:18pt; font-weight:800; letter-spacing:0.04em; }
-.addr { text-align:right; font-size:7.5pt; line-height:1.35; color:#B7C7BE; }
-.eyebrow { font-size:8pt; letter-spacing:0.18em; font-weight:700; color:' . $muted . '; margin:0 0 4px; }
-h1 { font-size:20pt; margin:0 0 6px; font-weight:800; }
-.meta { color:' . $muted . '; font-size:9pt; margin-bottom:14px; }
-.hero { border:1.5px solid #D5DED8; border-radius:10px; padding:16px 18px; display:flex; justify-content:space-between; gap:18px; min-height:40mm; }
-.hero-left .label { font-size:7.5pt; letter-spacing:0.14em; font-weight:700; color:' . $muted . '; }
-.amount { font-size:26pt; font-weight:800; color:' . $green . '; margin-top:6px; }
-.hero-right { text-align:right; font-size:9pt; line-height:1.7; color:' . $ink . '; min-width:42%; }
-.caption { margin-top:8px; font-size:8.5pt; color:' . $muted . '; }
-h2 { font-size:11pt; margin:18px 0 8px; font-weight:700; }
-table { width:100%; border-collapse:collapse; font-size:9pt; }
-th { text-align:right; padding:8px 6px; color:' . $muted . '; font-weight:700; border-bottom:1px solid #D5DED8; }
-th:first-child, td:first-child { text-align:left; }
-.terms p { font-size:9pt; line-height:1.45; margin:0 0 8px; color:' . $ink . '; }
-.footer { margin-top:18px; padding-top:8px; border-top:1px solid #D5DED8; display:flex; justify-content:space-between; font-size:7.5pt; color:' . $muted . '; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Inter, Arial, Helvetica, sans-serif;
+  color: ' . $ink . ';
+  font-size: 10.5pt;
+  width: 210mm;
+  min-height: 297mm;
+}
+.page { padding: 0 0 18mm 0; }
+.header {
+  background: ' . $dark . ';
+  color: #fff;
+  width: 100%;
+  height: 24mm;
+  padding: 0 20mm;
+}
+.header-table { width: 100%; height: 24mm; border-collapse: collapse; }
+.header-table td { vertical-align: middle; padding: 0; }
+.logo { font-size: 18pt; font-weight: 800; letter-spacing: 0.04em; color: #fff; }
+.addr { text-align: right; font-size: 7.5pt; color: #B7C7BE; }
+.addr-line { display: block; margin: 0 0 3px 0; line-height: 1.25; }
+.addr-line:last-child { margin-bottom: 0; }
+.content { padding: 12mm 20mm 0 20mm; }
+.eyebrow { font-size: 8pt; letter-spacing: 0.18em; font-weight: 700; color: ' . $muted . '; margin: 0 0 4px 0; }
+h1 { font-size: 20pt; margin: 0 0 6px 0; font-weight: 800; color: ' . $ink . '; }
+.meta { color: ' . $muted . '; font-size: 9pt; margin: 0 0 6px 0; }
+.filter-line { color: ' . $muted . '; font-size: 9pt; margin: 0 0 14px 0; }
+.hero {
+  border: 1.5px solid #D5DED8;
+  border-radius: 10px;
+  padding: 14px 16px;
+  width: 100%;
+  margin: 0 0 8px 0;
+}
+.hero-table { width: 100%; border-collapse: collapse; }
+.hero-table td { vertical-align: middle; padding: 0; }
+.hero-left { width: 52%; padding-right: 16px; }
+.hero-right { width: 48%; text-align: right; }
+.hero-left .label {
+  font-size: 7.5pt;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  color: ' . $muted . ';
+  margin: 0 0 8px 0;
+}
+.amount {
+  font-size: 26pt;
+  font-weight: 800;
+  color: ' . $green . ';
+  margin: 0;
+  ' . $num . '
+}
+.stat-line {
+  display: block;
+  margin: 0 0 8px 0;
+  font-size: 9pt;
+  color: ' . $ink . ';
+  line-height: 1.3;
+  ' . $num . '
+}
+.stat-line:last-child { margin-bottom: 0; }
+.caption { margin: 0 0 16px 0; font-size: 8.5pt; color: ' . $muted . '; }
+h2 { font-size: 11pt; margin: 0 0 8px 0; font-weight: 700; color: ' . $ink . '; }
+.breakdown { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 0 0 18px 0; }
+.breakdown th {
+  text-align: right;
+  padding: 8px 6px;
+  color: ' . $muted . ';
+  font-weight: 700;
+  border-bottom: 1px solid #D5DED8;
+}
+.breakdown th.c-event, .breakdown td.c-event { text-align: left; }
+.breakdown td { padding: 8px 6px; vertical-align: top; }
+.breakdown td.c-num, .breakdown th.c-num { text-align: right; ' . $num . ' }
+.breakdown td.c-payout { font-weight: 700; color: ' . $green . '; }
+.breakdown tr.totals td {
+  border-top: 1px solid #C9D4CE;
+  font-weight: 700;
+  padding-top: 10px;
+}
+.terms { margin: 0 0 16px 0; }
+.terms h2 { margin-bottom: 8px; }
+.terms p {
+  font-size: 9pt;
+  line-height: 1.45;
+  margin: 0 0 8px 0;
+  color: ' . $ink . ';
+}
+.terms p:last-child { margin-bottom: 0; }
+.footer {
+  width: 100%;
+  border-top: 1px solid #D5DED8;
+  padding-top: 8px;
+  margin-top: 8px;
+}
+.footer-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; color: ' . $muted . '; }
+.footer-table td { padding: 0; vertical-align: middle; }
+.footer-left { text-align: left; width: 42%; }
+.footer-center { text-align: center; width: 16%; }
+.footer-right { text-align: right; width: 42%; }
 </style></head><body>
-<div class="header">
-  <div class="logo">TURNOUT</div>
-  <div class="addr">Scale Beyond (Private) Limited<br>5 De Fonseka Road, Colombo 5, Sri Lanka<br>info@buildastore.io · bigturnout.co</div>
-</div>
-<div class="eyebrow">EARNINGS STATEMENT</div>
-<h1>' . $esc($meta['organizerName']) . '</h1>
-<div class="meta">Statement period: ' . $esc($period) . ' · Generated: ' . $esc($gen) . ' · Currency: LKR</div>
-<div class="hero">
-  <div class="hero-left">
-    <div class="label">AMOUNT PAYABLE TO ORGANIZER</div>
-    <div class="amount">' . $esc(earnings_format_money_lkr((float)$statement['totals']['payout'])) . '</div>
+<div class="page">
+  <div class="header">
+    <table class="header-table" role="presentation"><tr>
+      <td class="logo">TURNOUT</td>
+      <td class="addr">
+        <span class="addr-line">Scale Beyond (Private) Limited</span>
+        <span class="addr-line">5 De Fonseka Road, Colombo 5, Sri Lanka</span>
+        <span class="addr-line">info@buildastore.io · bigturnout.co</span>
+      </td>
+    </tr></table>
   </div>
-  <div class="hero-right">
-    <div>Gross ticket revenue · ' . $esc(earnings_format_money_lkr((float)$statement['totals']['gross'])) . '</div>
-    <div>Platform fee (' . $esc((string)$ratePct) . '%) · ' . $esc(earnings_format_money_lkr((float)$statement['totals']['platformFee'])) . '</div>
-    <div>Qualifying sales · ' . (int)$statement['totals']['qualifyingOrders'] . ' orders · ' . (int)$statement['totals']['ticketsSold'] . ' tickets</div>
+  <div class="content">
+    <div class="eyebrow">EARNINGS STATEMENT</div>
+    <h1>' . $esc($meta['organizerName']) . '</h1>
+    <div class="meta">Statement period: ' . $esc($period) . ' · Generated: ' . $esc($gen) . ' · Currency: LKR</div>
+    ' . $filterLine . '
+    <div class="hero">
+      <table class="hero-table" role="presentation"><tr>
+        <td class="hero-left">
+          <div class="label">AMOUNT PAYABLE TO ORGANIZER</div>
+          <div class="amount">' . $esc(earnings_format_money_lkr((float)$statement['totals']['payout'])) . '</div>
+        </td>
+        <td class="hero-right">
+          <span class="stat-line">Gross ticket revenue · ' . $esc(earnings_format_money_lkr((float)$statement['totals']['gross'])) . '</span>
+          <span class="stat-line">Platform fee (' . $esc((string)$ratePct) . '%) · ' . $esc(earnings_format_money_lkr((float)$statement['totals']['platformFee'])) . '</span>
+          <span class="stat-line">Qualifying sales · ' . (int)$statement['totals']['qualifyingOrders'] . ' orders · ' . (int)$statement['totals']['ticketsSold'] . ' tickets</span>
+        </td>
+      </tr></table>
+    </div>
+    <div class="caption">Platform fee is inclusive of all payment-gateway charges. See Terms below.</div>
+    <h2>Breakdown by event</h2>
+    <table class="breakdown">
+      <thead><tr>
+        <th class="c-event">Event</th>
+        <th class="c-num">Orders</th>
+        <th class="c-num">Tickets</th>
+        <th class="c-num">Gross</th>
+        <th class="c-num">Platform fee</th>
+        <th class="c-num">Payout</th>
+      </tr></thead>
+      <tbody>' . $rowsHtml . '</tbody>
+    </table>
+    <div class="terms">
+      <h2>Terms</h2>
+      <p>Turnout charges a single platform fee of ' . $esc((string)$ratePct) . '% of gross ticket value. This fee is inclusive of all payment-gateway charges — the organizer is not billed separately for payment processing.</p>
+      <p>This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.</p>
+      <p>Payout will be transferred to the organizer\'s nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to info@buildastore.io quoting the statement reference below.</p>
+    </div>
+    <div class="footer">
+      <table class="footer-table" role="presentation"><tr>
+        <td class="footer-left">Statement ref: ' . $esc($ref) . '</td>
+        <td class="footer-center">Page 1 of 1</td>
+        <td class="footer-right">Generated by Turnout · bigturnout.co</td>
+      </tr></table>
+    </div>
   </div>
-</div>
-<div class="caption">Platform fee is inclusive of all payment-gateway charges. See Terms below.</div>
-<h2>Breakdown by event</h2>
-<table>
-  <thead><tr>
-    <th>Event</th><th>Orders</th><th>Tickets</th><th>Gross</th><th>Platform fee</th><th>Payout</th>
-  </tr></thead>
-  <tbody>' . $rowsHtml . '</tbody>
-</table>
-<div class="terms">
-  <h2>Terms</h2>
-  <p>Turnout charges a single platform fee of ' . $esc((string)$ratePct) . '% of gross ticket value. This fee is inclusive of all PayHere gateway charges — the organizer is not billed separately for payment processing.</p>
-  <p>This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.</p>
-  <p>Payout will be transferred to the organizer\'s nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to info@buildastore.io quoting the statement reference below.</p>
-</div>
-<div class="footer">
-  <div>Statement ref: ' . $esc($ref) . '</div>
-  <div>Page 1 of 1</div>
-  <div>Generated by Turnout · bigturnout.co</div>
 </div>
 </body></html>';
 }
@@ -1050,8 +1160,9 @@ function earnings_pdf_via_chrome(string $html): ?string {
   $htmlPath = $dir . '/statement.html';
   $pdfPath = $dir . '/statement.pdf';
   file_put_contents($htmlPath, $html);
-  $cmd = 'timeout 20s ' . escapeshellarg($chrome)
-    . ' --headless --disable-gpu --no-sandbox --no-pdf-header-footer'
+  $cmd = 'timeout 45s ' . escapeshellarg($chrome)
+    . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage'
+    . ' --no-pdf-header-footer --print-to-pdf-no-header'
     . ' --print-to-pdf=' . escapeshellarg($pdfPath)
     . ' ' . escapeshellarg('file://' . $htmlPath)
     . ' >/dev/null 2>&1';
@@ -1066,7 +1177,7 @@ function earnings_pdf_via_chrome(string $html): ?string {
 
 /** Branded one-page PDF (Summary) — Chrome HTML print when available, else native PDF. */
 function earnings_export_pdf(array $statement, array $meta): string {
-  $html = earnings_statement_html($statement, $meta, false);
+  $html = earnings_statement_html($statement, $meta, true);
   $viaChrome = earnings_pdf_via_chrome($html);
   if ($viaChrome !== null) return $viaChrome;
   return earnings_export_pdf_native($statement, $meta);
@@ -1094,56 +1205,85 @@ function earnings_export_pdf_native(array $statement, array $meta): string {
   $payout = earnings_format_money_lkr((float)$statement['totals']['payout']);
   $gross = earnings_format_money_lkr((float)$statement['totals']['gross']);
   $fee = earnings_format_money_lkr((float)$statement['totals']['platformFee']);
+  $filteredEvent = trim((string)($meta['filteredEventTitle'] ?? ''));
 
-  // A4 595x842, 20mm ≈ 56.7pt margins → content ~482 wide
+  // A4 595x842. Explicit Y positions — never rely on unset text leading / T*.
   $ops = [];
-  $ops[] = '0.039 0.122 0.094 rg 0 770 595 72 re f'; // header band
-  $ops[] = '1 1 1 rg BT /F2 16 Tf 56 800 Td (TURNOUT) Tj ET';
-  $ops[] = '0.72 0.78 0.75 rg BT /F1 7 Tf 320 812 Td (Scale Beyond (Private) Limited) Tj T* (5 De Fonseka Road, Colombo 5, Sri Lanka) Tj T* (info@buildastore.io · bigturnout.co) Tj ET';
+  $ops[] = '0.039 0.122 0.094 rg 0 774 595 68 re f'; // header band ~24mm
+  $ops[] = '1 1 1 rg BT /F2 16 Tf 57 802 Td (TURNOUT) Tj ET';
+  // Company block — each line at its own absolute Y (right-aligned via positioning).
+  $ops[] = '0.72 0.78 0.75 rg BT /F1 7 Tf 340 814 Td (Scale Beyond (Private) Limited) Tj ET';
+  $ops[] = 'BT /F1 7 Tf 340 803 Td (5 De Fonseka Road, Colombo 5, Sri Lanka) Tj ET';
+  $ops[] = 'BT /F1 7 Tf 340 792 Td (info@buildastore.io · bigturnout.co) Tj ET';
 
-  $ops[] = '0.36 0.42 0.39 rg BT /F2 8 Tf 56 745 Td (EARNINGS STATEMENT) Tj ET';
-  $ops[] = '0.07 0.125 0.1 rg BT /F2 18 Tf 56 722 Td (' . earnings_pdf_esc((string)$meta['organizerName']) . ') Tj ET';
-  $ops[] = '0.36 0.42 0.39 rg BT /F1 9 Tf 56 705 Td (' . earnings_pdf_esc('Statement period: ' . $period . ' · Generated: ' . $gen . ' · Currency: LKR') . ') Tj ET';
+  $y = 748;
+  $ops[] = '0.36 0.42 0.39 rg BT /F2 8 Tf 57 ' . $y . ' Td (EARNINGS STATEMENT) Tj ET';
+  $y -= 22;
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 18 Tf 57 ' . $y . ' Td (' . earnings_pdf_esc((string)$meta['organizerName']) . ') Tj ET';
+  $y -= 16;
+  $ops[] = '0.36 0.42 0.39 rg BT /F1 9 Tf 57 ' . $y . ' Td (' . earnings_pdf_esc('Statement period: ' . $period . ' · Generated: ' . $gen . ' · Currency: LKR') . ') Tj ET';
+  if ($filteredEvent !== '') {
+    $y -= 14;
+    $ops[] = '0.36 0.42 0.39 rg BT /F1 9 Tf 57 ' . $y . ' Td (' . earnings_pdf_esc('Filtered to: ' . $filteredEvent . ' only') . ') Tj ET';
+  }
+  $y -= 20;
 
-  // Hero card border
-  $ops[] = '0.84 0.87 0.85 RG 1.5 w 56 575 483 110 re S';
-  $ops[] = '0.36 0.42 0.39 rg BT /F2 7 Tf 70 665 Td (AMOUNT PAYABLE TO ORGANIZER) Tj ET';
-  $ops[] = '0.12 0.42 0.23 rg BT /F2 22 Tf 70 630 Td (' . earnings_pdf_esc($payout) . ') Tj ET';
-  $ops[] = '0.07 0.125 0.1 rg BT /F1 9 Tf 300 660 Td (' . earnings_pdf_esc('Gross ticket revenue · ' . $gross) . ') Tj T* (' . earnings_pdf_esc('Platform fee (' . $ratePct . '%) · ' . $fee) . ') Tj T* (' . earnings_pdf_esc('Qualifying sales · ' . (int)$statement['totals']['qualifyingOrders'] . ' orders · ' . (int)$statement['totals']['ticketsSold'] . ' tickets') . ') Tj ET';
-  $ops[] = '0.36 0.42 0.39 rg BT /F1 8 Tf 56 558 Td (Platform fee is inclusive of all payment-gateway charges. See Terms below.) Tj ET';
+  // Hero card
+  $heroH = 100;
+  $heroBottom = $y - $heroH;
+  $ops[] = '0.84 0.87 0.85 RG 1.5 w 57 ' . $heroBottom . ' 481 ' . $heroH . ' re S';
+  $ops[] = '0.36 0.42 0.39 rg BT /F2 7 Tf 70 ' . ($y - 18) . ' Td (AMOUNT PAYABLE TO ORGANIZER) Tj ET';
+  $ops[] = '0.12 0.42 0.23 rg BT /F2 22 Tf 70 ' . ($y - 48) . ' Td (' . earnings_pdf_esc($payout) . ') Tj ET';
+  // Secondary stats — explicit Y steps (no T*).
+  $statY = $y - 22;
+  $ops[] = '0.07 0.125 0.1 rg BT /F1 9 Tf 300 ' . $statY . ' Td (' . earnings_pdf_esc('Gross ticket revenue · ' . $gross) . ') Tj ET';
+  $statY -= 14;
+  $ops[] = 'BT /F1 9 Tf 300 ' . $statY . ' Td (' . earnings_pdf_esc('Platform fee (' . $ratePct . '%) · ' . $fee) . ') Tj ET';
+  $statY -= 14;
+  $ops[] = 'BT /F1 9 Tf 300 ' . $statY . ' Td (' . earnings_pdf_esc('Qualifying sales · ' . (int)$statement['totals']['qualifyingOrders'] . ' orders · ' . (int)$statement['totals']['ticketsSold'] . ' tickets') . ') Tj ET';
+  $y = $heroBottom - 14;
+  $ops[] = '0.36 0.42 0.39 rg BT /F1 8 Tf 57 ' . $y . ' Td (Platform fee is inclusive of all payment-gateway charges. See Terms below.) Tj ET';
 
-  $ops[] = '0.07 0.125 0.1 rg BT /F2 11 Tf 56 530 Td (Breakdown by event) Tj ET';
-  $y = 510;
-  $ops[] = '0.36 0.42 0.39 rg BT /F2 8 Tf 56 ' . $y . ' Td (Event) Tj 160 0 Td (Orders) Tj 45 0 Td (Tickets) Tj 55 0 Td (Gross) Tj 75 0 Td (Platform fee) Tj 80 0 Td (Payout) Tj ET';
+  $y -= 24;
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 11 Tf 57 ' . $y . ' Td (Breakdown by event) Tj ET';
+  $y -= 16;
+  $ops[] = '0.36 0.42 0.39 rg BT /F2 8 Tf 57 ' . $y . ' Td (Event) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 200 ' . $y . ' Td (Orders) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 245 ' . $y . ' Td (Tickets) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 310 ' . $y . ' Td (Gross) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 390 ' . $y . ' Td (Platform fee) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 480 ' . $y . ' Td (Payout) Tj ET';
   $y -= 6;
-  $ops[] = '0.84 0.87 0.85 RG 0.6 w 56 ' . $y . ' m 539 ' . $y . ' l S';
+  $ops[] = '0.84 0.87 0.85 RG 0.6 w 57 ' . $y . ' m 538 ' . $y . ' l S';
   $y -= 16;
   $i = 0;
   foreach ($statement['byEvent'] as $row) {
-    if ($y < 220) break;
+    if ($y < 210) break;
     if ($i % 2 === 1) {
-      $ops[] = '0.96 0.97 0.96 rg 56 ' . ($y - 4) . ' 483 16 re f';
+      $ops[] = '0.96 0.97 0.96 rg 57 ' . ($y - 4) . ' 481 16 re f';
     }
-    $ops[] = '0.07 0.125 0.1 rg BT /F1 8 Tf 56 ' . $y . ' Td (' . earnings_pdf_esc(substr((string)$row['eventTitle'], 0, 28)) . ') Tj ET';
-    $ops[] = 'BT /F1 8 Tf 220 ' . $y . ' Td (' . (int)$row['orders'] . ') Tj 50 0 Td (' . (int)$row['tickets'] . ') Tj ET';
-    $ops[] = 'BT /F1 8 Tf 310 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['gross'])) . ') Tj ET';
-    $ops[] = 'BT /F1 8 Tf 390 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['platformFee'])) . ') Tj ET';
-    $ops[] = '0.12 0.42 0.23 rg BT /F2 8 Tf 470 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['payout'])) . ') Tj ET';
+    $ops[] = '0.07 0.125 0.1 rg BT /F1 8 Tf 57 ' . $y . ' Td (' . earnings_pdf_esc(substr((string)$row['eventTitle'], 0, 28)) . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 210 ' . $y . ' Td (' . (int)$row['orders'] . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 255 ' . $y . ' Td (' . (int)$row['tickets'] . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 290 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['gross'])) . ') Tj ET';
+    $ops[] = 'BT /F1 8 Tf 375 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['platformFee'])) . ') Tj ET';
+    $ops[] = '0.12 0.42 0.23 rg BT /F2 8 Tf 460 ' . $y . ' Td (' . earnings_pdf_esc(earnings_format_money_lkr((float)$row['payout'])) . ') Tj ET';
     $y -= 18;
     $i++;
   }
-  $ops[] = '0.84 0.87 0.85 RG 0.8 w 56 ' . ($y + 10) . ' m 539 ' . ($y + 10) . ' l S';
-  $ops[] = '0.07 0.125 0.1 rg BT /F2 8 Tf 56 ' . $y . ' Td (Total) Tj ET';
-  $ops[] = 'BT /F2 8 Tf 220 ' . $y . ' Td (' . (int)$statement['totals']['qualifyingOrders'] . ') Tj 50 0 Td (' . (int)$statement['totals']['ticketsSold'] . ') Tj ET';
-  $ops[] = 'BT /F2 8 Tf 310 ' . $y . ' Td (' . earnings_pdf_esc($gross) . ') Tj ET';
-  $ops[] = 'BT /F2 8 Tf 390 ' . $y . ' Td (' . earnings_pdf_esc($fee) . ') Tj ET';
-  $ops[] = '0.12 0.42 0.23 rg BT /F2 8 Tf 470 ' . $y . ' Td (' . earnings_pdf_esc($payout) . ') Tj ET';
+  $ops[] = '0.84 0.87 0.85 RG 0.8 w 57 ' . ($y + 10) . ' m 538 ' . ($y + 10) . ' l S';
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 8 Tf 57 ' . $y . ' Td (Total) Tj ET';
+  $ops[] = 'BT /F2 8 Tf 210 ' . $y . ' Td (' . (int)$statement['totals']['qualifyingOrders'] . ') Tj ET';
+  $ops[] = 'BT /F2 8 Tf 255 ' . $y . ' Td (' . (int)$statement['totals']['ticketsSold'] . ') Tj ET';
+  $ops[] = 'BT /F2 8 Tf 290 ' . $y . ' Td (' . earnings_pdf_esc($gross) . ') Tj ET';
+  $ops[] = 'BT /F2 8 Tf 375 ' . $y . ' Td (' . earnings_pdf_esc($fee) . ') Tj ET';
+  $ops[] = '0.12 0.42 0.23 rg BT /F2 8 Tf 460 ' . $y . ' Td (' . earnings_pdf_esc($payout) . ') Tj ET';
 
-  $y = min($y - 30, 190);
-  $ops[] = '0.07 0.125 0.1 rg BT /F2 11 Tf 56 ' . $y . ' Td (Terms) Tj ET';
-  $y -= 16;
+  $y -= 28;
+  $ops[] = '0.07 0.125 0.1 rg BT /F2 11 Tf 57 ' . $y . ' Td (Terms) Tj ET';
+  $y -= 14;
   $terms = [
-    'Turnout charges a single platform fee of ' . $ratePct . '% of gross ticket value. This fee is inclusive of all PayHere gateway charges — the organizer is not billed separately for payment processing.',
+    'Turnout charges a single platform fee of ' . $ratePct . '% of gross ticket value. This fee is inclusive of all payment-gateway charges — the organizer is not billed separately for payment processing.',
     'This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.',
     'Payout will be transferred to the organizer\'s nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to info@buildastore.io quoting the statement reference below.',
   ];
@@ -1151,16 +1291,16 @@ function earnings_export_pdf_native(array $statement, array $meta): string {
     $wrapped = earnings_pdf_wrap($para, 92);
     foreach ($wrapped as $line) {
       if ($y < 70) break 2;
-      $ops[] = '0.07 0.125 0.1 rg BT /F1 8 Tf 56 ' . $y . ' Td (' . earnings_pdf_esc($line) . ') Tj ET';
+      $ops[] = '0.07 0.125 0.1 rg BT /F1 8 Tf 57 ' . $y . ' Td (' . earnings_pdf_esc($line) . ') Tj ET';
       $y -= 11;
     }
     $y -= 6;
   }
 
-  $ops[] = '0.84 0.87 0.85 RG 0.6 w 56 48 m 539 48 l S';
-  $ops[] = '0.36 0.42 0.39 rg BT /F1 7 Tf 56 34 Td (' . earnings_pdf_esc('Statement ref: ' . $ref) . ') Tj ET';
+  $ops[] = '0.84 0.87 0.85 RG 0.6 w 57 48 m 538 48 l S';
+  $ops[] = '0.36 0.42 0.39 rg BT /F1 7 Tf 57 34 Td (' . earnings_pdf_esc('Statement ref: ' . $ref) . ') Tj ET';
   $ops[] = 'BT /F1 7 Tf 270 34 Td (Page 1 of 1) Tj ET';
-  $ops[] = 'BT /F1 7 Tf 420 34 Td (Generated by Turnout · bigturnout.co) Tj ET';
+  $ops[] = 'BT /F1 7 Tf 400 34 Td (Generated by Turnout · bigturnout.co) Tj ET';
 
   $content = implode("\n", $ops);
   $objects = [];

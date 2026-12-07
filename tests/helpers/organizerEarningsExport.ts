@@ -14,6 +14,8 @@ export type StatementMeta = {
   eventScopeLabel: string;
   generatedAtIso: string;
   currency: string;
+  /** When the export is scoped to exactly one event. */
+  filteredEventTitle?: string | null;
 };
 
 function pctLabel(rate: number): string {
@@ -370,9 +372,16 @@ export function buildSummaryPdfBase64(statement: EarningsStatement, meta: Statem
     year: 'numeric',
   }).format(new Date(meta.generatedAtIso));
   doc.text(`Statement period: ${meta.periodLabel} · Generated: ${generated} · Currency: ${meta.currency}`, margin, y);
-  y += 18;
+  y += 12;
+  if (meta.filteredEventTitle) {
+    doc.setTextColor(muted);
+    doc.text(`Filtered to: ${meta.filteredEventTitle} only`, margin, y);
+    y += 14;
+  } else {
+    y += 6;
+  }
 
-  // Hero card
+  // Hero card — explicit per-line Y offsets (no flex/gap equivalent).
   doc.setDrawColor('#D5DED8');
   doc.setLineWidth(1.2);
   doc.roundedRect(margin, y, contentW, 100, 6, 6, 'S');
@@ -389,13 +398,13 @@ export function buildSummaryPdfBase64(statement: EarningsStatement, meta: Statem
   doc.setTextColor(ink);
   const rightX = margin + contentW - 14;
   doc.text(`Gross ticket revenue · ${lkr(statement.totals.gross)}`, rightX, heroY, { align: 'right' });
-  doc.text(`Platform fee (${pctLabel(statement.rate)}) · ${lkr(statement.totals.platformFee)}`, rightX, heroY + 14, {
+  doc.text(`Platform fee (${pctLabel(statement.rate)}) · ${lkr(statement.totals.platformFee)}`, rightX, heroY + 16, {
     align: 'right',
   });
   doc.text(
     `Qualifying sales · ${statement.totals.qualifyingOrders} orders · ${statement.totals.ticketsSold} tickets`,
     rightX,
-    heroY + 28,
+    heroY + 32,
     { align: 'right' }
   );
   y += 112;
@@ -462,7 +471,7 @@ export function buildSummaryPdfBase64(statement: EarningsStatement, meta: Statem
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   const terms = [
-    `Turnout charges a single platform fee of ${pctLabel(statement.rate)} of gross ticket value. This fee is inclusive of all PayHere gateway charges — the organizer is not billed separately for payment processing.`,
+    `Turnout charges a single platform fee of ${pctLabel(statement.rate)} of gross ticket value. This fee is inclusive of all payment-gateway charges — the organizer is not billed separately for payment processing.`,
     'This statement excludes complimentary tickets (VIP invites), refunded, failed, and pending orders, and any pre-launch test transactions. Only orders settled through PayHere in Authorized or Paid out status are included.',
     `Payout will be transferred to the organizer's nominated bank account within 7 business days of statement issue. For any query on this statement, reply to this email or write to ${ORGANIZER_EARNINGS_SUPPORT_EMAIL} quoting the statement reference below.`,
   ];

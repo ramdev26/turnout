@@ -8703,16 +8703,19 @@ if ($path === '/organizer/earnings/statement/export' && $method === 'GET') {
   $organizerName = earnings_organizer_display_name($pdo, $uid);
   $organizerSlug = earnings_organizer_slug($pdo, $uid);
   $eventSlug = null;
+  $filteredEventTitle = null;
   if (count($filters['eventIds']) === 1 && $statement['byEvent'] !== []) {
     $eventSlug = $statement['byEvent'][0]['eventSlug'] ?? null;
+    $filteredEventTitle = $statement['byEvent'][0]['eventTitle'] ?? null;
   }
   $meta = [
     'organizerName' => $organizerName,
     'organizerSlug' => $organizerSlug,
     'eventSlug' => $eventSlug,
+    'filteredEventTitle' => $filteredEventTitle,
     'from' => $filters['from'] ?: 'all',
     'to' => $filters['to'] ?: 'all',
-    'periodLabel' => earnings_period_label($filters['from'], $filters['to']),
+    'periodLabel' => earnings_format_period_human($filters['from'], $filters['to']),
     'eventScopeLabel' => earnings_event_scope_label($statement, $filters),
     'generatedAtIso' => gmdate('c'),
   ];
