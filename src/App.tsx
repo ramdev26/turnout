@@ -45,6 +45,7 @@ import { AdminPayouts } from './pages/AdminPayouts';
 import { AdminSettings } from './pages/AdminSettings';
 import { AdminLogs } from './pages/AdminLogs';
 import { AdminOrganizers } from './pages/AdminOrganizers';
+import { AdminOrganizerEarnings } from './pages/AdminOrganizerEarnings';
 import { BASADMIN_BASE } from './utils/adminNav';
 import { isCustomEventHostname, isPlatformHostname, normalizeHostname } from './lib/platformHost';
 import { DevPulsePreview } from './pages/DevPulsePreview';
@@ -622,6 +623,14 @@ export default function App() {
           <Route path={`${BASADMIN_BASE}/login`} element={<BasAdminLoginRoute />} />
           <Route path={`${BASADMIN_BASE}/dashboard`} element={<RequireSuperAdmin><AdminDashboard /></RequireSuperAdmin>} />
           <Route path={`${BASADMIN_BASE}/organizers`} element={<RequireSuperAdmin><AdminOrganizers /></RequireSuperAdmin>} />
+          <Route
+            path={`${BASADMIN_BASE}/organizers/:organizerId/earnings`}
+            element={
+              <RequireSuperAdmin>
+                <AdminOrganizerEarnings />
+              </RequireSuperAdmin>
+            }
+          />
           <Route path={`${BASADMIN_BASE}/users`} element={<RequireSuperAdmin><AdminUsers /></RequireSuperAdmin>} />
           <Route path={`${BASADMIN_BASE}/events`} element={<RequireSuperAdmin><AdminEvents /></RequireSuperAdmin>} />
           <Route path={`${BASADMIN_BASE}/transactions`} element={<RequireSuperAdmin><AdminTransactions /></RequireSuperAdmin>} />

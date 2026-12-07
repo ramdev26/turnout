@@ -461,6 +461,13 @@ export const AdminOrganizers: React.FC = () => {
                       Pay out {formatLKR(detail.balance.availableBalance)}
                     </FlowButton>
                   ) : null}
+                  <Link
+                    to={`${BASADMIN_BASE}/organizers/${detail.user.id}/earnings`}
+                    className="mt-3 inline-flex text-sm font-semibold"
+                    style={{ color: ui.accent }}
+                  >
+                    View earnings statement &amp; exceptions →
+                  </Link>
                 </FlowCard>
 
                 <DetailSection title="Platform commission" icon={<Percent className="h-4 w-4" />}>
