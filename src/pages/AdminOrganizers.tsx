@@ -49,6 +49,21 @@ type AdminOrganizerRow = {
   createdAt: string;
 };
 
+type AgreementAcceptance = {
+  id: string;
+  userId: string;
+  agreementVersion: string;
+  agreementTitle: string;
+  agreementLastUpdated: string;
+  termsVersion: string;
+  privacyVersion: string;
+  refundVersion: string;
+  signupMethod: string;
+  acceptedAt: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+};
+
 type OrganizerDetail = {
   user: { id: string; email: string; displayName: string; status: string; createdAt: string };
   profile: OrganizerProfile;
@@ -74,6 +89,7 @@ type OrganizerDetail = {
     createdAt: string;
     completedAt: string | null;
   }>;
+  agreementAcceptances?: AgreementAcceptance[];
 };
 
 const MISSING_LABELS: Record<string, string> = {
@@ -620,6 +636,53 @@ export const AdminOrganizers: React.FC = () => {
                       </a>
                     ) : null}
                   </div>
+                </DetailSection>
+
+                <DetailSection title="Organiser Agreement acceptance" icon={<CheckCircle2 className="h-4 w-4" />}>
+                  {!detail.agreementAcceptances || detail.agreementAcceptances.length === 0 ? (
+                    <p className="text-sm" style={{ color: ui.textMuted }}>
+                      No click-to-accept record on file (account may pre-date agreement capture).
+                    </p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {detail.agreementAcceptances.map((acc) => (
+                        <li
+                          key={acc.id}
+                          className="rounded-lg border px-3 py-3 space-y-2"
+                          style={cardStyleFor(ui)}
+                        >
+                          <InfoRow label="Account ID" value={acc.userId} />
+                          <InfoRow
+                            label="Agreement"
+                            value={`${acc.agreementTitle} · v${acc.agreementVersion}`}
+                          />
+                          <InfoRow label="Agreement date" value={acc.agreementLastUpdated || '—'} />
+                          <InfoRow
+                            label="Accepted at"
+                            value={
+                              acc.acceptedAt
+                                ? new Date(acc.acceptedAt).toLocaleString('en-LK', {
+                                    timeZone: 'Asia/Colombo',
+                                    dateStyle: 'medium',
+                                    timeStyle: 'medium',
+                                  }) + ' (Asia/Colombo)'
+                                : '—'
+                            }
+                          />
+                          <InfoRow label="Signup method" value={acc.signupMethod || '—'} />
+                          <InfoRow
+                            label="Related policies"
+                            value={`Terms ${acc.termsVersion} · Privacy ${acc.privacyVersion} · Refund ${acc.refundVersion}`}
+                          />
+                          <InfoRow label="IP address" value={acc.ipAddress || '—'} />
+                          <InfoRow
+                            label="User agent"
+                            value={acc.userAgent ? (acc.userAgent.length > 80 ? `${acc.userAgent.slice(0, 80)}…` : acc.userAgent) : '—'}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </DetailSection>
 
                 <DetailSection title={`Events (${detail.events.length})`} icon={<Ticket className="h-4 w-4" />}>
