@@ -215,10 +215,14 @@ export const EventCheckoutForm: React.FC<Props> = ({
     [event.customization?.checkoutFields]
   );
 
-  const officialPageUrl = useMemo(
-    () => currentEventPageUrl(event.slug ? `/e/${event.slug}` : ''),
-    [event.slug]
-  );
+  const officialPageUrl = useMemo(() => {
+    const fallback = event.slug
+      ? `/e/${event.slug}`
+      : event.id
+        ? `/events/${event.id}`
+        : '';
+    return currentEventPageUrl(fallback);
+  }, [event.id, event.slug]);
 
   const organizerTermsHtml = useMemo(
     () =>
