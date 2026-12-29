@@ -100,6 +100,19 @@ function clubCtrlScheduleTime(templateId?: string | null): string {
   return isClubCtrlEmberTemplate(templateId) ? '9 PM – 5 AM' : '11 PM till very late';
 }
 
+/** Duplicated Ctrl events often keep pulseSchedule/pulseRooms with the classic 11 PM window. */
+function isLegacyClubCtrlWindowCopy(text: string): boolean {
+  return /11\s*pm/i.test(text) || /very\s*late/i.test(text);
+}
+
+function emberClubCtrlWindowText(templateId: string | null | undefined, text: string, kind: 'kicker' | 'time'): string {
+  const trimmed = text.trim();
+  if (!isClubCtrlEmberTemplate(templateId) || !isLegacyClubCtrlWindowCopy(trimmed)) {
+    return trimmed;
+  }
+  return kind === 'kicker' ? clubCtrlWindowKicker(templateId) : clubCtrlScheduleTime(templateId);
+}
+
 function isPreferredRoomTicket(event: Event, ticket: EventTicket): boolean {
   if (/both|combo|bundle/i.test(ticket.name)) return false;
   if (isClubCtrlLayoutTemplate(event.templateId)) {
@@ -170,9 +183,12 @@ function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
       )
       .slice(0, 1)
       .map((room) => ({
-        kicker:
+        kicker: emberClubCtrlWindowText(
+          event.templateId,
           (room.kicker || '').trim() ||
-          (ctrl ? clubCtrlWindowKicker(event.templateId) : 'ROOM ONE · 6 PM – 1 AM'),
+            (ctrl ? clubCtrlWindowKicker(event.templateId) : 'ROOM ONE · 6 PM – 1 AM'),
+          'kicker'
+        ),
         title: (room.title || '').trim() || event.title || (ctrl ? 'Club Ctrl' : 'Take My Bass'),
         body: (room.body || '').trim() || 'Details coming soon.',
         tags:
@@ -227,7 +243,11 @@ function resolveSchedule(event: Event, _tickets: EventTicket[]): PulseScheduleLi
       .slice(0, 2)
       .map((line) => ({
         label: (line.label || '').trim() || 'Session',
-        time: (line.time || '').trim() || 'TBA',
+        time: emberClubCtrlWindowText(
+          event.templateId,
+          (line.time || '').trim() || 'TBA',
+          'time'
+        ),
       }));
   }
 
