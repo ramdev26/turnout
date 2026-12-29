@@ -91,6 +91,15 @@ function shouldHideSiblingBrand(event: Event, text: string): boolean {
     : isClubCtrlCopy(text);
 }
 
+/** Club CTRL Ember (January) runs 9 PM–5 AM; classic Ctrl stays 11 PM till very late. */
+function clubCtrlWindowKicker(templateId?: string | null): string {
+  return isClubCtrlEmberTemplate(templateId) ? '9 PM – 5 AM' : '11 PM TILL VERY LATE';
+}
+
+function clubCtrlScheduleTime(templateId?: string | null): string {
+  return isClubCtrlEmberTemplate(templateId) ? '9 PM – 5 AM' : '11 PM till very late';
+}
+
 function isPreferredRoomTicket(event: Event, ticket: EventTicket): boolean {
   if (/both|combo|bundle/i.test(ticket.name)) return false;
   if (isClubCtrlLayoutTemplate(event.templateId)) {
@@ -131,7 +140,7 @@ function roomsFromTickets(event: Event, tickets: EventTicket[]): PulseRoom[] {
         (event.description || '').trim() ||
         'Darker, harder and heavier — late-night club energy until close.';
       return {
-        kicker: '11 PM TILL VERY LATE',
+        kicker: clubCtrlWindowKicker(event.templateId),
         title: ticket.name,
         body,
         tags: (tagsLine || 'DARK  INDUSTRIAL  HEAVY').replace(/[|/·•]+/g, '  ').trim(),
@@ -163,7 +172,7 @@ function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
       .map((room) => ({
         kicker:
           (room.kicker || '').trim() ||
-          (ctrl ? '11 PM TILL VERY LATE' : 'ROOM ONE · 6 PM – 1 AM'),
+          (ctrl ? clubCtrlWindowKicker(event.templateId) : 'ROOM ONE · 6 PM – 1 AM'),
         title: (room.title || '').trim() || event.title || (ctrl ? 'Club Ctrl' : 'Take My Bass'),
         body: (room.body || '').trim() || 'Details coming soon.',
         tags:
@@ -185,7 +194,7 @@ function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
   if (ctrl) {
     return [
       {
-        kicker: '11 PM TILL VERY LATE',
+        kicker: clubCtrlWindowKicker(event.templateId),
         title: event.title || 'Club Ctrl',
         body:
           (event.description || '').trim() ||
@@ -230,7 +239,7 @@ function resolveSchedule(event: Event, _tickets: EventTicket[]): PulseScheduleLi
 
   // Pulse (TMB) keeps the fixed open-air window; Ctrl is the late room.
   if (isClubCtrlLayoutTemplate(event.templateId)) {
-    return [{ label: title, time: '11 PM till very late' }];
+    return [{ label: title, time: clubCtrlScheduleTime(event.templateId) }];
   }
   return [{ label: title, time: '6 PM – 1 AM' }];
 }
