@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Event, Ticket } from '../types';
 import { LandingPulsePage } from '../components/landing/LandingPulse';
+import { EventCheckoutForm } from '../components/landing/EventCheckoutForm';
 import { landingCssVars } from '../themes/eventThemes';
 
 /**
@@ -11,6 +12,7 @@ import { landingCssVars } from '../themes/eventThemes';
 export const DevPulsePreview: React.FC = () => {
   const [params] = useSearchParams();
   const themeParam = params.get('theme');
+  const screen = params.get('screen') === 'checkout' ? 'checkout' : 'landing';
   const theme =
     themeParam === 'ember' ? 'ember' : themeParam === 'ctrl' ? 'ctrl' : 'pulse';
   const isCtrl = theme === 'ctrl' || theme === 'ember';
@@ -112,16 +114,43 @@ export const DevPulsePreview: React.FC = () => {
         <Link to="/dev/pulse-preview?theme=ember" style={{ color: '#bc372d', fontWeight: 700 }}>
           Ember
         </Link>
+        <Link
+          to={`/dev/pulse-preview?theme=${theme}&screen=checkout`}
+          style={{ marginLeft: 'auto', opacity: 0.85 }}
+        >
+          Checkout
+        </Link>
+        <Link to={`/dev/pulse-preview?theme=${theme}`} style={{ opacity: 0.85 }}>
+          Landing
+        </Link>
       </div>
-      <LandingPulsePage
-        event={event}
-        tickets={tickets}
-        selectedTickets={selectedTickets}
-        onTicketChange={(id, qty) => setSelectedTickets((prev) => ({ ...prev, [id]: qty }))}
-        totalAmount={totalAmount}
-        onCheckout={() => undefined}
-        isPurchasing={false}
-      />
+      {screen === 'checkout' ? (
+        <EventCheckoutForm
+          event={event}
+          orderItems={[
+            {
+              ticketId: tickets[1]?.id || '1',
+              name: tickets[1]?.name || 'Club Ctrl (Second release)',
+              price: tickets[1]?.price || 2500,
+              quantity: 1,
+            },
+          ]}
+          totalAmount={tickets[1]?.price || 2500}
+          layout="page"
+          onClose={() => undefined}
+          backHref={`/dev/pulse-preview?theme=${theme}`}
+        />
+      ) : (
+        <LandingPulsePage
+          event={event}
+          tickets={tickets}
+          selectedTickets={selectedTickets}
+          onTicketChange={(id, qty) => setSelectedTickets((prev) => ({ ...prev, [id]: qty }))}
+          totalAmount={totalAmount}
+          onCheckout={() => undefined}
+          isPurchasing={false}
+        />
+      )}
     </div>
   );
 };
