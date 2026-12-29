@@ -6,12 +6,15 @@ import { landingCssVars } from '../themes/eventThemes';
 
 /**
  * Local-only preview for Pulse / Ctrl ticket-focused landing.
- * Visit /dev/pulse-preview?theme=pulse or ?theme=ctrl
+ * Visit /dev/pulse-preview?theme=pulse, ?theme=ctrl, or ?theme=ember
  */
 export const DevPulsePreview: React.FC = () => {
   const [params] = useSearchParams();
-  const theme = params.get('theme') === 'ctrl' ? 'ctrl' : 'pulse';
-  const isCtrl = theme === 'ctrl';
+  const themeParam = params.get('theme');
+  const theme =
+    themeParam === 'ember' ? 'ember' : themeParam === 'ctrl' ? 'ctrl' : 'pulse';
+  const isCtrl = theme === 'ctrl' || theme === 'ember';
+  const isEmber = theme === 'ember';
   const [selectedTickets, setSelectedTickets] = useState<Record<string, number>>({});
 
   const event = useMemo<Event>(
@@ -24,15 +27,26 @@ export const DevPulsePreview: React.FC = () => {
       date: '2026-12-05T17:30:00.000Z',
       location: 'Venue to be announced',
       bannerUrl: '',
-      templateId: isCtrl ? 'template-12' : 'template-11',
+      templateId: isEmber ? 'template-13' : isCtrl ? 'template-12' : 'template-11',
       status: 'published',
       createdAt: new Date().toISOString(),
       customization: {
         heroText: isCtrl ? 'Club CTRL' : 'Take My Bass',
         heroSubtext: isCtrl ? 'DARK. INDUSTRIAL. HEAVY.' : 'GROOVY. BOUNCY. BASSY.',
         layout: 'standard',
-        primaryColor: isCtrl ? '#e8342a' : '#ff2d8f',
-        buttonColor: isCtrl ? '#e8342a' : '#ff2d8f',
+        primaryColor: isEmber ? '#cf3a30' : isCtrl ? '#e8342a' : '#ff2d8f',
+        buttonColor: isEmber ? '#bc372d' : isCtrl ? '#e8342a' : '#ff2d8f',
+        ...(isEmber
+          ? {
+              pageBackgroundColor: '#121110',
+              bodyTextColor: '#ece4d8',
+              headingColor: '#ece4d8',
+              buttonTextColor: '#161211',
+              mutedTextColor: '#b5aca0',
+              borderColor: '#2b2422',
+              linkColor: '#e0564b',
+            }
+          : {}),
         locationTba: true,
         pulseVenueNote: '',
         pulseTagline: isCtrl ? 'DARK. INDUSTRIAL. HEAVY.' : 'GROOVY. BOUNCY. BASSY.',
@@ -40,7 +54,7 @@ export const DevPulsePreview: React.FC = () => {
         pulseHeaderLink: isCtrl ? '/tmb' : '/cc',
       },
     }),
-    [isCtrl]
+    [isCtrl, isEmber]
   );
 
   const tickets = useMemo<Ticket[]>(
@@ -94,6 +108,9 @@ export const DevPulsePreview: React.FC = () => {
         </Link>
         <Link to="/dev/pulse-preview?theme=ctrl" style={{ color: '#e8342a', fontWeight: 700 }}>
           Ctrl
+        </Link>
+        <Link to="/dev/pulse-preview?theme=ember" style={{ color: '#bc372d', fontWeight: 700 }}>
+          Ember
         </Link>
       </div>
       <LandingPulsePage

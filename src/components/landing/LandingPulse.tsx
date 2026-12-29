@@ -1,7 +1,10 @@
 import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import type { Event, Ticket as EventTicket } from '../../types';
-import type { LandingTemplateProps } from '../../templates/templates';
+import {
+  isClubCtrlLayoutTemplate,
+  type LandingTemplateProps,
+} from '../../templates/templates';
 import { LandingFooter, LandingPageShell, ticketRemaining } from './LandingShared';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
@@ -79,18 +82,16 @@ function isTakeMyBassCopy(text: string): boolean {
   return /take\s*my\s*bass/i.test(text);
 }
 
-function isCtrlTemplate(event: Event): boolean {
-  return event.templateId === 'template-12';
-}
-
 /** Pulse (TMB) hides Club Ctrl room copy; Ctrl theme hides Take My Bass room copy. */
 function shouldHideSiblingBrand(event: Event, text: string): boolean {
-  return isCtrlTemplate(event) ? isTakeMyBassCopy(text) : isClubCtrlCopy(text);
+  return isClubCtrlLayoutTemplate(event.templateId)
+    ? isTakeMyBassCopy(text)
+    : isClubCtrlCopy(text);
 }
 
 function isPreferredRoomTicket(event: Event, ticket: EventTicket): boolean {
   if (/both|combo|bundle/i.test(ticket.name)) return false;
-  if (isCtrlTemplate(event)) {
+  if (isClubCtrlLayoutTemplate(event.templateId)) {
     return isClubCtrlCopy(ticket.name);
   }
   return isTakeMyBassCopy(ticket.name);
@@ -111,7 +112,7 @@ function ticketsForTheme(event: Event, tickets: EventTicket[]): EventTicket[] {
 }
 
 function roomsFromTickets(event: Event, tickets: EventTicket[]): PulseRoom[] {
-  const ctrl = isCtrlTemplate(event);
+  const ctrl = isClubCtrlLayoutTemplate(event.templateId);
   const named = tickets.filter(
     (t) => !/both|combo|bundle/i.test(t.name) && !shouldHideSiblingBrand(event, t.name)
   );
@@ -149,7 +150,7 @@ function roomsFromTickets(event: Event, tickets: EventTicket[]): PulseRoom[] {
 }
 
 function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
-  const ctrl = isCtrlTemplate(event);
+  const ctrl = isClubCtrlLayoutTemplate(event.templateId);
   const custom = event.customization?.pulseRooms;
   if (Array.isArray(custom) && custom.length > 0) {
     const cleaned = custom
@@ -226,7 +227,7 @@ function resolveSchedule(event: Event, _tickets: EventTicket[]): PulseScheduleLi
   }
 
   // Pulse (TMB) keeps the fixed open-air window; Ctrl is the late room.
-  if (isCtrlTemplate(event)) {
+  if (isClubCtrlLayoutTemplate(event.templateId)) {
     return [{ label: title, time: '11 PM till very late' }];
   }
   return [{ label: title, time: '6 PM – 1 AM' }];
@@ -274,7 +275,8 @@ export function LandingPulsePage({
   isPurchasing,
   ticketSalesClosed,
 }: LandingTemplateProps) {
-  const ctrlTheme = isCtrlTemplate(event);
+  const ctrlTheme = isClubCtrlLayoutTemplate(event.templateId);
+  const emberTheme = event.templateId === 'template-13';
   const brandLines = stackBrand(event.title || 'Event');
   const headerLinkLabel =
     (event.customization?.pulseHeaderLinkLabel || '').trim() ||
@@ -359,7 +361,13 @@ export function LandingPulsePage({
 
   return (
     <LandingPageShell event={event} showcase>
-      <div className={ctrlTheme ? 'landing-pulse landing-pulse--ctrl' : 'landing-pulse'}>
+      <div
+        className={
+          ctrlTheme
+            ? `landing-pulse landing-pulse--ctrl${emberTheme ? ' landing-pulse--ember' : ''}`
+            : 'landing-pulse'
+        }
+      >
         <div className="pulse-shell">
           <header className="pulse-header">
             <h1 className="pulse-brand" aria-label={event.title}>

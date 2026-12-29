@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { Event, LandingDisplayMode, LandingStyle } from '../types';
-import type { LayoutTemplateId } from '../templates/templates';
+import { CLUB_CTRL_EMBER_PALETTE, type LayoutTemplateId } from '../templates/templates';
 import { isEventCategoryId, resolveEventCategory } from './eventCategories';
 import {
   resolveAvailableWeight,
@@ -227,6 +227,7 @@ export const TEMPLATE_CAPABILITIES: Record<LayoutTemplateId, ReadonlySet<DesignC
   'template-10': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
   'template-11': caps(['buttonShadow', 'underline']),
   'template-12': caps(['buttonShadow', 'underline']),
+  'template-13': caps(['buttonShadow', 'underline']),
 };
 
 /** CSS file stem → layout template id(s) for the token check script. */
@@ -237,7 +238,7 @@ export const TEMPLATE_STYLE_FILES: Record<string, LayoutTemplateId[]> = {
   'landing-arena-nova': ['template-10'],
   'landing-spotlight': ['template-7'],
   'landing-gather': ['template-8'],
-  'landing-pulse': ['template-11', 'template-12'],
+  'landing-pulse': ['template-11', 'template-12', 'template-13'],
 };
 
 export type ContrastWarning = {
@@ -831,6 +832,10 @@ export function resolveLandingDesign(
     });
     accentText = accentResolved.color;
     pushTicketRowFailures(contrastWarnings, accentText, accentResolved.failed, 4.5);
+  }
+
+  if (templateId === 'template-13') {
+    accentText = linkColor || CLUB_CTRL_EMBER_PALETTE.smallRedText;
   }
 
   const successResolved = resolveReadableOnSurfaces('#16a34a', readingSurfaces, 4.5);

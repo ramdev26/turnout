@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   resolveLayoutTemplateId,
   LANDING_LAYOUT_TEMPLATES,
+  isClubCtrlLayoutTemplate,
   isPulseFamilyTemplate,
 } from '../templates/templates';
 import {
@@ -288,7 +289,7 @@ export const EventSettings: React.FC = () => {
       setShortDescription(ev.customization?.heroSubtext || '');
       setPulseHeaderLinkLabel(
         ev.customization?.pulseHeaderLinkLabel ||
-          (resolveLayoutTemplateId(ev.templateId) === 'template-12'
+          (isClubCtrlLayoutTemplate(resolveLayoutTemplateId(ev.templateId))
             ? 'Access Take My Bass'
             : 'Access Club Ctrl')
       );
@@ -511,7 +512,7 @@ export const EventSettings: React.FC = () => {
           ? {
               pulseHeaderLinkLabel:
                 pulseHeaderLinkLabel.trim() ||
-                (design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl'),
+                (isClubCtrlLayoutTemplate(design.templateId) ? 'Access Take My Bass' : 'Access Club Ctrl'),
               pulseHeaderLink: pulseHeaderLink.trim() || undefined,
             }
           : {}),
@@ -654,7 +655,7 @@ export const EventSettings: React.FC = () => {
           ? {
               pulseHeaderLinkLabel:
                 pulseHeaderLinkLabel.trim() ||
-                (design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl'),
+                (isClubCtrlLayoutTemplate(design.templateId) ? 'Access Take My Bass' : 'Access Club Ctrl'),
               pulseHeaderLink: pulseHeaderLink.trim(),
             }
           : {}),
@@ -731,7 +732,7 @@ export const EventSettings: React.FC = () => {
       setEventPolicyHtml(resolveEventPolicyHtml(res.event.customization?.eventPolicyHtml));
       setPulseHeaderLinkLabel(
         res.event.customization?.pulseHeaderLinkLabel ||
-          (resolveLayoutTemplateId(res.event.templateId) === 'template-12'
+          (isClubCtrlLayoutTemplate(resolveLayoutTemplateId(res.event.templateId))
             ? 'Access Take My Bass'
             : 'Access Club Ctrl')
       );
@@ -1367,7 +1368,9 @@ export const EventSettings: React.FC = () => {
                       value={pulseHeaderLinkLabel}
                       onChange={(e) => setPulseHeaderLinkLabel(e.target.value)}
                       placeholder={
-                        design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl'
+                        isClubCtrlLayoutTemplate(design.templateId)
+                          ? 'Access Take My Bass'
+                          : 'Access Club Ctrl'
                       }
                       maxLength={80}
                       className={fieldClass}

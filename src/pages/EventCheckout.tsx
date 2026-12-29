@@ -200,7 +200,10 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
     ? landingCssVars(event.customization, event.templateId)
     : landingCssVars(undefined);
 
-  const isPulse = event?.templateId === 'template-11' || event?.templateId === 'template-12';
+  const isPulse =
+    event?.templateId === 'template-11' ||
+    event?.templateId === 'template-12' ||
+    event?.templateId === 'template-13';
 
   if (loading || (event && !accessRequired && selectedTickets === null)) {
     return (

@@ -906,7 +906,10 @@ function mail_event_theme_from_row(array $orderOrEvent): array {
 
   $defaultPrimary = '#0d585b';
   $defaultSecondary = '#b8f25a';
-  if ($templateId === 'template-12') {
+  if ($templateId === 'template-13') {
+    $defaultPrimary = '#cf3a30';
+    $defaultSecondary = '#bc372d';
+  } elseif ($templateId === 'template-12') {
     $defaultPrimary = '#e8342a';
     $defaultSecondary = '#b91c1c';
   } elseif ($templateId === 'template-11') {

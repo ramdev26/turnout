@@ -34,7 +34,22 @@ export type TemplateId =
   | 'template-10'
   | 'template-11'
   | 'template-12'
+  | 'template-13'
   | 'template-canvas';
+
+/** January Club CTRL palette (Club CTRL Ember layout). */
+export const CLUB_CTRL_EMBER_PALETTE = {
+  pageBackgroundColor: '#121110',
+  text: '#ECE4D8',
+  buttonColor: '#BC372D',
+  buttonTextColor: '#161211',
+  accentRed: '#CF3A30',
+  smallRedText: '#E0564B',
+  mutedText: '#B5ACA0',
+  lines: '#2B2422',
+  surfaceColor: '#1A1816',
+  surfaceMutedColor: '#151312',
+} as const;
 
 /** Layout templates organizers can pick in the design console (excludes custom canvas). */
 export type LayoutTemplateId = Exclude<TemplateId, 'template-canvas'>;
@@ -49,15 +64,21 @@ export const LAYOUT_TEMPLATE_IDS: readonly LayoutTemplateId[] = [
   'template-10',
   'template-11',
   'template-12',
+  'template-13',
 ] as const;
 
 export function isLayoutTemplateId(id?: string | null): id is LayoutTemplateId {
   return !!id && (LAYOUT_TEMPLATE_IDS as readonly string[]).includes(id);
 }
 
-/** Pulse (pink) + Ctrl (Club Ctrl red) share the same poster landing layout. */
+/** Pulse (pink) + Club Ctrl layouts share the same poster landing layout. */
 export function isPulseFamilyTemplate(id?: string | null): boolean {
-  return id === 'template-11' || id === 'template-12';
+  return id === 'template-11' || id === 'template-12' || id === 'template-13';
+}
+
+/** Ctrl and Club CTRL Ember use Club Ctrl copy / ticket filtering (not Take My Bass). */
+export function isClubCtrlLayoutTemplate(id?: string | null): boolean {
+  return id === 'template-12' || id === 'template-13';
 }
 
 export const LANDING_LAYOUT_TEMPLATES: {
@@ -73,6 +94,11 @@ export const LANDING_LAYOUT_TEMPLATES: {
   { id: 'template-5', name: 'Classic', description: 'Clean single-column stack' },
   { id: 'template-11', name: 'Pulse', description: 'Dark club-poster layout with rooms and price table' },
   { id: 'template-12', name: 'Ctrl', description: 'Same club-poster layout in Club Ctrl red (#e8342a)' },
+  {
+    id: 'template-13',
+    name: 'Club CTRL Ember',
+    description: 'Club Ctrl poster layout with warm January ember palette (#121110 / #BC372D)',
+  },
 ];
 
 const LEGACY_TEMPLATE_IDS = new Set(['template-1', 'template-3', 'template-4']);
@@ -373,6 +399,14 @@ const TemplateCtrl: LandingTemplate = {
   render: (props) => <LandingPulsePage {...props} />,
 };
 
+const TemplateClubCtrlEmber: LandingTemplate = {
+  id: 'template-13',
+  name: 'Club CTRL Ember',
+  description: 'Club Ctrl poster layout with January ember palette — same structure as Ctrl.',
+  previewSeed: 'ctrl-ember-club',
+  render: (props) => <LandingPulsePage {...props} />,
+};
+
 export const landingTemplates: LandingTemplate[] = [
   TemplateShowcase,
   TemplateGather,
@@ -382,6 +416,7 @@ export const landingTemplates: LandingTemplate[] = [
   TemplateClassic,
   TemplatePulse,
   TemplateCtrl,
+  TemplateClubCtrlEmber,
 ];
 
 export function getLandingTemplate(id: string | undefined): LandingTemplate {

@@ -43,6 +43,17 @@
   --pulse-accent: var(--landing-button, var(--landing-accent-readable, var(--primary, #e8342a)));
 }
 
+/* Club CTRL Ember — warm January palette (customization sets landing tokens; fallbacks match spec) */
+.landing-pulse--ember {
+  --pulse-bg: var(--landing-page-bg, #121110);
+  --pulse-ink: var(--landing-text, #ece4d8);
+  --pulse-muted: var(--landing-text-muted, #b5aca0);
+  --pulse-line: var(--landing-border, #2b2422);
+  --pulse-accent: var(--landing-button, #bc372d);
+  --pulse-accent-ink: var(--landing-button-text, #161211);
+  --pulse-accent-text: var(--landing-accent-text, #e0564b);
+}
+
 .landing-page:has(.landing-pulse)::before {
   display: none;
 }

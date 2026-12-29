@@ -585,7 +585,10 @@ export const EventCheckoutForm: React.FC<Props> = ({
     }
   };
 
-  const isPulse = event.templateId === 'template-11' || event.templateId === 'template-12';
+  const isPulse =
+    event.templateId === 'template-11' ||
+    event.templateId === 'template-12' ||
+    event.templateId === 'template-13';
 
   const inputStyle: React.CSSProperties = {
     borderColor: 'var(--landing-border)',
