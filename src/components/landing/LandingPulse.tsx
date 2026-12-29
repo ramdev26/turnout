@@ -351,9 +351,8 @@ export function LandingPulsePage({
     ? venueNote
     : resolveEventLocationLabel(event.customization, event.location);
   const showVenue = venueValue.trim() !== '';
-  const cityLine =
-    (event.customization?.pulseCityLine || '').trim() ||
-    (venueTba ? '' : resolveEventLocationLabel(event.customization, event.location).toUpperCase());
+  // Optional extra city line; do not repeat the venue name (was duplicated as uppercase city).
+  const cityLine = (event.customization?.pulseCityLine || '').trim();
 
   const visibleTickets = useMemo(() => ticketsForTheme(event, tickets), [event, tickets]);
   const rooms = useMemo(() => resolveRooms(event, visibleTickets), [event, visibleTickets]);
@@ -365,11 +364,11 @@ export function LandingPulsePage({
     (event.customization?.pulsePriceNote || '').trim() ||
     (emberTheme
       ? earlyBirdOnSale
-        ? 'Early bird is limited. Select a room pass below, then continue to checkout.'
-        : 'Early bird — select a room pass below, then continue to checkout.'
+        ? 'Early bird is limited. Select your tickets above, then continue to checkout.'
+        : 'Early bird — select your tickets above, then continue to checkout.'
       : earlyBirdOnSale
-        ? 'Second release is limited. Select a room pass below, then continue to checkout.'
-        : 'Second release — select a room pass below, then continue to checkout.');
+        ? 'Second release is limited. Select your tickets above, then continue to checkout.'
+        : 'Second release — select your tickets above, then continue to checkout.');
 
   const hasSelection = useMemo(
     () => !ticketSalesClosed && visibleTickets.some((t) => (selectedTickets[t.id] || 0) > 0),

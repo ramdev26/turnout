@@ -21,7 +21,6 @@ export const DEFAULT_EVENT_POLICY_HTML = `
 <ul>
   <li>Line-up, schedule, or venue details may change. Material updates will be communicated when possible.</li>
 </ul>
-<p><em>This policy is a starting template and is not legal advice. Customize it to match your event.</em></p>
 `.trim();
 
 export function resolveEventPolicyHtml(raw: unknown): string {
