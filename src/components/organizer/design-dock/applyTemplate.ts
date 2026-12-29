@@ -4,7 +4,7 @@ import {
   isPulseFamilyTemplate,
   type LandingDesignValue,
 } from '../../../themes/landingDesign.types';
-import { CLUB_CTRL_EMBER_PALETTE } from '../../../templates/templates';
+import { clubCtrlEmberCustomizationColors } from '../../../templates/templates';
 
 /** Reset colours/fonts/sizes to the selected template defaults. */
 export const applyTemplate = (
@@ -13,21 +13,10 @@ export const applyTemplate = (
 ): LandingDesignValue => {
   const next = withTemplateDesignDefaults(design, templateId);
   const ember = next.templateId === 'template-13';
+  const emberColors = ember ? clubCtrlEmberCustomizationColors() : null;
   const pulseDefaults = isPulseFamilyTemplate(next.templateId)
   ? ember
-      ? {
-          pageBackgroundColor: CLUB_CTRL_EMBER_PALETTE.pageBackgroundColor,
-          surfaceColor: CLUB_CTRL_EMBER_PALETTE.surfaceColor,
-          surfaceMutedColor: CLUB_CTRL_EMBER_PALETTE.surfaceMutedColor,
-          buttonColor: CLUB_CTRL_EMBER_PALETTE.buttonColor,
-          buttonTextColor: CLUB_CTRL_EMBER_PALETTE.buttonTextColor,
-          headingColor: CLUB_CTRL_EMBER_PALETTE.text,
-          bodyTextColor: CLUB_CTRL_EMBER_PALETTE.text,
-          mutedTextColor: CLUB_CTRL_EMBER_PALETTE.mutedText,
-          borderColor: CLUB_CTRL_EMBER_PALETTE.lines,
-          linkColor: CLUB_CTRL_EMBER_PALETTE.smallRedText,
-          iconColor: CLUB_CTRL_EMBER_PALETTE.accentRed,
-        }
+      ? emberColors!
       : {
           pageBackgroundColor: '#000000',
           surfaceColor: '#141414',
@@ -45,8 +34,8 @@ export const applyTemplate = (
     ...LANDING_DESIGN_OVERRIDE_RESET,
     ...pulseDefaults,
     templateId: next.templateId,
-    primaryColor: next.primaryColor,
-    secondaryColor: next.secondaryColor,
+    primaryColor: emberColors?.primaryColor ?? next.primaryColor,
+    secondaryColor: emberColors?.secondaryColor ?? next.secondaryColor,
     fontFamily: next.fontFamily,
     landingStyle: next.landingStyle,
     displayMode: next.displayMode,

@@ -51,6 +51,83 @@ export const CLUB_CTRL_EMBER_PALETTE = {
   surfaceMutedColor: '#151312',
 } as const;
 
+/** Accents from Showcase / Pulse / Ctrl that must not bleed into Ember landings. */
+const STALE_CLUB_CTRL_EMBER_COLOR_HEX = new Set(
+  [
+    '#c0ff72',
+    '#0d585b',
+    '#b8f25a',
+    '#059669',
+    '#10b981',
+    '#e8342a',
+    '#ff2d8f',
+    '#000000',
+    '#ffffff',
+  ].map((h) => h.toLowerCase()),
+);
+
+function normalizedHexColor(value?: string | null): string | null {
+  const raw = (value || '').trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(raw)) return null;
+  return raw.toLowerCase();
+}
+
+/** Deep colour fields saved on events using Club CTRL Ember — single source for dock + API. */
+export function clubCtrlEmberCustomizationColors() {
+  const p = CLUB_CTRL_EMBER_PALETTE;
+  return {
+    primaryColor: p.accentRed,
+    secondaryColor: p.buttonColor,
+    pageBackgroundColor: p.pageBackgroundColor,
+    surfaceColor: p.surfaceColor,
+    surfaceMutedColor: p.surfaceMutedColor,
+    buttonColor: p.buttonColor,
+    buttonTextColor: p.buttonTextColor,
+    headingColor: p.text,
+    bodyTextColor: p.text,
+    mutedTextColor: p.mutedText,
+    borderColor: p.lines,
+    linkColor: p.smallRedText,
+    iconColor: p.accentRed,
+    displayMode: 'dark' as const,
+    landingStyle: 'minimal' as const,
+  };
+}
+
+/**
+ * Merge stored customization onto Ember defaults. Stale Showcase/Pulse/Ctrl hex values
+ * from duplicated events are replaced so the public page matches the Ember colour card.
+ */
+export function mergeClubCtrlEmberStoredColors(
+  stored: Record<string, string | undefined | null>,
+): ReturnType<typeof clubCtrlEmberCustomizationColors> {
+  const base = clubCtrlEmberCustomizationColors();
+  const pick = (storedKey: keyof typeof base, baseline: string): string => {
+    const hex = normalizedHexColor(stored[storedKey] as string | undefined);
+    if (!hex || STALE_CLUB_CTRL_EMBER_COLOR_HEX.has(hex)) return baseline;
+    if (storedKey === 'pageBackgroundColor' && hex === '#121110') return hex;
+    return hex;
+  };
+  return {
+    ...base,
+    primaryColor: pick('primaryColor', base.primaryColor),
+    secondaryColor: pick('secondaryColor', base.secondaryColor),
+    pageBackgroundColor: pick('pageBackgroundColor', base.pageBackgroundColor),
+    surfaceColor: pick('surfaceColor', base.surfaceColor),
+    surfaceMutedColor: pick('surfaceMutedColor', base.surfaceMutedColor),
+    buttonColor: pick('buttonColor', base.buttonColor),
+    buttonTextColor: pick('buttonTextColor', base.buttonTextColor),
+    headingColor: pick('headingColor', base.headingColor),
+    bodyTextColor: pick('bodyTextColor', base.bodyTextColor),
+    mutedTextColor: pick('mutedTextColor', base.mutedTextColor),
+    borderColor: pick('borderColor', base.borderColor),
+    linkColor: pick('linkColor', base.linkColor),
+    iconColor: pick('iconColor', base.iconColor),
+    displayMode: 'dark',
+    landingStyle: 'minimal',
+  };
+}
+
 /** Layout templates organizers can pick in the design console (excludes custom canvas). */
 export type LayoutTemplateId = Exclude<TemplateId, 'template-canvas'>;
 

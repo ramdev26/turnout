@@ -329,15 +329,18 @@ export function LandingPulsePage({
   const visibleTickets = useMemo(() => ticketsForTheme(event, tickets), [event, tickets]);
   const rooms = useMemo(() => resolveRooms(event, visibleTickets), [event, visibleTickets]);
   const schedule = useMemo(() => resolveSchedule(event, visibleTickets), [event, visibleTickets]);
-  // Second release is the current public wave (first release / early bird is done).
-  // If a limited second-release window is still flagged active via earlyBird, keep the On sale badge.
-  const releaseLabel = 'Second release';
+  // Ctrl/Pulse default to second release; Ember (January Club CTRL) uses early bird.
+  const releaseLabel = emberTheme ? 'Early bird' : 'Second release';
   const earlyBirdOnSale = visibleTickets.some((t) => Boolean(t.earlyBird?.active));
   const priceNote =
     (event.customization?.pulsePriceNote || '').trim() ||
-    (earlyBirdOnSale
-      ? 'Second release is limited. Select a room pass below, then continue to checkout.'
-      : 'Second release — select a room pass below, then continue to checkout.');
+    (emberTheme
+      ? earlyBirdOnSale
+        ? 'Early bird is limited. Select a room pass below, then continue to checkout.'
+        : 'Early bird — select a room pass below, then continue to checkout.'
+      : earlyBirdOnSale
+        ? 'Second release is limited. Select a room pass below, then continue to checkout.'
+        : 'Second release — select a room pass below, then continue to checkout.');
 
   const hasSelection = useMemo(
     () => !ticketSalesClosed && visibleTickets.some((t) => (selectedTickets[t.id] || 0) > 0),

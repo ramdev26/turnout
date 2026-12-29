@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CLUB_CTRL_EMBER_PALETTE,
+  clubCtrlEmberCustomizationColors,
+  isClubCtrlEmberTemplate,
   isPulseFamilyTemplate,
   pulseHeaderLinkDefaultsForTemplate,
   resolveLayoutTemplateId,
@@ -681,17 +683,19 @@ export const CreateEvent: React.FC = () => {
         ...(isPulseFamilyTemplate(design.templateId)
           ? {
               ...pulseHeaderLinkDefaultsForTemplate(design.templateId),
-              // Headline uses event title on the landing — do not invent theme copy.
-              // Tagline comes from short description (heroSubtext).
+              ...(isClubCtrlEmberTemplate(design.templateId)
+                ? clubCtrlEmberCustomizationColors()
+                : {
+                    pageBackgroundColor: design.pageBackgroundColor || '#000000',
+                    surfaceColor: design.surfaceColor || '#141414',
+                    buttonColor:
+                      design.buttonColor ||
+                      design.primaryColor ||
+                      pulseDefaultButtonColor(design.templateId),
+                    buttonTextColor: design.buttonTextColor || '#000000',
+                    displayMode: 'dark' as const,
+                  }),
               pulseTagline: (data.shortDescription || '').trim() || undefined,
-              pageBackgroundColor: design.pageBackgroundColor || '#000000',
-              surfaceColor: design.surfaceColor || '#141414',
-              buttonColor:
-                design.buttonColor ||
-                design.primaryColor ||
-                pulseDefaultButtonColor(design.templateId),
-              buttonTextColor: design.buttonTextColor || '#000000',
-              displayMode: 'dark' as const,
             }
           : {}),
         layout: 'centered',
@@ -795,14 +799,18 @@ export const CreateEvent: React.FC = () => {
       ...(isPulseFamilyTemplate(design.templateId)
         ? {
             ...pulseHeaderLinkDefaultsForTemplate(design.templateId),
+            ...(isClubCtrlEmberTemplate(design.templateId)
+              ? clubCtrlEmberCustomizationColors()
+              : {
+                  pageBackgroundColor: design.pageBackgroundColor || '#000000',
+                  surfaceColor: design.surfaceColor || '#141414',
+                  buttonColor:
+                    design.buttonColor ||
+                    design.primaryColor ||
+                    pulseDefaultButtonColor(design.templateId),
+                  displayMode: 'dark' as const,
+                }),
             pulseTagline: (shortDescription || '').trim() || undefined,
-            pageBackgroundColor: design.pageBackgroundColor || '#000000',
-            surfaceColor: design.surfaceColor || '#141414',
-            buttonColor:
-              design.buttonColor ||
-              design.primaryColor ||
-              pulseDefaultButtonColor(design.templateId),
-            displayMode: 'dark' as const,
           }
         : {}),
     };

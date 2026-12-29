@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { Event, LandingDisplayMode, LandingStyle } from '../types';
-import { CLUB_CTRL_EMBER_PALETTE, type LayoutTemplateId } from '../templates/templates';
+import {
+  CLUB_CTRL_EMBER_PALETTE,
+  mergeClubCtrlEmberStoredColors,
+  resolveLayoutTemplateId,
+  type LayoutTemplateId,
+} from '../templates/templates';
 import { isEventCategoryId, resolveEventCategory } from './eventCategories';
 import {
   resolveAvailableWeight,
@@ -440,14 +445,25 @@ export function normalizeLandingCustomization(
   const category = resolveEventCategory(
     isEventCategoryId(migrated.eventCategory) ? migrated.eventCategory : 'default'
   );
-  const defaults = resolveTemplateDesignDefaults(templateId);
+  const resolvedTemplate = resolveLayoutTemplateId(templateId);
+  const defaults = resolveTemplateDesignDefaults(resolvedTemplate);
+
+  const emberColors =
+    resolvedTemplate === 'template-13'
+      ? mergeClubCtrlEmberStoredColors(migrated as Record<string, string | undefined>)
+      : null;
 
   return {
     ...migrated,
+    ...(emberColors ?? {}),
     themeId: 'minimal',
     eventCategory: category.id,
-    primaryColor: storedHexColor(migrated.primaryColor) ?? defaults.primaryColor,
-    secondaryColor: storedHexColor(migrated.secondaryColor) ?? defaults.secondaryColor,
+    primaryColor:
+      emberColors?.primaryColor ??
+      (storedHexColor(migrated.primaryColor) ?? defaults.primaryColor),
+    secondaryColor:
+      emberColors?.secondaryColor ??
+      (storedHexColor(migrated.secondaryColor) ?? defaults.secondaryColor),
     fontFamily: migrated.fontFamily?.trim()
       ? resolveLandingFontKey(migrated.fontFamily)
       : defaults.fontFamily,
