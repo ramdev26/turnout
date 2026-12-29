@@ -134,6 +134,15 @@
   margin-bottom: 2.75rem;
 }
 
+/* Ember (and any layout without a header link): single-column brand row */
+.pulse-header--solo {
+  justify-content: flex-start;
+}
+
+.pulse-header--solo .pulse-brand {
+  max-width: 100%;
+}
+
 .pulse-brand {
   margin: 0;
   font-family: var(--pulse-font-display);

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CLUB_CTRL_EMBER_PALETTE,
-  isClubCtrlLayoutTemplate,
   isPulseFamilyTemplate,
+  pulseHeaderLinkDefaultsForTemplate,
   resolveLayoutTemplateId,
   type LayoutTemplateId,
 } from '../templates/templates';
@@ -680,10 +680,7 @@ export const CreateEvent: React.FC = () => {
         heroSubtext: (data.shortDescription || '').trim(),
         ...(isPulseFamilyTemplate(design.templateId)
           ? {
-              pulseHeaderLinkLabel: isClubCtrlLayoutTemplate(design.templateId)
-                ? 'Access Take My Bass'
-                : 'Access Club Ctrl',
-              pulseHeaderLink: isClubCtrlLayoutTemplate(design.templateId) ? '/tmb' : '/cc',
+              ...pulseHeaderLinkDefaultsForTemplate(design.templateId),
               // Headline uses event title on the landing — do not invent theme copy.
               // Tagline comes from short description (heroSubtext).
               pulseTagline: (data.shortDescription || '').trim() || undefined,
@@ -797,10 +794,7 @@ export const CreateEvent: React.FC = () => {
       fontFamily: design.fontFamily,
       ...(isPulseFamilyTemplate(design.templateId)
         ? {
-            pulseHeaderLinkLabel: isClubCtrlLayoutTemplate(design.templateId)
-              ? 'Access Take My Bass'
-              : 'Access Club Ctrl',
-            pulseHeaderLink: isClubCtrlLayoutTemplate(design.templateId) ? '/tmb' : '/cc',
+            ...pulseHeaderLinkDefaultsForTemplate(design.templateId),
             pulseTagline: (shortDescription || '').trim() || undefined,
             pageBackgroundColor: design.pageBackgroundColor || '#000000',
             surfaceColor: design.surfaceColor || '#141414',

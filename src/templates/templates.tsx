@@ -81,6 +81,26 @@ export function isClubCtrlLayoutTemplate(id?: string | null): boolean {
   return id === 'template-12' || id === 'template-13';
 }
 
+export function isClubCtrlEmberTemplate(id?: string | null): boolean {
+  return id === 'template-13';
+}
+
+/** Ember never shows the Pulse header cross-link (duplicate events may still have legacy fields). */
+export function shouldShowPulseHeaderLink(id?: string | null): boolean {
+  return id !== 'template-13';
+}
+
+/** Default Pulse header link values when creating or previewing (Ember omits link fields). */
+export function pulseHeaderLinkDefaultsForTemplate(
+  id?: string | null,
+): { pulseHeaderLinkLabel?: string; pulseHeaderLink?: string } {
+  if (!isPulseFamilyTemplate(id) || id === 'template-13') return {};
+  if (id === 'template-12') {
+    return { pulseHeaderLinkLabel: 'Access Take My Bass', pulseHeaderLink: '/tmb' };
+  }
+  return { pulseHeaderLinkLabel: 'Access Club Ctrl', pulseHeaderLink: '/cc' };
+}
+
 export const LANDING_LAYOUT_TEMPLATES: {
   id: LayoutTemplateId;
   name: string;

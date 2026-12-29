@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   resolveLayoutTemplateId,
   LANDING_LAYOUT_TEMPLATES,
+  isClubCtrlEmberTemplate,
   isClubCtrlLayoutTemplate,
   isPulseFamilyTemplate,
 } from '../templates/templates';
@@ -509,12 +510,16 @@ export const EventSettings: React.FC = () => {
         layout: event.customization?.layout || 'standard',
         arenaGalleryImages,
         ...(isPulseFamilyTemplate(design.templateId)
-          ? {
-              pulseHeaderLinkLabel:
-                pulseHeaderLinkLabel.trim() ||
-                (isClubCtrlLayoutTemplate(design.templateId) ? 'Access Take My Bass' : 'Access Club Ctrl'),
-              pulseHeaderLink: pulseHeaderLink.trim() || undefined,
-            }
+          ? isClubCtrlEmberTemplate(design.templateId)
+            ? { pulseHeaderLinkLabel: undefined, pulseHeaderLink: undefined }
+            : {
+                pulseHeaderLinkLabel:
+                  pulseHeaderLinkLabel.trim() ||
+                  (isClubCtrlLayoutTemplate(design.templateId)
+                    ? 'Access Take My Bass'
+                    : 'Access Club Ctrl'),
+                pulseHeaderLink: pulseHeaderLink.trim() || undefined,
+              }
           : {}),
       },
     };
@@ -652,12 +657,16 @@ export const EventSettings: React.FC = () => {
         bannerUrl: bannerUrl || undefined,
         heroSubtext: shortDescription.trim(),
         ...(isPulseFamilyTemplate(design.templateId)
-          ? {
-              pulseHeaderLinkLabel:
-                pulseHeaderLinkLabel.trim() ||
-                (isClubCtrlLayoutTemplate(design.templateId) ? 'Access Take My Bass' : 'Access Club Ctrl'),
-              pulseHeaderLink: pulseHeaderLink.trim(),
-            }
+          ? isClubCtrlEmberTemplate(design.templateId)
+            ? { pulseHeaderLinkLabel: '', pulseHeaderLink: '' }
+            : {
+                pulseHeaderLinkLabel:
+                  pulseHeaderLinkLabel.trim() ||
+                  (isClubCtrlLayoutTemplate(design.templateId)
+                    ? 'Access Take My Bass'
+                    : 'Access Club Ctrl'),
+                pulseHeaderLink: pulseHeaderLink.trim(),
+              }
           : {}),
         scheduleTba,
         eventCategory: design.eventCategory,
@@ -1355,7 +1364,8 @@ export const EventSettings: React.FC = () => {
               <p className="mb-4 text-xs" style={{ color: ui.textSubtle }}>
                 Shown under the title on your public page. Leave blank for no subtitle.
               </p>
-              {isPulseFamilyTemplate(design.templateId) ? (
+              {isPulseFamilyTemplate(design.templateId) &&
+              !isClubCtrlEmberTemplate(design.templateId) ? (
                 <div className="mb-4 space-y-3">
                   <div>
                     <label

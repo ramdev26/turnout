@@ -3,6 +3,8 @@ import { format } from 'date-fns';
 import type { Event, Ticket as EventTicket } from '../../types';
 import {
   isClubCtrlLayoutTemplate,
+  isClubCtrlEmberTemplate,
+  shouldShowPulseHeaderLink,
   type LandingTemplateProps,
 } from '../../templates/templates';
 import { LandingFooter, LandingPageShell, ticketRemaining } from './LandingShared';
@@ -276,15 +278,16 @@ export function LandingPulsePage({
   ticketSalesClosed,
 }: LandingTemplateProps) {
   const ctrlTheme = isClubCtrlLayoutTemplate(event.templateId);
-  const emberTheme = event.templateId === 'template-13';
+  const emberTheme = isClubCtrlEmberTemplate(event.templateId);
+  const showHeaderLink = shouldShowPulseHeaderLink(event.templateId);
   const brandLines = stackBrand(event.title || 'Event');
   const headerLinkLabel =
     (event.customization?.pulseHeaderLinkLabel || '').trim() ||
     (event.customization?.pulseEyebrow || '').trim() ||
-    (ctrlTheme ? 'Access Take My Bass' : 'Access Club Ctrl');
+    (ctrlTheme && !emberTheme ? 'Access Take My Bass' : 'Access Club Ctrl');
   const headerLinkUrl =
     (event.customization?.pulseHeaderLink || '').trim() ||
-    (ctrlTheme ? '/tmb' : '/cc');
+    (ctrlTheme && !emberTheme ? '/tmb' : '/cc');
   const storedHeadline = (event.customization?.pulseHeadline || '').trim();
   // Prefer event title over the old template default “TICKETS OPEN NOW.”
   const headlineRaw =
@@ -369,13 +372,13 @@ export function LandingPulsePage({
         }
       >
         <div className="pulse-shell">
-          <header className="pulse-header">
+          <header className={showHeaderLink ? 'pulse-header' : 'pulse-header pulse-header--solo'}>
             <h1 className="pulse-brand" aria-label={event.title}>
               {brandLines.map((line) => (
                 <span key={line}>{line}</span>
               ))}
             </h1>
-            {headerLinkUrl ? (
+            {showHeaderLink && headerLinkUrl ? (
               <a
                 className="pulse-eyebrow pulse-eyebrow-link"
                 href={headerLinkUrl}
@@ -387,14 +390,14 @@ export function LandingPulsePage({
                   →
                 </span>
               </a>
-            ) : (
+            ) : showHeaderLink ? (
               <p className="pulse-eyebrow pulse-eyebrow-link">
                 <span>{headerLinkLabel}</span>
                 <span className="pulse-eyebrow-arrow" aria-hidden>
                   →
                 </span>
               </p>
-            )}
+            ) : null}
           </header>
 
           <section className="pulse-hero" aria-label="Event overview">

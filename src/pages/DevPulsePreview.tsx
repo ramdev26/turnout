@@ -52,8 +52,15 @@ export const DevPulsePreview: React.FC = () => {
         locationTba: true,
         pulseVenueNote: '',
         pulseTagline: isCtrl ? 'DARK. INDUSTRIAL. HEAVY.' : 'GROOVY. BOUNCY. BASSY.',
-        pulseHeaderLinkLabel: isCtrl ? 'Access Take My Bass' : 'Access Club Ctrl',
-        pulseHeaderLink: isCtrl ? '/tmb' : '/cc',
+        ...(isEmber
+          ? {
+              pulseHeaderLinkLabel: 'Access Take My Bass',
+              pulseHeaderLink: '/tmb',
+            }
+          : {
+              pulseHeaderLinkLabel: isCtrl ? 'Access Take My Bass' : 'Access Club Ctrl',
+              pulseHeaderLink: isCtrl ? '/tmb' : '/cc',
+            }),
       },
     }),
     [isCtrl, isEmber]
