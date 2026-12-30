@@ -1,11 +1,11 @@
 <?php
 
 /**
- * @return 'text'|'textarea'|'number'|'select'|'radio'
+ * @return 'text'|'textarea'|'number'|'select'|'radio'|'yesno'
  */
 function normalize_checkout_field_type(mixed $raw): string {
   $type = strtolower(trim((string)$raw));
-  if (in_array($type, ['text', 'textarea', 'number', 'select', 'radio'], true)) {
+  if (in_array($type, ['text', 'textarea', 'number', 'select', 'radio', 'yesno'], true)) {
     return $type;
   }
   return 'text';
@@ -44,7 +44,7 @@ function normalize_checkout_field_options(mixed $raw): array {
 }
 
 /** @return list<array{id:string,label:string,key:string,required:bool,type:string,placeholder?:string,options?:list<array{id:string,label:string,value:string}>}> */
-function normalize_checkout_fields(mixed $raw): array {
+function normalize_checkout_fields(mixed $raw, int $maxLabel = 80): array {
   if (!is_array($raw)) return [];
   $out = [];
   $seen = [];
@@ -61,7 +61,7 @@ function normalize_checkout_fields(mixed $raw): array {
     $type = normalize_checkout_field_type($f['type'] ?? 'text');
     $row = [
       'id' => mb_substr($id, 0, 64),
-      'label' => mb_substr($label, 0, 80),
+      'label' => mb_substr($label, 0, $maxLabel),
       'key' => $key,
       'required' => !empty($f['required']),
       'type' => $type,
@@ -151,6 +151,14 @@ function validate_attendee_custom_fields(array $checkoutFields, mixed $customFie
       json_response(400, [
         'error' => 'invalid_custom_field',
         'message' => $label . ' must be a valid number.',
+        'field' => $key,
+      ]);
+    }
+
+    if ($type === 'yesno' && !in_array($val, ['yes', 'no'], true)) {
+      json_response(400, [
+        'error' => 'invalid_custom_field',
+        'message' => 'Please answer yes or no for ' . $label . '.',
         'field' => $key,
       ]);
     }

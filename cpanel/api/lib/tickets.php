@@ -214,6 +214,8 @@ function ticket_to_api_shape(array $row, ?int $nowTs = null): array {
     $shape['earlyBird'] = $eb;
   }
   $shape['bulkOffers'] = ticket_bulk_offers_from_row($row);
+  $shape['requiresApproval'] = ticket_requires_approval($row);
+  $shape['checkoutQuestions'] = ticket_questions_from_row($row);
   return $shape;
 }
 

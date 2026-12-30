@@ -3,7 +3,7 @@
 require_once __DIR__ . '/local_time.php';
 
 /** Bump when transaction email HTML changes — also exposed on /api/health. */
-const MAIL_LAYOUT_VERSION = 'transaction-local-time-v1-20261230';
+const MAIL_LAYOUT_VERSION = 'transaction-registration-approval-v1-20261230';
 
 function mail_layout_version(): string {
   return MAIL_LAYOUT_VERSION;
@@ -1385,6 +1385,8 @@ function send_buyer_order_confirmation_email(
   $accent = (string)$theme['primary'];
   $sectionColor = (string)($theme['label'] ?? $accent);
 
+  $approved = ($order['approval_status'] ?? null) === 'approved';
+
   $items = json_decode((string)($order['tickets_json'] ?? '[]'), true);
   if (!is_array($items)) $items = [];
 
@@ -1400,7 +1402,7 @@ function send_buyer_order_confirmation_email(
     $lineCents = $unitCents * $qty;
     $detailRows .= mail_detail_row('Package', $name);
     $detailRows .= mail_detail_row('Qty', (string)$qty);
-    $detailRows .= mail_detail_row('Price', htmlspecialchars(mail_format_lkr_from_cents($unitCents)));
+    $detailRows .= mail_detail_row('Price', $approved ? 'Free' : htmlspecialchars(mail_format_lkr_from_cents($unitCents)));
     if (count($items) > 1) {
       $detailRows .= mail_detail_row('Subtotal', htmlspecialchars(mail_format_lkr_from_cents($lineCents)));
     }
@@ -1452,14 +1454,19 @@ function send_buyer_order_confirmation_email(
     $feeRows .= mail_detail_row($extraFeeLabel, htmlspecialchars(mail_format_lkr_from_cents($extraFeeCents)));
   }
 
+  $intro = $approved
+    ? 'Your registration for <strong style="color:#111827;">' . $eventTitle . '</strong> was approved by ' .
+      '<strong style="color:#111827;">' . $organizerLabel . '</strong>. '
+    : 'Your seat booking for <strong style="color:#111827;">' . $eventTitle . '</strong> with ' .
+      '<strong style="color:#111827;">' . $organizerLabel . '</strong> is confirmed. ';
+
   $inner =
     $bannerHtml .
     '<div style="padding:28px 28px 8px;text-align:center;">' .
     '<h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:700;color:' .
-    htmlspecialchars($accent) . ';">Thank you for your booking</h1>' .
+    htmlspecialchars($accent) . ';">' . ($approved ? 'You’re approved' : 'Thank you for your booking') . '</h1>' .
     '<p style="margin:0 auto 8px;max-width:460px;font-size:15px;line-height:1.6;color:#4b5563;">' .
-    'Your seat booking for <strong style="color:#111827;">' . $eventTitle . '</strong> with ' .
-    '<strong style="color:#111827;">' . $organizerLabel . '</strong> is confirmed. ' .
+    $intro .
     'Download your digital ticket using the button below.</p>' .
     mail_cta_button($ticketUrl, 'DOWNLOAD DIGITAL TICKET', $ctaBg, $ctaFg) .
     '</div>' .
@@ -1471,10 +1478,10 @@ function send_buyer_order_confirmation_email(
     '<table width="100%" cellpadding="0" cellspacing="0">' .
     $detailRows .
     $feeRows .
-    mail_detail_row('Total', $total, true) .
+    ($approved ? '' : mail_detail_row('Total', $total, true)) .
     mail_detail_row('Booking ID', htmlspecialchars($bookingId)) .
-    mail_detail_row('Booking Date & Time', $bookingAt) .
-    mail_detail_row('Payment Mode', $paymentMode) .
+    mail_detail_row($approved ? 'Requested on' : 'Booking Date & Time', $bookingAt) .
+    ($approved ? '' : mail_detail_row('Payment Mode', $paymentMode)) .
     ($eventDate !== '' ? mail_detail_row('Event date', $eventDate) : '') .
     ($eventLocation !== '' ? mail_detail_row('Venue', $eventLocation) : '') .
     '</table></div>' .
@@ -1491,15 +1498,19 @@ function send_buyer_order_confirmation_email(
     '<div style="padding:18px 28px 28px;">' .
     '<div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:8px;">Important Instructions</div>' .
     '<ul style="margin:0;padding:0 0 0 18px;color:#4b5563;font-size:14px;line-height:1.65;">' .
-    '<li style="margin:0 0 8px;">Tickets are non-refundable unless the organizer cancels or reschedules the event.</li>' .
+    ($approved ? '' : '<li style="margin:0 0 8px;">Tickets are non-refundable unless the organizer cancels or reschedules the event.</li>') .
     '<li style="margin:0 0 8px;">Show your QR code at the entrance for check-in. Keep this email or use the download link above.</li>' .
     '<li style="margin:0;">Need help? Reply to this email or contact ' . $organizerLabel . '.</li>' .
     '</ul></div>';
 
-  $subject = 'Ticket Booking Confirmation';
+  $subject = $approved
+    ? 'You’re approved · ' . (string)$order['event_title']
+    : 'Ticket Booking Confirmation';
   $html = mail_transaction_layout(
     $inner,
-    'Your booking for ' . (string)$order['event_title'] . ' is confirmed.',
+    $approved
+      ? 'Your registration for ' . (string)$order['event_title'] . ' was approved. Your ticket is inside.'
+      : 'Your booking for ' . (string)$order['event_title'] . ' is confirmed.',
     $organizerName,
     $theme
   );
@@ -1568,7 +1579,8 @@ function send_attendee_ticket_email(
     '<div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:8px;">Important Instructions</div>' .
     '<ul style="margin:0;padding:0 0 0 18px;color:#4b5563;font-size:14px;line-height:1.65;">' .
     '<li style="margin:0 0 8px;">Show the QR code at the entrance for check-in.</li>' .
-    '<li style="margin:0;">This pass was sent because someone purchased a ticket for you.</li>' .
+    '<li style="margin:0;">This pass was sent because someone ' .
+    (($order['approval_status'] ?? null) === 'approved' ? 'registered' : 'purchased a ticket for') . ' you.</li>' .
     '</ul></div>';
 
   $subject = $passCount > 1
@@ -1585,8 +1597,11 @@ function send_attendee_ticket_email(
 
 /**
  * Sends purchaser confirmation plus individual ticket emails to each unique holder email.
+ *
+ * @param list<string>|null $reached Pass a list for an approved registration: addresses in it are skipped, each address
+ *   reached is added to it, and the organizer, who has just approved it, gets no sale email.
  */
-function send_order_confirmation_email(PDO $pdo, int $orderId): bool {
+function send_order_confirmation_email(PDO $pdo, int $orderId, ?array &$reached = null): bool {
   if (function_exists('ensure_order_extra_fee_columns')) {
     ensure_order_extra_fee_columns($pdo);
   }
@@ -1594,9 +1609,7 @@ function send_order_confirmation_email(PDO $pdo, int $orderId): bool {
     ensure_order_coupon_columns($pdo);
   }
   $stmt = $pdo->prepare(
-    'SELECT o.id, o.buyer_name, o.buyer_email, o.buyer_phone, o.total_amount_cents, o.tickets_json,
-            o.payment_method, o.created_at, o.event_id,
-            o.discount_amount_cents, o.extra_fee_cents, o.extra_fee_label,
+    'SELECT o.*,
             e.title AS event_title, e.event_date, e.location, e.slug, e.banner_url, e.organizer_user_id,
             e.template_id, e.customization_json
      FROM orders o
@@ -1624,18 +1637,24 @@ function send_order_confirmation_email(PDO $pdo, int $orderId): bool {
 
   $buyerTicketUrl = mail_order_success_url($orderId);
 
-  $buyerOk = send_buyer_order_confirmation_email($pdo, $order, $orderId, $attendees, $buyerTicketUrl, $organizerName);
+  $buyerEmail = strtolower(trim((string)$order['buyer_email']));
+  $buyerOk = $reached !== null && in_array($buyerEmail, $reached, true);
+  if (!$buyerOk) {
+    $buyerOk = send_buyer_order_confirmation_email($pdo, $order, $orderId, $attendees, $buyerTicketUrl, $organizerName);
+    if ($buyerOk && $reached !== null) $reached[] = $buyerEmail;
+  }
 
   // SMS is sent separately by callers (once) via send_order_confirmation_sms().
   // Do not send SMS here — that previously caused duplicate texts on registration.
 
   try {
-    send_organizer_sale_notification_email($pdo, $order, $orderId, $attendees, $organizerName);
+    if ($reached === null) {
+      send_organizer_sale_notification_email($pdo, $order, $orderId, $attendees, $organizerName);
+    }
   } catch (Throwable $e) {
     error_log('[turnout] organizer sale email failed for order ' . $orderId . ': ' . $e->getMessage());
   }
 
-  $buyerEmail = strtolower(trim((string)$order['buyer_email']));
   $byEmail = [];
   foreach ($attendees as $a) {
     $email = strtolower(trim((string)($a['email'] ?? '')));
@@ -1650,7 +1669,7 @@ function send_order_confirmation_email(PDO $pdo, int $orderId): bool {
 
   $attendeeOk = true;
   foreach ($byEmail as $email => $passes) {
-    if ($email === $buyerEmail) {
+    if ($email === $buyerEmail || ($reached !== null && in_array($email, $reached, true))) {
       continue;
     }
     $recipientName = trim((string)($passes[0]['full_name'] ?? ''));
@@ -1659,10 +1678,65 @@ function send_order_confirmation_email(PDO $pdo, int $orderId): bool {
     if (!send_attendee_ticket_email($pdo, $email, $recipientName, $passes, $order, $orderId, $holderTicketUrl, $organizerName)) {
       $attendeeOk = false;
       error_log('Turnout: failed attendee ticket email for order ' . $orderId . ' to ' . $email);
+    } elseif ($reached !== null) {
+      $reached[] = $email;
     }
   }
 
   return $buyerOk && $attendeeOk;
+}
+
+/** Tells the person who registered that the organizer did not approve the request. */
+function send_registration_rejected_email(PDO $pdo, int $orderId): bool {
+  $stmt = $pdo->prepare(
+    'SELECT o.*, e.title AS event_title, e.event_date, e.location, e.banner_url, e.organizer_user_id,
+            e.template_id, e.customization_json
+     FROM orders o
+     INNER JOIN events e ON e.id = o.event_id
+     WHERE o.id = ?
+     LIMIT 1'
+  );
+  $stmt->execute([$orderId]);
+  $order = $stmt->fetch();
+  $toEmail = strtolower(trim((string)($order['buyer_email'] ?? '')));
+  if (!$order || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+    return false;
+  }
+
+  $theme = mail_order_theme($order);
+  $organizerName = mail_resolve_organizer_name($pdo, (int)$order['organizer_user_id']);
+  $organizerLabel = htmlspecialchars($organizerName);
+  $title = (string)$order['event_title'];
+  $eventTitle = htmlspecialchars($title);
+  $eventDate = htmlspecialchars(mail_format_event_when((string)$order['event_date']));
+  $greeting = htmlspecialchars(trim((string)($order['buyer_name'] ?? '')) ?: 'there');
+  $bannerUrl = mail_absolute_asset_url((string)($order['banner_url'] ?? ''));
+
+  $inner =
+    ($bannerUrl !== ''
+      ? '<img src="' . htmlspecialchars($bannerUrl) . '" alt="' . $eventTitle . '" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />'
+      : '') .
+    '<div style="padding:28px 28px 8px;text-align:center;">' .
+    '<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;font-weight:700;color:' .
+    htmlspecialchars((string)$theme['primary']) . ';">Your registration was not approved</h1>' .
+    '<p style="margin:0 auto 8px;max-width:460px;font-size:15px;line-height:1.6;color:#4b5563;">Hi ' . $greeting .
+    ', thank you for your interest in <strong style="color:#111827;">' . $eventTitle . '</strong>. ' .
+    'The organizer could not approve your registration, so no ticket was issued. You have not been charged.</p>' .
+    '</div>' .
+    '<div style="padding:8px 28px 8px;"><table width="100%" cellpadding="0" cellspacing="0">' .
+    mail_detail_row('Event', $eventTitle) .
+    ($eventDate !== '' ? mail_detail_row('When', $eventDate) : '') .
+    mail_detail_row('Request', '#' . $orderId) .
+    '</table></div>' .
+    '<p style="margin:0;padding:12px 28px 28px;font-size:14px;line-height:1.6;color:#4b5563;text-align:center;">' .
+    'If you have a question, please contact ' . $organizerLabel . '.</p>';
+
+  return send_email(
+    $toEmail,
+    'Your registration for ' . $title,
+    mail_transaction_layout($inner, 'An update on your registration for ' . $title, $organizerName, $theme),
+    $pdo
+  );
 }
 
 /**

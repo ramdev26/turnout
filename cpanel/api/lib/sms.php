@@ -283,7 +283,7 @@ function send_order_confirmation_sms(PDO $pdo, int $orderId): bool {
   }
 
   $stmt = $pdo->prepare(
-    'SELECT o.id, o.buyer_name, o.buyer_phone, o.total_amount_cents, o.tickets_json,
+    'SELECT o.*,
             e.title AS event_title, e.event_date, e.location, e.customization_json, e.organizer_user_id
      FROM orders o
      INNER JOIN events e ON e.id = o.event_id
@@ -319,18 +319,19 @@ function send_order_confirmation_sms(PDO $pdo, int $orderId): bool {
   $lines = [];
   $lines[] = 'Dear ' . $greeting . ',';
   $lines[] = '';
-  $eventLine = 'Your tickets for ' . $eventTitle;
+  $approved = ($order['approval_status'] ?? null) === 'approved';
+  $eventLine = ($approved ? 'Your registration for ' : 'Your tickets for ') . $eventTitle;
   if ($when !== '') {
     $eventLine .= ' on ' . $when;
   }
   if ($location !== '') {
     $eventLine .= ' at ' . $location;
   }
-  $eventLine .= ' have been confirmed.';
+  $eventLine .= $approved ? ' has been approved.' : ' have been confirmed.';
   $lines[] = $eventLine;
   $lines[] = '';
   $lines[] = 'Booking ID: ' . $bookingId;
-  $lines[] = 'Total: ' . $total;
+  if (!$approved) $lines[] = 'Total: ' . $total;
   $lines[] = '';
   if ($ticketUrl !== '') {
     $lines[] = 'Download your e-ticket(s) here:';
