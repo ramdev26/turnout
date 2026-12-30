@@ -26,6 +26,7 @@ require $lib . '/sms.php';
 require $lib . '/event_reminders.php';
 
 $event = ($input['event'] ?? []) + [
+  'id' => 1,
   'title' => 'Evening Talk',
   'event_date' => '2027-01-22 11:00:00',
   'location' => 'Town Hall',
@@ -52,19 +53,20 @@ $pdo->exec('CREATE TABLE users (id INTEGER, display_name TEXT, email TEXT);
     organizer_user_id INTEGER, template_id TEXT, customization_json TEXT);
   CREATE TABLE orders (id INTEGER, event_id INTEGER, buyer_name TEXT, buyer_email TEXT, buyer_phone TEXT,
     total_amount_cents INTEGER, tickets_json TEXT, payment_method TEXT, status TEXT, created_at TEXT,
-    discount_amount_cents INTEGER, extra_fee_cents INTEGER, extra_fee_label TEXT);
+    discount_amount_cents INTEGER, extra_fee_cents INTEGER, extra_fee_label TEXT, approval_status TEXT);
   CREATE TABLE tickets (id INTEGER, name TEXT);
   CREATE TABLE attendees (id INTEGER, order_id INTEGER, ticket_id INTEGER, full_name TEXT, email TEXT, qr_token TEXT)');
 $pdo->exec("INSERT INTO users VALUES (1, 'Test Organizer', 'organizer@example.test')");
 $pdo->prepare('INSERT INTO organizer_profiles VALUES (1, ?)')->execute([$input['organizer'] ?? 'Test Organizer']);
-$pdo->prepare("INSERT INTO events VALUES (1, ?, ?, ?, 'event', ?, 1, ?, ?)")->execute([
-  $event['title'], $event['event_date'], $event['location'], $event['banner_url'],
+$pdo->prepare("INSERT INTO events VALUES (?, ?, ?, ?, 'event', ?, 1, ?, ?)")->execute([
+  $event['id'], $event['title'], $event['event_date'], $event['location'], $event['banner_url'],
   $event['template_id'], $event['customization_json'],
 ]);
 $items = array_map(static fn($name) => ['name' => $name, 'quantity' => 1, 'price' => 3750], $tickets);
-$pdo->prepare("INSERT INTO orders VALUES (565, 1, 'Test Reader', 'buyer@example.test', '', ?, ?, ?, ?, ?, 0, ?, ?)")->execute([
+$pdo->prepare("INSERT INTO orders VALUES (565, ?, 'Test Reader', 'buyer@example.test', '', ?, ?, ?, ?, ?, 0, ?, ?, ?)")->execute([
+  $event['id'],
   375000 * count($tickets), json_encode($items), $order['payment_method'], $order['status'], $order['created_at'],
-  $order['extra_fee_cents'], $order['extra_fee_label'],
+  $order['extra_fee_cents'], $order['extra_fee_label'], $order['approval_status'] ?? null,
 ]);
 foreach ($tickets as $i => $name) {
   $pdo->prepare('INSERT INTO tickets VALUES (?, ?)')->execute([$i + 1, $name]);
@@ -92,6 +94,9 @@ $sent = $take();
 $out['buyer'] = $sent['buyer@example.test'] ?? '';
 $out['attendee'] = $sent['guest@example.test'] ?? '';
 $out['organizer'] = $sent['organizer@example.test'] ?? '';
+
+send_registration_rejected_email($pdo, 565);
+$out['rejected'] = $take()['buyer@example.test'] ?? '';
 
 send_vip_invite_pass_email($pdo, 565);
 $out['vip'] = $take()['buyer@example.test'] ?? '';
