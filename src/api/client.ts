@@ -1,6 +1,7 @@
 export type ApiError = {
   error: string;
   message?: string;
+  requestId?: string;
 };
 
 import { getAuthToken } from './authToken';
@@ -137,10 +138,12 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
 
     const apiMessage = typeof data?.message === 'string' ? data.message.trim() : '';
     const apiError = typeof data?.error === 'string' ? data.error.trim() : '';
+    const requestId = typeof data?.requestId === 'string' ? data.requestId.trim() : '';
     // Never surface raw JSON bodies as the user-facing message (e.g. {"error":"forbidden"}).
     const fallback: ApiError = {
       error: apiError || apiMessage || `request_failed_${res.status}`,
       message: apiMessage || '',
+      ...(requestId ? { requestId } : {}),
     };
     throw fallback;
   }

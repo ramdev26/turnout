@@ -61,7 +61,12 @@ export const CustomDomainPanel: React.FC<Props> = ({ eventId, ui, onUpdated }) =
       setDomainInput(res.customDomain || '');
       setPathInput(res.customDomainPath || '');
     } catch (e: any) {
-      setError(e?.message || e?.error || 'Could not load domain settings');
+      const rid = typeof e?.requestId === 'string' ? e.requestId : '';
+      setError(
+        [e?.message || e?.error || 'Could not load domain settings', rid ? `(ref ${rid})` : '']
+          .filter(Boolean)
+          .join(' ')
+      );
     } finally {
       setLoading(false);
     }
@@ -129,7 +134,12 @@ export const CustomDomainPanel: React.FC<Props> = ({ eventId, ui, onUpdated }) =
       } else if (code === 'domain_path_taken') {
         setError(e?.message || 'That path is already used on this domain. Try another path.');
       } else {
-        setError(e?.message || e?.error || 'Could not save domain');
+        const rid = typeof e?.requestId === 'string' ? e.requestId : '';
+        setError(
+          [e?.message || e?.error || 'Could not save domain', rid ? `(ref ${rid})` : '']
+            .filter(Boolean)
+            .join(' ')
+        );
       }
     } finally {
       setSaving(false);
@@ -173,7 +183,12 @@ export const CustomDomainPanel: React.FC<Props> = ({ eventId, ui, onUpdated }) =
       }
       await load();
     } catch (e: any) {
-      setError(e?.message || e?.error || 'Verification failed');
+      const rid = typeof e?.requestId === 'string' ? e.requestId : '';
+      setError(
+        [e?.message || e?.error || 'Verification failed', rid ? `(ref ${rid})` : '']
+          .filter(Boolean)
+          .join(' ')
+      );
     } finally {
       setVerifying(false);
     }

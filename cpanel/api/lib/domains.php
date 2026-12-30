@@ -163,6 +163,19 @@ function ensure_events_custom_domain_column(PDO $pdo): void {
   $done = true;
 }
 
+function customization_json_like_column(PDO $pdo): string {
+  $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+  return $driver === 'pgsql' ? 'customization_json::text' : 'customization_json';
+}
+
+function encode_event_customization(array $customization): string {
+  $encoded = json_encode($customization, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+  if (!is_string($encoded) || $encoded === '') {
+    throw new RuntimeException('customization_json_encode_failed');
+  }
+  return $encoded;
+}
+
 function sync_event_custom_domain(PDO $pdo, int $eventId, ?string $domain, ?string $path = null): void {
   ensure_events_custom_domain_column($pdo);
   $normalized = $domain !== null && trim($domain) !== '' ? normalize_event_hostname($domain) : null;
@@ -220,8 +233,7 @@ function sync_event_custom_domain(PDO $pdo, int $eventId, ?string $domain, ?stri
   $stmt->execute([$eventId]);
   $row = $stmt->fetch();
   if ($row) {
-    $customization = json_decode((string)$row['customization_json'], true);
-    if (!is_array($customization)) $customization = [];
+    $customization = event_customization_array($row);
     if ($normalized === null) {
       unset(
         $customization['customDomain'],
@@ -237,7 +249,7 @@ function sync_event_custom_domain(PDO $pdo, int $eventId, ?string $domain, ?stri
       $customization['dnsRecordTarget'] = $instructions['records'][0]['value'] ?? domain_cname_target();
     }
     $pdo->prepare('UPDATE events SET customization_json = ? WHERE id = ?')->execute([
-      json_encode($customization, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+      encode_event_customization($customization),
       $eventId,
     ]);
   }
@@ -437,10 +449,11 @@ function list_events_for_custom_host(PDO $pdo, string $host): array {
   // Previously this only ran when no DNS owner existed — that skipped /cc.
   try {
     $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $host) . '%';
+    $jsonCol = customization_json_like_column($pdo);
     $jsonStmt = $pdo->prepare(
       "SELECT * FROM events
        WHERE customization_json IS NOT NULL
-         AND customization_json LIKE ?"
+         AND {$jsonCol} LIKE ?"
     );
     $jsonStmt->execute([$like]);
     foreach ($jsonStmt->fetchAll() as $row) {
