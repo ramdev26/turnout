@@ -70,12 +70,14 @@ function venueLines(location: string): { name: string; lines: string[] } {
   const name = chunks[0] || raw || 'Venue to be announced';
   if (chunks.length > 1) return { name, lines: chunks.slice(1) };
   if (/cinnamon life at city of dreams/i.test(raw)) {
-    return {
-      name: 'Cinnamon Life at City of Dreams, Colombo',
-      lines: ['Cinnamon Life at City of Dreams, Colombo', 'Colombo, Western Province 00200 Sri Lanka'],
-    };
+    return { name, lines: ['Colombo, Western Province 00200 Sri Lanka'] };
   }
   return { name, lines: [] };
+}
+
+function seatsLeftLabel(remaining: number): string {
+  if (remaining <= 0) return 'Sold out';
+  return `${remaining.toLocaleString('en-US')} ${remaining === 1 ? 'seat' : 'seats'} left`;
 }
 
 function calendarStamp(iso: string): string {
@@ -294,7 +296,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                           +
                         </button>
                       </div>
-                      <p className="literary-ticket__avail">{soldOut ? 'Sold out' : remaining >= 100 ? 'Unlimited' : `${remaining} left`}</p>
+                      <p className="literary-ticket__avail">{seatsLeftLabel(remaining)}</p>
                     </div>
                   );
                 })
