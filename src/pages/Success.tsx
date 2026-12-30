@@ -11,9 +11,12 @@ import { formatLKRWhole } from '../utils/money';
 import { trackOrganizerPurchase } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
 import { formatEventWhen, formatEventWhenLong } from '../utils/eventTime';
-import { isLiteraryOrder, isLiteraryTemplate, loadLiteraryFonts } from '../utils/literaryTheme';
+import { isLiteraryOrder, isLiteraryTemplate, LITERARY_TEMPLATE_ID, loadLiteraryFonts } from '../utils/literaryTheme';
 import { ticketWording } from '../utils/ticketWording';
 import '../styles/order-confirmation.css';
+
+/** Saving the PDF settings stores this default too, so a saved copy of it is still fixed copy. */
+const DEFAULT_PDF_FOOTER = 'Please bring this ticket and a valid ID.';
 
 type TicketPdfTemplate = 'classic' | 'midnight' | 'sunset';
 
@@ -362,6 +365,7 @@ export const Success: React.FC = () => {
   );
 
   const isLiterary = event ? isLiteraryTemplate(event.templateId) : isLiteraryOrder(orderId);
+  const say = (copy: string) => ticketWording(isLiterary ? LITERARY_TEMPLATE_ID : undefined, copy);
   const pageClass = isLiterary ? 'confirm-page confirm-page--literary' : 'confirm-page';
   const pageVars = isLiterary ? undefined : passTheme.pageVars;
 
@@ -395,7 +399,8 @@ export const Success: React.FC = () => {
           .trim()
           .toUpperCase()
           .slice(0, 28) || 'EVENT PASS';
-    const footerNote = event.customization?.ticketPdfFooterNote || 'Please bring this ticket and a valid ID.';
+    const savedFooter = event.customization?.ticketPdfFooterNote || DEFAULT_PDF_FOOTER;
+    const footerNote = savedFooter === DEFAULT_PDF_FOOTER ? say(DEFAULT_PDF_FOOTER) : savedFooter;
     const literary = isLiterary ? LITERARY_PDF : null;
     const darkText: [number, number, number] = literary?.text ?? (template === 'midnight' ? [229, 231, 235] : [17, 24, 39]);
     const bodyBg: [number, number, number] = literary?.page ?? (template === 'midnight' ? [17, 24, 39] : [255, 255, 255]);
@@ -483,7 +488,7 @@ export const Success: React.FC = () => {
 
     const safeName = attendee.fullName.replace(/[^a-zA-Z0-9-_]+/g, '_');
     const safeTier = heading.replace(/[^a-zA-Z0-9-_]+/g, '_').slice(0, 32);
-    doc.save(`ticket_${order.id}_${safeTier || 'pass'}_${safeName || 'attendee'}.pdf`);
+    doc.save(`${say('ticket')}_${order.id}_${safeTier || 'pass'}_${safeName || 'attendee'}.pdf`);
   };
 
   const downloadAll = () => {
@@ -498,7 +503,7 @@ export const Success: React.FC = () => {
         <div>
           <div className="confirm-spinner" style={{ margin: '0 auto' }} />
           <p className="confirm-sub" style={{ marginTop: '1rem' }}>
-            Loading your tickets…
+            {say('Loading your tickets…')}
           </p>
         </div>
       </div>
@@ -529,7 +534,6 @@ export const Success: React.FC = () => {
 
   if (order.approvalStatus === 'pending' || order.approvalStatus === 'rejected') {
     const waiting = order.approvalStatus === 'pending';
-    const say = (copy: string) => ticketWording(event.templateId, copy);
     return (
       <div className={pageClass} style={pageVars}>
         <div className="confirm-shell">
@@ -760,11 +764,11 @@ export const Success: React.FC = () => {
             <div className="confirm-check" aria-hidden>
               <Check className="h-8 w-8" strokeWidth={2.75} />
             </div>
-            <h1 className="confirm-title">{isHolderView ? (passCount > 1 ? 'Your tickets are ready' : 'Your ticket is ready') : "You're all set"}</h1>
+            <h1 className="confirm-title">{isHolderView ? say(passCount > 1 ? 'Your tickets are ready' : 'Your ticket is ready') : "You're all set"}</h1>
             <p className="confirm-sub">
               {isHolderView
                 ? 'Show your QR code at the entrance for check-in.'
-                : 'Your e-tickets are below. Save them or download a PDF for offline entry.'}
+                : say('Your e-tickets are below. Save them or download a PDF for offline entry.')}
             </p>
           </div>
 
@@ -895,7 +899,7 @@ export const Success: React.FC = () => {
                       onClick={() => downloadAttendeeTicket(a)}
                     >
                       <Download className="h-4 w-4" />
-                      Download PDF ticket
+                      {say('Download PDF ticket')}
                     </button>
                   </div>
                 </div>
@@ -909,7 +913,7 @@ export const Success: React.FC = () => {
             {passCount > 0 ? (
               <button type="button" className="confirm-btn confirm-btn-primary" onClick={downloadAll}>
                 <Download className="h-4 w-4" />
-                {passCount > 1 ? 'Download all tickets' : 'Download ticket PDF'}
+                {say(passCount > 1 ? 'Download all tickets' : 'Download ticket PDF')}
               </button>
             ) : null}
             <Link to={`/e/${event.slug}`} className="confirm-btn confirm-btn-secondary">
@@ -924,7 +928,7 @@ export const Success: React.FC = () => {
           <div className="confirm-dock-inner">
             <button type="button" className="confirm-btn confirm-btn-primary" onClick={downloadAll}>
               <Download className="h-4 w-4" />
-              {passCount > 1 ? 'Download all tickets' : 'Download ticket PDF'}
+              {say(passCount > 1 ? 'Download all tickets' : 'Download ticket PDF')}
             </button>
           </div>
         </div>

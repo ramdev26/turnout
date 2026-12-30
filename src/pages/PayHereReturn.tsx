@@ -4,7 +4,8 @@ import { Check, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 import { notifyPayHereOpener } from '../lib/payhereCheckout';
 import { Order } from '../types';
-import { isLiteraryOrder, loadLiteraryFonts } from '../utils/literaryTheme';
+import { isLiteraryOrder, LITERARY_TEMPLATE_ID, loadLiteraryFonts } from '../utils/literaryTheme';
+import { ticketWording } from '../utils/ticketWording';
 import '../styles/order-confirmation.css';
 
 export const PayHereReturn: React.FC = () => {
@@ -16,6 +17,7 @@ export const PayHereReturn: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
 
   const isLiterary = isLiteraryOrder(orderId);
+  const say = (copy: string) => ticketWording(isLiterary ? LITERARY_TEMPLATE_ID : undefined, copy);
 
   useEffect(() => {
     if (isLiterary) loadLiteraryFonts();
@@ -92,13 +94,13 @@ export const PayHereReturn: React.FC = () => {
         <h1 className="confirm-title" style={{ marginTop: '1rem' }}>
           {status === 'failed' ? 'Payment not completed' : status === 'paid' ? 'Payment confirmed' : 'Confirming your order…'}
         </h1>
-        <p className="confirm-sub">{msg || (status === 'paid' ? 'Taking you to your tickets…' : 'Please keep this page open.')}</p>
+        <p className="confirm-sub">{say(msg || (status === 'paid' ? 'Taking you to your tickets…' : 'Please keep this page open.'))}</p>
         {orderId ? <p className="confirm-hint">Booking #{orderId}</p> : null}
 
         <div style={{ marginTop: '1.35rem', display: 'grid', gap: '0.5rem' }}>
           {status === 'paid' && orderId ? (
             <Link to={`/orders/${orderId}/success${tokenQs}`} className="confirm-btn confirm-btn-primary">
-              View tickets
+              {say('View tickets')}
             </Link>
           ) : (
             <button type="button" className="confirm-btn confirm-btn-primary" onClick={() => window.location.reload()}>

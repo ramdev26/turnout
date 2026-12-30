@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type RenderedEmails = Record<
-  'buyer' | 'attendee' | 'organizer' | 'rejected' | 'vip' | 'bankTransfer' | 'reminder' | 'smsWhen',
+  'buyer' | 'attendee' | 'organizer' | 'rejected' | 'vip' | 'bankTransfer' | 'reminder' | 'smsWhen' | 'buyerSubject' | 'attendeeSubject',
   string
 >;
 

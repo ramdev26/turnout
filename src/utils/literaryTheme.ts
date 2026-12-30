@@ -1,6 +1,6 @@
 import { loadLandingFont } from '../themes/landingFonts';
 
-const LITERARY_TEMPLATE_ID = 'template-14';
+export const LITERARY_TEMPLATE_ID = 'template-14';
 const ORDER_PREFIX = 'turnout:literary-order:';
 
 export function isLiteraryTemplate(templateId: string | null | undefined): boolean {

@@ -3,7 +3,7 @@
 require_once __DIR__ . '/local_time.php';
 
 /** Bump when transaction email HTML changes — also exposed on /api/health. */
-const MAIL_LAYOUT_VERSION = 'transaction-event-note-v1-20261230';
+const MAIL_LAYOUT_VERSION = 'transaction-pass-wording-v1-20261230';
 
 function mail_layout_version(): string {
   return MAIL_LAYOUT_VERSION;
@@ -827,6 +827,7 @@ function mail_literary_theme(): array {
     'ink' => '#15292b',
     'bothRooms' => false,
     'fixed' => true,
+    'saysPass' => true,
     'label' => '#b81e23',
     'frame' => '#80898f',
     'card' => '#fffdf9',
@@ -847,6 +848,21 @@ function mail_literary_theme(): array {
       '#e5e7eb' => '#c4cbd1',
     ],
   ];
+}
+
+/**
+ * Shared email copy says "ticket"; themes with `saysPass` say "pass". Matches ticketWording() on the site.
+ * Pass fixed copy only, never names or text typed by organizers or buyers.
+ *
+ * @param array<string,mixed> $theme
+ */
+function mail_ticket_wording(array $theme, string $copy): string {
+  if (empty($theme['saysPass'])) return $copy;
+  return preg_replace(
+    ['/\bTICKETS\b/', '/\bTickets\b/', '/\btickets\b/', '/\bTICKET\b/', '/\bTicket\b/', '/\bticket\b/'],
+    ['PASSES', 'Passes', 'passes', 'PASS', 'Pass', 'pass'],
+    $copy
+  );
 }
 
 /** Email colours for a whole order: gold for pure Both Rooms orders, otherwise the event's own. */
@@ -1268,7 +1284,7 @@ function mail_transaction_layout(
     '</div></td></tr>';
 
   $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' .
-    '<title>Ticket Booking Confirmation</title></head>' .
+    '<title>' . mail_ticket_wording($theme, 'Ticket Booking Confirmation') . '</title></head>' .
     '<body style="margin:0;padding:0;background:#f4f5f7;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1f2937;">' .
     '<!-- turnout-mail-layout:' . MAIL_LAYOUT_VERSION . ' -->' .
     $pre .
@@ -1279,7 +1295,8 @@ function mail_transaction_layout(
     '<tr><td style="padding:0;color:#1f2937;">' . $innerHtml . '</td></tr>' .
     '<tr><td style="padding:28px 24px 32px;text-align:center;border-top:1px solid #eef0f3;background:#fafafa;">' .
     '<p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">Powered by <strong style="color:#374151;">turnout</strong></p>' .
-    '<p style="margin:10px 0 0;font-size:11px;line-height:1.55;color:#9ca3af;">You received this email because a ticket order was placed using this address.</p>' .
+    '<p style="margin:10px 0 0;font-size:11px;line-height:1.55;color:#9ca3af;">' .
+    mail_ticket_wording($theme, 'You received this email because a ticket order was placed using this address.') . '</p>' .
     '</td></tr>' .
     '</table></td></tr></table></body></html>';
 
@@ -1327,8 +1344,8 @@ function mail_detail_row(string $label, string $value, bool $strong = false): st
  */
 function mail_pass_block_html(array $pass, array $theme = []): string {
   $name = htmlspecialchars((string)($pass['full_name'] ?? 'Guest'));
-  $rawTicket = trim((string)($pass['ticket_name'] ?? $pass['ticketName'] ?? 'Ticket'));
-  $ticketName = htmlspecialchars($rawTicket !== '' ? $rawTicket : 'Ticket');
+  $rawTicket = trim((string)($pass['ticket_name'] ?? $pass['ticketName'] ?? ''));
+  $ticketName = htmlspecialchars($rawTicket !== '' ? $rawTicket : mail_ticket_wording($theme, 'Ticket'));
   $qrToken = (string)($pass['qr_token'] ?? '');
   $primary = mail_normalize_hex((string)($theme['primary'] ?? ''), '#111827');
   $qrDark = (string)($theme['qrDarkHex'] ?? $primary);
@@ -1404,7 +1421,7 @@ function send_buyer_order_confirmation_email(
   $detailRows = '';
   foreach ($items as $it) {
     if (!is_array($it)) continue;
-    $name = htmlspecialchars(trim((string)($it['name'] ?? $it['ticketName'] ?? 'Ticket')));
+    $name = htmlspecialchars(trim((string)($it['name'] ?? $it['ticketName'] ?? mail_ticket_wording($theme, 'Ticket'))));
     $qty = (int)($it['quantity'] ?? 0);
     if ($qty < 1) continue;
     $unitCents = isset($it['price'])
@@ -1478,8 +1495,8 @@ function send_buyer_order_confirmation_email(
     htmlspecialchars($accent) . ';">' . ($approved ? 'You’re approved' : 'Thank you for your booking') . '</h1>' .
     '<p style="margin:0 auto 8px;max-width:460px;font-size:15px;line-height:1.6;color:#4b5563;">' .
     $intro .
-    'Download your digital ticket using the button below.</p>' .
-    mail_cta_button($ticketUrl, 'DOWNLOAD DIGITAL TICKET', $ctaBg, $ctaFg) .
+    mail_ticket_wording($theme, 'Download your digital ticket using the button below.') . '</p>' .
+    mail_cta_button($ticketUrl, mail_ticket_wording($theme, 'DOWNLOAD DIGITAL TICKET'), $ctaBg, $ctaFg) .
     '</div>' .
     mail_event_note_html($order) .
     '<div style="padding:8px 28px 8px;">' .
@@ -1504,24 +1521,26 @@ function send_buyer_order_confirmation_email(
         $passBlocks . '</div>'
       : '') .
     ($otherHolderCount > 0
-      ? '<p style="margin:0;padding:0 28px 8px;font-size:13px;color:#6b7280;text-align:center;">We also emailed each ticket holder their own pass' .
+      ? '<p style="margin:0;padding:0 28px 8px;font-size:13px;color:#6b7280;text-align:center;">' .
+        mail_ticket_wording($theme, 'We also emailed each ticket holder their own pass') .
         ($otherHolderCount > 1 ? 'es' : '') . '.</p>'
       : '') .
     '<div style="padding:18px 28px 28px;">' .
     '<div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:8px;">Important Instructions</div>' .
     '<ul style="margin:0;padding:0 0 0 18px;color:#4b5563;font-size:14px;line-height:1.65;">' .
-    ($approved ? '' : '<li style="margin:0 0 8px;">Tickets are non-refundable unless the organizer cancels or reschedules the event.</li>') .
+    ($approved ? '' : '<li style="margin:0 0 8px;">' .
+      mail_ticket_wording($theme, 'Tickets are non-refundable unless the organizer cancels or reschedules the event.') . '</li>') .
     '<li style="margin:0 0 8px;">Show your QR code at the entrance for check-in. Keep this email or use the download link above.</li>' .
     '<li style="margin:0;">Need help? Reply to this email or contact ' . $organizerLabel . '.</li>' .
     '</ul></div>';
 
   $subject = $approved
     ? 'You’re approved · ' . (string)$order['event_title']
-    : 'Ticket Booking Confirmation';
+    : mail_ticket_wording($theme, 'Ticket Booking Confirmation');
   $html = mail_transaction_layout(
     $inner,
     $approved
-      ? 'Your registration for ' . (string)$order['event_title'] . ' was approved. Your ticket is inside.'
+      ? 'Your registration for ' . (string)$order['event_title'] . ' was approved. ' . mail_ticket_wording($theme, 'Your ticket is inside.')
       : 'Your booking for ' . (string)$order['event_title'] . ' is confirmed.',
     $organizerName,
     $theme
@@ -1563,16 +1582,16 @@ function send_attendee_ticket_email(
     ? '<img src="' . htmlspecialchars($bannerUrl) . '" alt="' . $eventTitle . '" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />'
     : '';
 
-  $ticketLabel = $passCount > 1 ? 'DOWNLOAD DIGITAL TICKETS' : 'DOWNLOAD DIGITAL TICKET';
+  $ticketLabel = mail_ticket_wording($theme, $passCount > 1 ? 'DOWNLOAD DIGITAL TICKETS' : 'DOWNLOAD DIGITAL TICKET');
 
   $inner =
     $bannerHtml .
     '<div style="padding:28px 28px 8px;text-align:center;">' .
     '<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;font-weight:700;color:' .
-    htmlspecialchars($accent) . ';">Your ticket' .
-    ($passCount > 1 ? 's are' : ' is') . ' ready</h1>' .
+    htmlspecialchars($accent) . ';">' .
+    mail_ticket_wording($theme, $passCount > 1 ? 'Your tickets are ready' : 'Your ticket is ready') . '</h1>' .
     '<p style="margin:0 auto 8px;max-width:460px;font-size:15px;line-height:1.6;color:#4b5563;">Hi ' . $greeting .
-    ', you have ' . ($passCount > 1 ? '<strong>' . $passCount . ' tickets</strong>' : 'a ticket') .
+    ', you have ' . mail_ticket_wording($theme, $passCount > 1 ? '<strong>' . $passCount . ' tickets</strong>' : 'a ticket') .
     ' for <strong style="color:#111827;">' . $eventTitle . '</strong> from ' .
     '<strong style="color:#111827;">' . $organizerLabel . '</strong>.</p>' .
     mail_cta_button($ticketUrl, $ticketLabel, $ctaBg, $ctaFg) .
@@ -1593,17 +1612,17 @@ function send_attendee_ticket_email(
     '<ul style="margin:0;padding:0 0 0 18px;color:#4b5563;font-size:14px;line-height:1.65;">' .
     '<li style="margin:0 0 8px;">Show the QR code at the entrance for check-in.</li>' .
     '<li style="margin:0;">This pass was sent because someone ' .
-    (($order['approval_status'] ?? null) === 'approved' ? 'registered' : 'purchased a ticket for') . ' you.</li>' .
+    (($order['approval_status'] ?? null) === 'approved' ? 'registered' : mail_ticket_wording($theme, 'purchased a ticket for')) . ' you.</li>' .
     '</ul></div>';
 
   $subject = $passCount > 1
-    ? 'Your ' . $passCount . ' tickets for ' . (string)$order['event_title']
-    : 'Your ticket for ' . (string)$order['event_title'];
+    ? mail_ticket_wording($theme, 'Your ' . $passCount . ' tickets for ') . (string)$order['event_title']
+    : mail_ticket_wording($theme, 'Your ticket for ') . (string)$order['event_title'];
 
   return send_email(
     $toEmail,
     $subject,
-    mail_transaction_layout($inner, 'Your ticket for ' . (string)$order['event_title'], $organizerName, $theme),
+    mail_transaction_layout($inner, mail_ticket_wording($theme, 'Your ticket for ') . (string)$order['event_title'], $organizerName, $theme),
     $pdo
   );
 }
@@ -1734,7 +1753,7 @@ function send_registration_rejected_email(PDO $pdo, int $orderId): bool {
     htmlspecialchars((string)$theme['primary']) . ';">Your registration was not approved</h1>' .
     '<p style="margin:0 auto 8px;max-width:460px;font-size:15px;line-height:1.6;color:#4b5563;">Hi ' . $greeting .
     ', thank you for your interest in <strong style="color:#111827;">' . $eventTitle . '</strong>. ' .
-    'The organizer could not approve your registration, so no ticket was issued. You have not been charged.</p>' .
+    mail_ticket_wording($theme, 'The organizer could not approve your registration, so no ticket was issued. You have not been charged.') . '</p>' .
     '</div>' .
     '<div style="padding:8px 28px 8px;"><table width="100%" cellpadding="0" cellspacing="0">' .
     mail_detail_row('Event', $eventTitle) .
@@ -1819,7 +1838,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
   $detailRows = '';
   foreach ($items as $it) {
     if (!is_array($it)) continue;
-    $name = trim((string)($it['name'] ?? $it['ticketName'] ?? 'Ticket'));
+    $name = trim((string)($it['name'] ?? $it['ticketName'] ?? mail_ticket_wording($theme, 'Ticket')));
     $qty = (int)($it['quantity'] ?? 0);
     if ($qty < 1) continue;
     $unitCents = isset($it['price'])
@@ -1881,7 +1900,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
     '<ul style="margin:0;padding:0 0 0 18px;color:#4b5563;font-size:14px;line-height:1.65;">' .
     '<li style="margin:0 0 8px;">Transfer the exact amount to the account above.</li>' .
     '<li style="margin:0 0 8px;">Open the upload link and attach your bank slip (PDF, JPG, or PNG).</li>' .
-    '<li style="margin:0;">Tickets are issued after ' . $organizerLabel . ' confirms your transfer.</li>' .
+    '<li style="margin:0;">' . mail_ticket_wording($theme, 'Tickets are issued after ') . $organizerLabel . ' confirms your transfer.</li>' .
     '</ul>' .
     ($uploadUrl !== ''
       ? '<p style="margin:16px 0 0;font-size:12px;line-height:1.55;color:#6b7280;word-break:break-all;">If the button does not work, copy this link:<br/>' .
