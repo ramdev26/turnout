@@ -206,7 +206,7 @@ export const LANDING_LAYOUT_TEMPLATES: {
   {
     id: 'template-14',
     name: 'Literary Evening',
-    description: 'Dark hero, cream event notes, and a tickets rail for a ticketed talk',
+    description: 'Dark hero, cream event notes, and a passes rail for a ticketed talk',
   },
 ];
 
@@ -519,7 +519,7 @@ const TemplateClubCtrlEmber: LandingTemplate = {
 const TemplateLiteraryEvening: LandingTemplate = {
   id: 'template-14',
   name: 'Literary Evening',
-  description: 'Dark hero, cream event notes, and a tickets rail for a ticketed talk.',
+  description: 'Dark hero, cream event notes, and a passes rail for a ticketed talk.',
   previewSeed: 'literary-evening',
   render: (props) => <LandingLiteraryPage {...props} />,
 };

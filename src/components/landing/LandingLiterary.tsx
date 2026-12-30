@@ -200,13 +200,13 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                 <strong>{venue.name}</strong>
               </li>
               <li>
-                <span>Tickets from</span>
+                <span>Passes from</span>
                 <strong>{priceLabel}</strong>
               </li>
             </ul>
             <div className="literary-hero__cta">
               <button type="button" className="literary-btn literary-btn--primary" onClick={() => scrollTo('literary-tickets')}>
-                Get tickets →
+                Get passes →
               </button>
               <button type="button" className="literary-btn literary-btn--ghost" onClick={() => scrollTo('literary-about')}>
                 About this event →
@@ -235,7 +235,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
             <strong>{venue.name}</strong>
           </div>
           <div className="literary-strip__item">
-            <span>Tickets</span>
+            <span>Passes</span>
             <strong>{priceLabel}</strong>
           </div>
         </div>
@@ -254,10 +254,10 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
 
           <aside className="literary-rail">
             <div className="literary-card literary-card--tickets" id="literary-tickets">
-              <h2 className="literary-card__title">Tickets</h2>
+              <h2 className="literary-card__title">Passes</h2>
               <div className="literary-card__rule" />
               {tickets.length === 0 ? (
-                <p className="literary-muted">Tickets are not on sale yet.</p>
+                <p className="literary-muted">Passes are not on sale yet.</p>
               ) : (
                 tickets.map((ticket) => {
                   const remaining = ticketRemaining(ticket);
@@ -307,17 +307,17 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                 disabled={ticketSalesClosed || isPurchasing || tickets.length === 0}
                 onClick={book}
               >
-                {ticketSalesClosed ? 'Sales closed' : isPurchasing ? 'Processing…' : 'BOOK YOUR TICKETS'}
+                {ticketSalesClosed ? 'Sales closed' : isPurchasing ? 'Processing…' : 'BOOK YOUR PASSES'}
               </button>
             </div>
 
             {studentFormUrl ? (
               <div className="literary-card">
-                <h2 className="literary-card__title">Student tickets</h2>
+                <h2 className="literary-card__title">Student passes</h2>
                 <div className="literary-card__rule" />
-                <p className="literary-card__text">Student tickets are free. Fill in the form to request yours.</p>
+                <p className="literary-card__text">Student passes are free. Fill in the form to request yours.</p>
                 <a className="literary-chip" href={studentFormUrl} target="_blank" rel="noopener noreferrer">
-                  Get student ticket
+                  Get student pass
                   <span className="sr-only"> (opens a form in a new tab)</span>
                 </a>
               </div>

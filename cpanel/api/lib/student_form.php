@@ -19,7 +19,7 @@ function apply_student_form_url(array $customization, mixed $raw): array {
   if ($url === null) {
     json_response(400, [
       'error' => 'invalid_student_form_url',
-      'message' => 'Enter a valid student ticket form link that starts with https://',
+      'message' => 'Enter a valid student pass form link that starts with https://',
     ]);
   }
   if ($url === '') unset($customization['studentFormUrl']);

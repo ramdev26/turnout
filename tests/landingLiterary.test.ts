@@ -6,7 +6,7 @@ import type { LandingTemplateProps } from '../src/templates/templates';
 
 const ADDRESS = 'Colombo, Western Province 00200 Sri Lanka';
 
-function render({ location = 'Town Hall', quantity = 600, sold = 0 } = {}): string {
+function render({ location = 'Town Hall', quantity = 600, sold = 0, onSale = true } = {}): string {
   const props = {
     event: {
       id: '1',
@@ -15,9 +15,9 @@ function render({ location = 'Town Hall', quantity = 600, sold = 0 } = {}): stri
       description: '',
       date: '2027-01-22T11:00:00.000Z',
       location,
-      customization: {},
+      customization: { studentFormUrl: 'https://forms.gle/example' },
     },
-    tickets: [{ id: '1', eventId: '1', name: 'General Admission', price: 3750, quantity, sold }],
+    tickets: onSale ? [{ id: '1', eventId: '1', name: 'General Admission', price: 3750, quantity, sold }] : [],
     selectedTickets: {},
     onTicketChange: () => {},
     onCheckout: () => {},
@@ -59,5 +59,14 @@ describe('LandingLiteraryPage seats', () => {
     const html = render({ quantity, sold });
     expect(html).toContain(`>${label}</p>`);
     expect(html).not.toContain('Unlimited');
+  });
+});
+
+describe('LandingLiteraryPage wording', () => {
+  it.each([true, false])('says passes, never tickets (on sale: %j)', (onSale) => {
+    const text = render({ onSale }).replace(/<[^>]*>/g, ' ');
+    expect(text).toContain('BOOK YOUR PASSES');
+    expect(text).toContain('Student passes');
+    expect(text).not.toMatch(/ticket/i);
   });
 });

@@ -1,6 +1,6 @@
 export const STUDENT_FORM_URL_MAX_LENGTH = 2048;
 
-export const STUDENT_FORM_URL_ERROR = 'Enter a valid student ticket form link that starts with https://';
+export const STUDENT_FORM_URL_ERROR = 'Enter a valid student pass form link that starts with https://';
 
 /** Returns a link that is safe to render, or null. Keep in step with cpanel/api/lib/student_form.php. */
 export function safeStudentFormUrl(value: unknown): string | null {

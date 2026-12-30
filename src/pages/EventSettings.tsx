@@ -1439,7 +1439,7 @@ export const EventSettings: React.FC = () => {
                     className="mb-1 block text-xs font-semibold uppercase tracking-wide"
                     style={{ color: ui.textSubtle }}
                   >
-                    Student ticket form link
+                    Student pass form link
                   </label>
                   <input
                     id="student-form-url"
@@ -1461,7 +1461,7 @@ export const EventSettings: React.FC = () => {
                   >
                     {showStudentFormUrlError
                       ? STUDENT_FORM_URL_ERROR
-                      : 'Adds a Student tickets box with a button to your Google Form. Leave blank to hide the box.'}
+                      : 'Adds a Student passes box with a button to your Google Form. Leave blank to hide the box.'}
                   </p>
                 </div>
               ) : null}
