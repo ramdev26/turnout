@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { APPROVAL_TICKET_NOTE } from '../../utils/ticketRegistration';
 import { format } from 'date-fns';
 import {
   ArrowRight,
@@ -207,6 +208,19 @@ export function isTicketSoldOut(ticket: EventTicket): boolean {
   return ticketRemaining(ticket) <= 0;
 }
 
+/** Tells buyers that a ticket is only issued once the organizer approves it. */
+export function TicketApprovalNote({ ticket, className }: { ticket: EventTicket; className?: string }) {
+  if (!ticket.requiresApproval) return null;
+  return (
+    <span
+      className={className ?? 'mt-1 block text-[11px] font-medium leading-snug'}
+      style={className ? undefined : { color: 'var(--landing-text-muted)', letterSpacing: 'normal', textTransform: 'none' }}
+    >
+      {APPROVAL_TICKET_NOTE}
+    </span>
+  );
+}
+
 export function TicketPriceDisplay({
   ticket,
   size = 'md',
@@ -217,7 +231,12 @@ export function TicketPriceDisplay({
   const active = Boolean(ticket.earlyBird?.active);
   const sizeClass = size === 'lg' ? 'text-lg sm:text-xl' : size === 'sm' ? 'text-sm' : 'text-base';
   if (ticket.price <= 0 && !active) {
-    return <span className={`landing-display ${sizeClass}`}>Complimentary</span>;
+    return (
+      <>
+        <span className={`landing-display ${sizeClass}`}>Complimentary</span>
+        <TicketApprovalNote ticket={ticket} />
+      </>
+    );
   }
   return (
     <div>

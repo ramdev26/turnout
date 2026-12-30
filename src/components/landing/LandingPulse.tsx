@@ -7,7 +7,7 @@ import {
   shouldShowPulseHeaderLink,
   type LandingTemplateProps,
 } from '../../templates/templates';
-import { LandingFooter, LandingPageShell, ticketRemaining } from './LandingShared';
+import { LandingFooter, LandingPageShell, TicketApprovalNote, ticketRemaining } from './LandingShared';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import {
@@ -585,6 +585,7 @@ export function LandingPulsePage({
                         </td>
                         <td data-label={priceLabel}>
                           <span className="pulse-price">{money(displayPrice)}</span>
+                          <TicketApprovalNote ticket={ticket} className="pulse-schedule-time block" />
                         </td>
                         <td data-label="Select">
                           {remaining > 0 ? (

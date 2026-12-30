@@ -29,7 +29,9 @@ type OrdersResponse = {
 
 type StatusFilter = 'all' | 'pending' | 'paid' | 'failed';
 
-function statusLabel(status: string): string {
+function statusLabel(status: string, approvalStatus?: Order['approvalStatus']): string {
+  if (approvalStatus === 'pending') return 'Awaiting approval';
+  if (approvalStatus === 'rejected') return 'Not approved';
   if (status === 'paid') return 'Paid';
   if (status === 'pending') return 'Pending';
   if (status === 'failed') return 'Failed / Cancelled';
@@ -446,7 +448,7 @@ export const OrganizerOrders: React.FC = () => {
                       className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
                       style={statusStyle(order.status)}
                     >
-                      {statusLabel(order.status)}
+                      {statusLabel(order.status, order.approvalStatus)}
                     </span>
                     <span className="text-xs font-medium" style={{ color: ui.textSubtle }}>
                       {paymentMethodLabel(order.paymentMethod)}

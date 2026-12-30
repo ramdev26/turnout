@@ -18,6 +18,7 @@ function checkoutText(templateId: string, layout: 'page' | 'modal', quantity: nu
   } as unknown as Event;
   const form = createElement(EventCheckoutForm, {
     event,
+    tickets: [],
     orderItems: [{ ticketId: '1', name: 'General Admission', price: 3750, quantity }],
     totalAmount: 3750 * quantity,
     layout,

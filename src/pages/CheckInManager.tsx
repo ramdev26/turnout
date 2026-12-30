@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
+  ClipboardCheck,
   Copy,
   Download,
   Landmark,
@@ -20,11 +21,12 @@ import {
   Clock,
 } from 'lucide-react';
 import { api, toApiUrl } from '../api/client';
-import { Attendee, CheckoutFieldDefinition, Event, Order } from '../types';
+import { Attendee, CheckoutFieldDefinition, Event, Order, Ticket } from '../types';
 import { OrganizerFlowShell } from '../components/organizer/OrganizerFlowShell';
 import { CheckInScannerPanel } from '../components/organizer/CheckInScannerPanel';
 import { OfflineCheckInControls } from '../components/organizer/OfflineCheckInControls';
 import { BankTransferOrdersPanel } from '../components/organizer/BankTransferOrdersPanel';
+import { RegistrationsPanel } from '../components/organizer/RegistrationsPanel';
 import { InviteesPanel } from '../components/organizer/InviteesPanel';
 import { AccessCodesPanel } from '../components/organizer/AccessCodesPanel';
 import { AttendeeDetailDrawer } from '../components/organizer/AttendeeDetailDrawer';
@@ -36,6 +38,7 @@ import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor, fieldClassFor, f
 import { parseQrCheckInPayload } from '../utils/qrCheckIn';
 import { absoluteAppUrl } from '../lib/publicAppUrl';
 import { normalizeCheckoutFields } from '../utils/checkoutFields';
+import { normalizeTicketQuestions } from '../utils/ticketRegistration';
 import { useOfflineCheckIn } from '../lib/useOfflineCheckIn';
 
 type AttendeeStats = { total: number; checkedIn: number; pending: number };
@@ -52,7 +55,7 @@ type CheckinResult = {
   } | null;
 };
 
-type PanelView = 'scan' | 'list' | 'transfers' | 'invitees' | 'access';
+type PanelView = 'scan' | 'list' | 'registrations' | 'transfers' | 'invitees' | 'access';
 
 export const CheckInManager: React.FC = () => {
   const [attendees, setAttendees] = useState<Attendee[]>([]);
@@ -76,6 +79,7 @@ export const CheckInManager: React.FC = () => {
   const [panel, setPanel] = useState<PanelView>(
     initialTab === 'transfers' ||
       initialTab === 'list' ||
+      initialTab === 'registrations' ||
       initialTab === 'scan' ||
       initialTab === 'invitees' ||
       initialTab === 'access'
@@ -83,6 +87,8 @@ export const CheckInManager: React.FC = () => {
       : 'scan'
   );
   const [pendingTransfers, setPendingTransfers] = useState(0);
+  const [pendingRegistrations, setPendingRegistrations] = useState(0);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [selectedAttendee, setSelectedAttendee] = useState<Attendee | null>(null);
   const [checkoutFields, setCheckoutFields] = useState<CheckoutFieldDefinition[]>([]);
   const [eventSlug, setEventSlug] = useState<string | null>(null);
@@ -195,6 +201,14 @@ export const CheckInManager: React.FC = () => {
         // Badge is optional; transfers tab still loads its own list.
       }
     })();
+    void api
+      .get<{ counts: { pending: number } }>(`/api/events/${eventId}/registrations?status=pending`)
+      .then((res) => !cancelled && setPendingRegistrations(res.counts.pending))
+      .catch(() => undefined);
+    void api
+      .get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets`)
+      .then((res) => !cancelled && setTickets(res.tickets || []))
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -321,6 +335,10 @@ export const CheckInManager: React.FC = () => {
     [load, offline.offlineEnabled]
   );
 
+  const badges: Partial<Record<PanelView, number>> = {
+    registrations: pendingRegistrations,
+    transfers: pendingTransfers,
+  };
   const pct = stats.total > 0 ? Math.round((stats.checkedIn / stats.total) * 100) : 0;
 
   if (!eventId) {
@@ -355,11 +373,12 @@ export const CheckInManager: React.FC = () => {
     >
       <FlowPage className="max-w-6xl">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex w-full rounded-xl border p-1 sm:w-auto" style={cardStyle}>
+          <div className="inline-flex w-full overflow-x-auto rounded-xl border p-1 sm:w-auto" style={cardStyle}>
             {(
               [
                 { id: 'scan' as const, label: 'Scanner', icon: ScanLine },
                 { id: 'list' as const, label: 'Attendee list', icon: List },
+                { id: 'registrations' as const, label: 'Registrations', icon: ClipboardCheck },
                 { id: 'transfers' as const, label: 'Bank transfers', icon: Landmark },
                 { id: 'invitees' as const, label: 'Invitees', icon: Sparkles },
                 { id: 'access' as const, label: 'Access codes', icon: KeyRound },
@@ -370,14 +389,14 @@ export const CheckInManager: React.FC = () => {
                 type="button"
                 onClick={() => selectPanel(id)}
                 className={cn(
-                  'inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold sm:flex-none sm:px-4',
+                  'inline-flex shrink-0 grow items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold sm:grow-0 sm:px-4',
                   panel === id ? 'turnout-btn-accent' : ''
                 )}
                 style={panel === id ? accentButtonStyleFor(ui) : { color: ui.textMuted }}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{label}</span>
-                {id === 'transfers' && pendingTransfers > 0 ? (
+                <span className="whitespace-nowrap">{label}</span>
+                {badges[id] ? (
                   <span
                     className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold"
                     style={
@@ -386,7 +405,7 @@ export const CheckInManager: React.FC = () => {
                         : { background: 'rgba(245,158,11,0.22)', color: '#d97706' }
                     }
                   >
-                    {pendingTransfers > 99 ? '99+' : pendingTransfers}
+                    {badges[id]! > 99 ? '99+' : badges[id]}
                   </span>
                 ) : null}
               </button>
@@ -773,6 +792,26 @@ export const CheckInManager: React.FC = () => {
           </div>
         )}
 
+        {panel === 'registrations' && (
+          <div className="rounded-2xl border p-5 shadow-sm sm:p-6" style={cardStyle}>
+            <div className="mb-4">
+              <h2 className="flex items-center gap-2 text-lg font-semibold" style={{ color: ui.text }}>
+                <ClipboardCheck className="h-5 w-5" style={{ color: ui.accent }} />
+                Registrations
+              </h2>
+              <p className="mt-1 text-sm" style={{ color: ui.textMuted }}>
+                Requests for free tickets that need your approval. Approving one issues the ticket and sends it by email and SMS.
+              </p>
+            </div>
+            <RegistrationsPanel
+              eventId={eventId}
+              ui={ui}
+              onPendingCountChange={setPendingRegistrations}
+              onApproved={() => void load({ background: true })}
+            />
+          </div>
+        )}
+
         {panel === 'transfers' && (
           <div className="rounded-2xl border p-5 shadow-sm sm:p-6" style={cardStyle}>
             <div className="mb-4">
@@ -850,7 +889,10 @@ export const CheckInManager: React.FC = () => {
         {selectedAttendee ? (
           <AttendeeDetailDrawer
             attendee={selectedAttendee}
-            checkoutFields={checkoutFields}
+            checkoutFields={[
+              ...checkoutFields,
+              ...normalizeTicketQuestions(tickets.find((t) => t.id === selectedAttendee.ticketId)?.checkoutQuestions),
+            ]}
             ui={ui}
             checkingIn={checkingIn}
             onClose={() => setSelectedAttendee(null)}

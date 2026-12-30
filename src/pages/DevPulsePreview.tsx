@@ -134,6 +134,7 @@ export const DevPulsePreview: React.FC = () => {
       {screen === 'checkout' ? (
         <EventCheckoutForm
           event={event}
+          tickets={tickets}
           orderItems={[
             {
               ticketId: tickets[1]?.id || '1',

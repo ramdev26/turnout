@@ -8,6 +8,7 @@ import {
   LandingPageShell,
   LandingTopBar,
   resolveLandingOrganizerBrand,
+  TicketApprovalNote,
   ticketRemaining,
   TicketPriceDisplay,
 } from './LandingShared';
@@ -194,7 +195,10 @@ function GatherRegisterCard({
                       {soldOut ? (
                         'Sold out'
                       ) : ticket.price <= 0 && !ticket.earlyBird?.active ? (
-                        'Free'
+                        <>
+                          Free
+                          <TicketApprovalNote ticket={ticket} />
+                        </>
                       ) : (
                         <TicketPriceDisplay ticket={ticket} size="sm" />
                       )}

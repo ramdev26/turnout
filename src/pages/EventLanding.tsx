@@ -24,6 +24,7 @@ import {
   setTrackedLinkCode,
   shouldRecordTrackedLinkClick,
 } from '../lib/trackedLinkStorage';
+import { clearConflictingTickets } from '../utils/ticketRegistration';
 import { purchaseLimitsFromEvent, purchaseLimitsSummary } from '../utils/purchaseLimits';
 import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../utils/eventSales';
 import {
@@ -241,7 +242,8 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
           )
         : null;
 
-    setSelectedTickets((prev) => {
+    setSelectedTickets((current) => {
+      const prev = quantity > 0 ? clearConflictingTickets(current, ticketId, tickets) : current;
       const others = Object.entries(prev).reduce((sum, [id, qty]) => {
         if (id === ticketId) return sum;
         return sum + (typeof qty === 'number' ? qty : Number(qty) || 0);
@@ -295,6 +297,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
     );
   }, [checkoutOpen, event, orderItems, payableTotal]);
 
+  const needsApproval = tickets.some((t) => t.requiresApproval && (selectedTickets[t.id] || 0) > 0);
   const hasSelectedTickets = tickets.some((t) => (selectedTickets[t.id] || 0) > 0);
 
   const handlePurchase = () => {
@@ -468,7 +471,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
             disabled={isPurchasing}
             className="landing-btn-primary flex w-full items-center justify-center rounded-2xl py-3.5 text-base font-bold disabled:opacity-50"
           >
-            {isPurchasing ? 'Processing…' : payableTotal <= 0 ? 'Complete registration' : `Pay ${formatLKRWhole(payableTotal)}`}
+            {isPurchasing ? 'Processing…' : needsApproval ? 'Request approval' : payableTotal <= 0 ? 'Complete registration' : `Pay ${formatLKRWhole(payableTotal)}`}
           </button>
         </div>
       )}
@@ -477,6 +480,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
         <EventCheckoutForm
           key={`checkout-${event.id}-${orderItems.map((i) => `${i.ticketId}:${i.quantity}`).join('|')}`}
           event={event}
+          tickets={tickets}
           orderItems={orderItems}
           totalAmount={totalAmount}
           layout="modal"

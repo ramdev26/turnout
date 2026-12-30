@@ -83,6 +83,9 @@ import { TurnoutColorPicker } from '../components/ui/TurnoutColorPicker';
 import { DEFAULT_EVENT_POLICY_HTML, resolveEventPolicyHtml } from '../utils/eventPolicy';
 import { TicketEarlyBirdFields } from '../components/organizer/TicketEarlyBirdFields';
 import { TicketBulkOffersFields } from '../components/organizer/TicketBulkOffersFields';
+import { formatApiError } from '../utils/apiError';
+import { TicketRegistrationFields } from '../components/organizer/TicketRegistrationFields';
+import { normalizeTicketQuestions, ticketQuestionsError, ticketRegistrationPayload } from '../utils/ticketRegistration';
 import {
   bulkOffersFromTicket,
   bulkOffersPayloadFromForm,
@@ -265,6 +268,8 @@ export const EventSettings: React.FC = () => {
     description: '',
     ...defaultTicketEarlyBirdForm(),
     bulkOffers: [] as { qty: number; price: number }[],
+    requiresApproval: false,
+    checkoutQuestions: [] as CheckoutFieldDefinition[],
   });
   const [checkoutFields, setCheckoutFields] = useState<CheckoutFieldDefinition[]>([]);
   const [eventPolicyHtml, setEventPolicyHtml] = useState(DEFAULT_EVENT_POLICY_HTML);
@@ -1044,8 +1049,14 @@ export const EventSettings: React.FC = () => {
       setError('Ticket name is required');
       return;
     }
+    const isFree = ticketForm.price <= 0;
+    const questionProblem = isFree ? ticketQuestionsError(ticketForm.checkoutQuestions) : null;
+    if (questionProblem) {
+      setError(questionProblem);
+      return;
+    }
     const maxBulkPrice = ticketForm.bulkOffers.reduce((max, offer) => Math.max(max, Number(offer.price) || 0), 0);
-    const paidAmount = Math.max(ticketForm.price, ticketForm.earlyBirdEnabled ? ticketForm.earlyBirdPrice : 0, maxBulkPrice);
+    const paidAmount = isFree ? 0 : Math.max(ticketForm.price, ticketForm.earlyBirdEnabled ? ticketForm.earlyBirdPrice : 0, maxBulkPrice);
     if (
       paidAmount > 0 &&
       paidEventReadiness &&
@@ -1057,13 +1068,13 @@ export const EventSettings: React.FC = () => {
     }
     if (
       ticketForm.earlyBirdEnabled &&
-      ticketForm.price > 0 &&
+      !isFree &&
       ticketForm.earlyBirdPrice >= ticketForm.price
     ) {
       setError('Early bird price must be lower than the standard price.');
       return;
     }
-    if (ticketForm.earlyBirdEnabled && ticketForm.earlyBirdLimit > ticketForm.quantity) {
+    if (!isFree && ticketForm.earlyBirdEnabled && ticketForm.earlyBirdLimit > ticketForm.quantity) {
       setError('Early bird limit cannot exceed tier capacity.');
       return;
     }
@@ -1075,8 +1086,9 @@ export const EventSettings: React.FC = () => {
         price: ticketForm.price,
         quantity: ticketForm.quantity,
         description: ticketForm.description,
-        ...earlyBirdPayloadFromForm(ticketForm),
-        ...bulkOffersPayloadFromForm(ticketForm.bulkOffers),
+        ...earlyBirdPayloadFromForm(isFree ? { ...ticketForm, ...defaultTicketEarlyBirdForm() } : ticketForm),
+        ...bulkOffersPayloadFromForm(isFree ? [] : ticketForm.bulkOffers),
+        ...ticketRegistrationPayload(ticketForm),
       };
       if (editingTicketId) {
         await api.post(`/api/events/${eventId}/tickets/${editingTicketId}`, payload);
@@ -1085,7 +1097,7 @@ export const EventSettings: React.FC = () => {
       }
       await refreshTickets();
       setEditingTicketId(null);
-      setTicketForm({ name: '', price: 0, quantity: 100, description: '', ...defaultTicketEarlyBirdForm(), bulkOffers: [] });
+      setTicketForm({ name: '', price: 0, quantity: 100, description: '', ...defaultTicketEarlyBirdForm(), bulkOffers: [], requiresApproval: false, checkoutQuestions: [] });
       setFeedback('Tickets updated.');
     } catch (e: any) {
       if (e?.error === 'paid_event_setup_required') {
@@ -1106,10 +1118,10 @@ export const EventSettings: React.FC = () => {
       await refreshTickets();
       if (editingTicketId === ticketId) {
         setEditingTicketId(null);
-        setTicketForm({ name: '', price: 0, quantity: 100, description: '', ...defaultTicketEarlyBirdForm(), bulkOffers: [] });
+        setTicketForm({ name: '', price: 0, quantity: 100, description: '', ...defaultTicketEarlyBirdForm(), bulkOffers: [], requiresApproval: false, checkoutQuestions: [] });
       }
     } catch (e: any) {
-      setError(e?.error || 'Failed to delete ticket');
+      setError(formatApiError(e, 'Failed to delete ticket'));
     }
   };
 
@@ -1652,7 +1664,7 @@ export const EventSettings: React.FC = () => {
                           {ticket.name}
                         </p>
                         <p className="text-sm" style={{ color: ui.textMuted }}>
-                          {formatLKR(ticketEffectivePrice(ticket))}
+                          {ticket.price <= 0 && !ticket.earlyBird?.active ? 'Free' : formatLKR(ticketEffectivePrice(ticket))}
                           {ticket.earlyBird?.active ? (
                             <span className="ml-1 text-xs text-emerald-600">Early bird</span>
                           ) : ticket.earlyBird ? (
@@ -1672,7 +1684,28 @@ export const EventSettings: React.FC = () => {
                               Early bird: {ticket.earlyBird.sold}/{ticket.earlyBird.limit} sold
                             </span>
                           ) : null}
+                          {ticket.requiresApproval || ticket.checkoutQuestions?.length ? (
+                            <span className="block text-xs" style={{ color: ui.textSubtle }}>
+                              {[
+                                ticket.requiresApproval ? 'Approval required' : '',
+                                ticket.checkoutQuestions?.length
+                                  ? `${ticket.checkoutQuestions.length} question${ticket.checkoutQuestions.length === 1 ? '' : 's'}`
+                                  : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          ) : null}
                         </p>
+                        {ticket.requiresApproval ? (
+                          <Link
+                            to={`/dashboard/events/${eventId}/checkin?tab=registrations`}
+                            className="mt-1 inline-flex text-xs font-semibold underline-offset-2 hover:underline"
+                            style={{ color: ui.accent }}
+                          >
+                            Review registrations
+                          </Link>
+                        ) : null}
                       </div>
                       <div className="flex gap-2">
                         <button
@@ -1686,6 +1719,8 @@ export const EventSettings: React.FC = () => {
                               description: ticket.description || '',
                               ...earlyBirdFromTicket(ticket),
                               bulkOffers: bulkOffersFromTicket(ticket),
+                              requiresApproval: Boolean(ticket.requiresApproval),
+                              checkoutQuestions: normalizeTicketQuestions(ticket.checkoutQuestions),
                             });
                           }}
                           className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
@@ -1720,7 +1755,10 @@ export const EventSettings: React.FC = () => {
                 </div>
               ) : null}
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <p className="mt-4 text-xs" style={{ color: ui.textSubtle }}>
+                Set the price to 0 for a free tier. Free tiers can have their own questions and approval.
+              </p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 <input
                   placeholder="Tier name"
                   value={ticketForm.name}
@@ -1733,6 +1771,7 @@ export const EventSettings: React.FC = () => {
                   min={0}
                   step="0.01"
                   placeholder="Standard price (LKR)"
+                  aria-label="Price in LKR (0 for a free tier)"
                   value={ticketForm.price}
                   onChange={(e) => setTicketForm((p) => ({ ...p, price: Number(e.target.value) }))}
                   className={fieldClass}
@@ -1755,25 +1794,36 @@ export const EventSettings: React.FC = () => {
                   style={fieldStyle}
                 />
               </div>
-              <TicketEarlyBirdFields
-                ui={ui}
-                idPrefix="settings-tier"
-                standardPrice={ticketForm.price}
-                totalQuantity={ticketForm.quantity}
-                values={{
-                  earlyBirdEnabled: ticketForm.earlyBirdEnabled,
-                  earlyBirdPrice: ticketForm.earlyBirdPrice,
-                  earlyBirdEndAt: ticketForm.earlyBirdEndAt,
-                  earlyBirdLimit: ticketForm.earlyBirdLimit,
-                }}
-                onChange={(patch) => setTicketForm((p) => ({ ...p, ...patch }))}
-              />
-              <TicketBulkOffersFields
-                ui={ui}
-                standardPrice={ticketForm.price}
-                offers={ticketForm.bulkOffers}
-                onChange={(next) => setTicketForm((p) => ({ ...p, bulkOffers: next }))}
-              />
+              {ticketForm.price <= 0 ? (
+                <TicketRegistrationFields
+                  ui={ui}
+                  idPrefix="settings-tier"
+                  values={ticketForm}
+                  onChange={(patch) => setTicketForm((p) => ({ ...p, ...patch }))}
+                />
+              ) : (
+                <>
+                  <TicketEarlyBirdFields
+                    ui={ui}
+                    idPrefix="settings-tier"
+                    standardPrice={ticketForm.price}
+                    totalQuantity={ticketForm.quantity}
+                    values={{
+                      earlyBirdEnabled: ticketForm.earlyBirdEnabled,
+                      earlyBirdPrice: ticketForm.earlyBirdPrice,
+                      earlyBirdEndAt: ticketForm.earlyBirdEndAt,
+                      earlyBirdLimit: ticketForm.earlyBirdLimit,
+                    }}
+                    onChange={(patch) => setTicketForm((p) => ({ ...p, ...patch }))}
+                  />
+                  <TicketBulkOffersFields
+                    ui={ui}
+                    standardPrice={ticketForm.price}
+                    offers={ticketForm.bulkOffers}
+                    onChange={(next) => setTicketForm((p) => ({ ...p, bulkOffers: next }))}
+                  />
+                </>
+              )}
               <button
                 type="button"
                 onClick={saveTicket}

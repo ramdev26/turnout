@@ -5656,7 +5656,11 @@ if (preg_match('#^/events/(\\d+)/registrations$#', $path, $m) && $method === 'GE
 
   $status = trim((string)($_GET['status'] ?? 'pending'));
   if (!in_array($status, ['pending', 'approved', 'rejected', 'all'], true)) $status = 'pending';
-  json_response(200, list_registrations($pdo, $eventId, $status, (int)($_GET['offset'] ?? 0)));
+  $stmt = $pdo->prepare('SELECT * FROM events WHERE id = ? LIMIT 1');
+  $stmt->execute([$eventId]);
+  json_response(200, list_registrations($pdo, $eventId, $status, (int)($_GET['offset'] ?? 0)) + [
+    'canDecide' => user_can_access_event_row($pdo, $stmt->fetch(), $uid, 'editor'),
+  ]);
 }
 
 if (preg_match('#^/orders/(\\d+)/(approve|reject)-registration$#', $path, $m) && $method === 'POST') {

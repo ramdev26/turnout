@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import type { Event, Ticket as EventTicket } from '../../types';
 import type { LandingTemplateProps } from '../../templates/templates';
-import { ticketRemaining } from './LandingShared';
+import { TicketApprovalNote, ticketRemaining } from './LandingShared';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import { resolveEventLocationLabel } from '../../utils/eventLocation';
 import { safeStudentFormUrl } from '../../utils/studentForm';
@@ -20,6 +20,7 @@ function scrollTo(id: string) {
 }
 
 function formatRs(amount: number): string {
+  if (amount <= 0) return 'Free';
   return `Rs. ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -229,6 +230,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                         </button>
                       </div>
                       <p className="literary-ticket__avail">{seatsLeftLabel(remaining)}</p>
+                      <TicketApprovalNote ticket={ticket} className="literary-ticket__avail" />
                     </div>
                   );
                 })

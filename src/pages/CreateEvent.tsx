@@ -30,10 +30,9 @@ import {
   Plus,
   Ticket,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
-import { Event, EventCustomization, OrganizerPaidEventReadiness, Ticket as EventTicket } from '../types';
+import { CheckoutFieldDefinition, Event, EventCustomization, OrganizerPaidEventReadiness, Ticket as EventTicket } from '../types';
 import { api, toApiUrl } from '../api/client';
 import { BannerUploadSquare } from '../components/ui/BannerUploadSquare';
 import { EventLocationFields } from '../components/ui/EventLocationFields';
@@ -53,6 +52,8 @@ import { TurnoutDateTimePicker, formatScheduleDay, formatScheduleTime } from '..
 import { DEFAULT_EVENT_POLICY_HTML } from '../utils/eventPolicy';
 import { TicketEarlyBirdFields } from '../components/organizer/TicketEarlyBirdFields';
 import { TicketBulkOffersFields } from '../components/organizer/TicketBulkOffersFields';
+import { TicketRegistrationFields } from '../components/organizer/TicketRegistrationFields';
+import { ticketQuestionsError, ticketRegistrationPayload } from '../utils/ticketRegistration';
 import { bulkOffersPayloadFromForm, datetimeLocalToIso, defaultEarlyBirdEndLocal } from '../utils/ticketPricing';
 import { eventImageSizeHint, validateEventImageFile } from '../utils/eventImageUpload';
 import {
@@ -71,8 +72,15 @@ const ticketTierSchema = z
     earlyBirdEndAt: z.string().optional(),
     earlyBirdLimit: z.number().optional(),
     bulkOffers: z.array(z.object({ qty: z.number(), price: z.number() })).optional(),
+    requiresApproval: z.boolean().optional(),
+    checkoutQuestions: z.array(z.custom<CheckoutFieldDefinition>()).optional(),
   })
   .superRefine((tier, ctx) => {
+    if (tier.price <= 0) {
+      const problem = ticketQuestionsError(tier.checkoutQuestions || []);
+      if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem, path: ['checkoutQuestions'] });
+      return;
+    }
     if (!tier.earlyBirdEnabled) return;
     const ebPrice = tier.earlyBirdPrice ?? 0;
     if (ebPrice <= 0) {
@@ -145,7 +153,6 @@ const eventSchema = z
       .optional()
       .or(z.literal('')),
     tickets: z.array(ticketTierSchema).min(1, 'Add at least one ticket tier'),
-    requireApproval: z.boolean(),
     useCustomDomain: z.boolean(),
     customDomain: z.string().optional(),
     dnsProvider: z.enum(['cloudflare', 'godaddy', 'namecheap', 'other']),
@@ -324,7 +331,6 @@ export const CreateEvent: React.FC = () => {
       onlineUrl: '',
       bannerUrl: '',
       tickets: [{ name: 'General Admission', price: 0, quantity: 500, bulkOffers: [] }],
-      requireApproval: false,
       useCustomDomain: false,
       customDomain: '',
       dnsProvider: 'cloudflare',
@@ -350,7 +356,6 @@ export const CreateEvent: React.FC = () => {
   const onlineUrl = watch('onlineUrl');
   const bannerUrl = watch('bannerUrl');
   const tickets = watch('tickets');
-  const requireApproval = watch('requireApproval');
   const useCustomDomain = watch('useCustomDomain');
 
   const ui = APP_FLOW_UI;
@@ -415,7 +420,6 @@ export const CreateEvent: React.FC = () => {
     location,
     bannerUrl,
     tickets,
-    requireApproval,
     useCustomDomain,
     getValues,
   ]);
@@ -432,13 +436,15 @@ export const CreateEvent: React.FC = () => {
 
   const switchToFreeMode = () => {
     setTicketMode('free');
-    const first = tickets[0];
+    const first = tickets.find((tier) => tier.price <= 0) ?? tickets[0];
     replace([
       {
         name: first?.name || 'General Admission',
         price: 0,
         quantity: freeUnlimited ? 500 : Math.max(1, first?.quantity || 100),
         bulkOffers: [],
+        requiresApproval: first?.requiresApproval ?? false,
+        checkoutQuestions: first?.checkoutQuestions ?? [],
       },
     ]);
   };
@@ -454,7 +460,10 @@ export const CreateEvent: React.FC = () => {
       )
     );
     if (tickets.length === 1 && (tickets[0]?.price || 0) <= 0) {
+      const free = tickets[0];
+      const keepFree = free?.requiresApproval || (free?.checkoutQuestions?.length ?? 0) > 0;
       replace([
+        ...(keepFree ? [free] : []),
         {
           name: 'General Admission',
           price: 2500,
@@ -714,15 +723,15 @@ export const CreateEvent: React.FC = () => {
                 name: data.tickets[0]?.name || 'General Admission',
                 price: 0,
                 quantity: freeUnlimited ? 500 : Math.max(1, data.tickets[0]?.quantity || 100),
-                description: data.requireApproval ? 'Requires organizer approval' : undefined,
+                ...ticketRegistrationPayload({ ...data.tickets[0], price: 0 }),
               },
             ]
           : data.tickets.map((ticket) => ({
               name: ticket.name,
               price: ticket.price,
               quantity: ticket.quantity,
-              description: data.requireApproval ? 'Requires organizer approval' : undefined,
-              ...(ticket.earlyBirdEnabled
+              ...ticketRegistrationPayload(ticket),
+              ...(ticket.earlyBirdEnabled && ticket.price > 0
                 ? {
                     earlyBirdEnabled: true,
                     earlyBirdPrice: ticket.earlyBirdPrice,
@@ -730,7 +739,7 @@ export const CreateEvent: React.FC = () => {
                     earlyBirdLimit: ticket.earlyBirdLimit,
                   }
                 : { earlyBirdEnabled: false }),
-              ...bulkOffersPayloadFromForm(ticket.bulkOffers || []),
+              ...bulkOffersPayloadFromForm(ticket.price > 0 ? ticket.bulkOffers || [] : []),
             }));
 
       const resolvedLocation = data.locationTba
@@ -890,7 +899,7 @@ export const CreateEvent: React.FC = () => {
         price: tier.price,
         quantity: tier.quantity,
         sold: 0,
-        description: requireApproval ? 'Requires organizer approval' : undefined,
+        requiresApproval: tier.price <= 0 && Boolean(tier.requiresApproval),
         earlyBird,
         effectivePrice: earlyBird?.active ? earlyBird.price : tier.price,
         bulkOffers: (tier.bulkOffers || []).map((offer) => ({
@@ -900,9 +909,34 @@ export const CreateEvent: React.FC = () => {
       };
       return ticket;
     });
-  }, [requireApproval, ticketMode, tickets]);
+  }, [ticketMode, tickets]);
 
   const fieldStyle = { backgroundColor: ui.fieldBg, borderColor: ui.borderColor, color: ui.text };
+
+  const renderRegistrationFields = (index: number) => {
+    const problem = errors.tickets?.[index]?.checkoutQuestions?.message;
+    return (
+      <>
+        <TicketRegistrationFields
+          ui={ui}
+          idPrefix={`create-tier-${index}`}
+          values={{
+            requiresApproval: Boolean(tickets[index]?.requiresApproval),
+            checkoutQuestions: tickets[index]?.checkoutQuestions || [],
+          }}
+          onChange={(patch) => {
+            if (patch.requiresApproval !== undefined) {
+              setValue(`tickets.${index}.requiresApproval`, patch.requiresApproval, { shouldDirty: true });
+            }
+            if (patch.checkoutQuestions !== undefined) {
+              setValue(`tickets.${index}.checkoutQuestions`, patch.checkoutQuestions, { shouldDirty: true });
+            }
+          }}
+        />
+        {problem ? <p className="mt-1 text-xs text-rose-600">{problem}</p> : null}
+      </>
+    );
+  };
 
   return (
     <div
@@ -1406,6 +1440,7 @@ export const CreateEvent: React.FC = () => {
                         />
                       </div>
                     )}
+                    {renderRegistrationFields(0)}
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1479,66 +1514,92 @@ export const CreateEvent: React.FC = () => {
                             )}
                           </div>
                         </div>
-                        <TicketEarlyBirdFields
-                          idPrefix={`create-tier-${index}`}
-                          ui={ui}
-                          standardPrice={Number(tickets[index]?.price) || 0}
-                          totalQuantity={Number(tickets[index]?.quantity) || 1}
-                          values={{
-                            earlyBirdEnabled: Boolean(tickets[index]?.earlyBirdEnabled),
-                            earlyBirdPrice: Number(tickets[index]?.earlyBirdPrice) || 0,
-                            earlyBirdEndAt: tickets[index]?.earlyBirdEndAt || '',
-                            earlyBirdLimit: Number(tickets[index]?.earlyBirdLimit) || 25,
-                          }}
-                          onChange={(patch) => {
-                            if (patch.earlyBirdEnabled !== undefined) {
-                              setValue(`tickets.${index}.earlyBirdEnabled`, patch.earlyBirdEnabled, { shouldDirty: true });
-                            }
-                            if (patch.earlyBirdPrice !== undefined) {
-                              setValue(`tickets.${index}.earlyBirdPrice`, patch.earlyBirdPrice, { shouldDirty: true });
-                            }
-                            if (patch.earlyBirdEndAt !== undefined) {
-                              setValue(`tickets.${index}.earlyBirdEndAt`, patch.earlyBirdEndAt, { shouldDirty: true });
-                            }
-                            if (patch.earlyBirdLimit !== undefined) {
-                              setValue(`tickets.${index}.earlyBirdLimit`, patch.earlyBirdLimit, { shouldDirty: true });
-                            }
-                          }}
-                        />
-                        <TicketBulkOffersFields
-                          ui={ui}
-                          standardPrice={Number(tickets[index]?.price) || 0}
-                          offers={(tickets[index]?.bulkOffers || []).map((offer) => ({
-                            qty: Number(offer?.qty) || 0,
-                            price: Number(offer?.price) || 0,
-                          }))}
-                          onChange={(next) => {
-                            setValue(`tickets.${index}.bulkOffers`, next, { shouldDirty: true });
-                          }}
-                        />
+                        {(Number(tickets[index]?.price) || 0) <= 0 ? (
+                          renderRegistrationFields(index)
+                        ) : (
+                          <>
+                            <TicketEarlyBirdFields
+                              idPrefix={`create-tier-${index}`}
+                              ui={ui}
+                              standardPrice={Number(tickets[index]?.price) || 0}
+                              totalQuantity={Number(tickets[index]?.quantity) || 1}
+                              values={{
+                                earlyBirdEnabled: Boolean(tickets[index]?.earlyBirdEnabled),
+                                earlyBirdPrice: Number(tickets[index]?.earlyBirdPrice) || 0,
+                                earlyBirdEndAt: tickets[index]?.earlyBirdEndAt || '',
+                                earlyBirdLimit: Number(tickets[index]?.earlyBirdLimit) || 25,
+                              }}
+                              onChange={(patch) => {
+                                if (patch.earlyBirdEnabled !== undefined) {
+                                  setValue(`tickets.${index}.earlyBirdEnabled`, patch.earlyBirdEnabled, { shouldDirty: true });
+                                }
+                                if (patch.earlyBirdPrice !== undefined) {
+                                  setValue(`tickets.${index}.earlyBirdPrice`, patch.earlyBirdPrice, { shouldDirty: true });
+                                }
+                                if (patch.earlyBirdEndAt !== undefined) {
+                                  setValue(`tickets.${index}.earlyBirdEndAt`, patch.earlyBirdEndAt, { shouldDirty: true });
+                                }
+                                if (patch.earlyBirdLimit !== undefined) {
+                                  setValue(`tickets.${index}.earlyBirdLimit`, patch.earlyBirdLimit, { shouldDirty: true });
+                                }
+                              }}
+                            />
+                            <TicketBulkOffersFields
+                              ui={ui}
+                              standardPrice={Number(tickets[index]?.price) || 0}
+                              offers={(tickets[index]?.bulkOffers || []).map((offer) => ({
+                                qty: Number(offer?.qty) || 0,
+                                price: Number(offer?.price) || 0,
+                              }))}
+                              onChange={(next) => {
+                                setValue(`tickets.${index}.bulkOffers`, next, { shouldDirty: true });
+                              }}
+                            />
+                          </>
+                        )}
                       </div>
                     ))}
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        append({
-                          name: `Tier ${fields.length + 1}`,
-                          price: 2500,
-                          quantity: 50,
-                          earlyBirdEnabled: false,
-                          earlyBirdPrice: 0,
-                          earlyBirdEndAt: '',
-                          earlyBirdLimit: 25,
-                          bulkOffers: [],
-                        })
-                      }
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm font-semibold transition hover:opacity-90"
-                      style={{ ...cardMutedStyle, color: ui.text }}
-                    >
-                      <Plus className="h-4 w-4" />
-                      Add ticket tier
-                    </button>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          append({
+                            name: `Tier ${fields.length + 1}`,
+                            price: 2500,
+                            quantity: 50,
+                            earlyBirdEnabled: false,
+                            earlyBirdPrice: 0,
+                            earlyBirdEndAt: '',
+                            earlyBirdLimit: 25,
+                            bulkOffers: [],
+                          })
+                        }
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm font-semibold transition hover:opacity-90"
+                        style={{ ...cardMutedStyle, color: ui.text }}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add paid tier
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          append({
+                            name: 'Free ticket',
+                            price: 0,
+                            quantity: 50,
+                            bulkOffers: [],
+                            requiresApproval: false,
+                            checkoutQuestions: [],
+                          })
+                        }
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm font-semibold transition hover:opacity-90"
+                        style={{ ...cardMutedStyle, color: ui.text }}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add free tier
+                      </button>
+                    </div>
 
                     <p className="text-xs" style={{ color: ui.textSubtle }}>
                       Total capacity across tiers:{' '}
@@ -1553,31 +1614,6 @@ export const CreateEvent: React.FC = () => {
                 {errors.tickets?.message && (
                   <p className="mt-2 text-xs text-rose-600">{errors.tickets.message}</p>
                 )}
-              </div>
-
-              {/* Require approval */}
-              <div
-                className="mb-6 flex items-center justify-between rounded-2xl border px-4 py-3.5 transition-[background,border-color] duration-700"
-                style={cardStyle}
-              >
-                <div className="flex items-center gap-3">
-                  <Users className="h-4 w-4" style={{ color: ui.textSubtle }} />
-                  <div>
-                    <p className="text-sm font-medium" style={{ color: ui.text }}>
-                      Require Approval
-                    </p>
-                    <p className="text-xs" style={{ color: ui.textSubtle }}>
-                      Manually approve registrations
-                    </p>
-                  </div>
-                </div>
-                <Toggle
-                  checked={requireApproval}
-                  onChange={(v) => setValue('requireApproval', v)}
-                  label="Require approval"
-                  accent={ui.accent}
-                  offColor={ui.isDark ? 'rgba(255,255,255,0.25)' : '#d1d5db'}
-                />
               </div>
 
               {/* Advanced */}

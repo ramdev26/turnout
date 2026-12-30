@@ -304,7 +304,8 @@ describe.skipIf(!hasPhp)('free ticket registrations', () => {
       expect((await as(null, 'GET', list)).status).toBe(401);
       expect((await as('buyer', 'GET', list)).status).toBe(403);
       expect((await as('stranger', 'GET', list)).status).toBe(403);
-      expect((await as('viewer', 'GET', list)).status).toBe(200);
+      expect(await as('viewer', 'GET', list)).toMatchObject({ status: 200, body: { canDecide: false } });
+      expect((await as('editor', 'GET', list)).body.canDecide).toBe(true);
       for (const action of ['approve', 'reject']) {
         const url = `/orders/${r.orderId}/${action}-registration`;
         expect((await as(null, 'POST', url)).status).toBe(401);
