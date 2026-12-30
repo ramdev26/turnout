@@ -71,6 +71,13 @@ export function eventImageSizeHint(templateId?: string | null): EventImageLayout
     };
   }
 
+  if (id === 'template-14') {
+    return {
+      label: 'Literary Evening · 808×1230 book cover',
+      detail: 'Portrait cover shown in the hero. Leave the default image to use the built-in book panel. GIF supported · max 50MB.',
+    };
+  }
+
   // Minimal / other
   if (id === 'template-5' || id === 'template-3') {
     return {
