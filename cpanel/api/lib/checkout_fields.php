@@ -1,11 +1,11 @@
 <?php
 
 /**
- * @return 'text'|'textarea'|'number'|'select'|'radio'|'yesno'
+ * @return 'text'|'textarea'|'number'|'select'|'radio'|'yesno'|'file'
  */
 function normalize_checkout_field_type(mixed $raw): string {
   $type = strtolower(trim((string)$raw));
-  if (in_array($type, ['text', 'textarea', 'number', 'select', 'radio', 'yesno'], true)) {
+  if (in_array($type, ['text', 'textarea', 'number', 'select', 'radio', 'yesno', 'file'], true)) {
     return $type;
   }
   return 'text';
@@ -118,7 +118,12 @@ function ensure_attendees_custom_fields_column(PDO $pdo): void {
   $checked = true;
 }
 
-/** @param list<array{id:string,label:string,key:string,required:bool,type?:string,options?:list<array{id:string,label:string,value:string}>}> $checkoutFields */
+/**
+ * Only checks that a required file was answered. require_issued_checkout_files() checks the answer itself when the
+ * order is placed, so changing a field to "file" later cannot block an order that was already paid for.
+ *
+ * @param list<array{id:string,label:string,key:string,required:bool,type?:string,options?:list<array{id:string,label:string,value:string}>}> $checkoutFields
+ */
 function validate_attendee_custom_fields(array $checkoutFields, mixed $customFields): void {
   if (count($checkoutFields) < 1) return;
   if (!is_array($customFields)) {

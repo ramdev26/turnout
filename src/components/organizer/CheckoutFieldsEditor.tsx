@@ -57,6 +57,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
             next.placeholder = undefined;
           } else {
             next.options = undefined;
+            if (!supportsPlaceholder(patch.type)) next.placeholder = undefined;
           }
         }
         return next;
@@ -107,7 +108,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
         <p className="text-sm" style={{ color: ui.textMuted }}>
           {forTicket
             ? 'No questions yet. Add the questions people must answer to register for this ticket.'
-            : 'No extra questions yet. Add short text, numbers, dropdowns, radio buttons, yes/no, or long text — each ticket holder will answer them at checkout.'}
+            : 'No extra questions yet. Add short text, numbers, dropdowns, radio buttons, yes/no, long text, or file uploads — each ticket holder will answer them at checkout.'}
         </p>
       ) : null}
 
