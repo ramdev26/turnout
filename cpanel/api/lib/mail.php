@@ -3,7 +3,7 @@
 require_once __DIR__ . '/local_time.php';
 
 /** Bump when transaction email HTML changes — also exposed on /api/health. */
-const MAIL_LAYOUT_VERSION = 'transaction-pass-wording-v1-20261230';
+const MAIL_LAYOUT_VERSION = 'transaction-pass-wording-v2-20261230';
 
 function mail_layout_version(): string {
   return MAIL_LAYOUT_VERSION;
@@ -828,6 +828,7 @@ function mail_literary_theme(): array {
     'bothRooms' => false,
     'fixed' => true,
     'saysPass' => true,
+    'hidesOrganizer' => true,
     'label' => '#b81e23',
     'frame' => '#80898f',
     'card' => '#fffdf9',
@@ -863,6 +864,17 @@ function mail_ticket_wording(array $theme, string $copy): string {
     ['PASSES', 'Passes', 'passes', 'PASS', 'Pass', 'pass'],
     $copy
   );
+}
+
+/**
+ * The " with <organizer>" part of a sentence about an event. Themes with `hidesOrganizer` leave it out.
+ *
+ * @param array<string,mixed> $theme
+ * @param string $organizerLabel HTML the caller has already escaped.
+ */
+function mail_organizer_phrase(array $theme, string $preposition, string $organizerLabel): string {
+  if (!empty($theme['hidesOrganizer'])) return '';
+  return ' ' . $preposition . ' <strong style="color:#111827;">' . $organizerLabel . '</strong>';
 }
 
 /** Email colours for a whole order: gold for pure Both Rooms orders, otherwise the event's own. */
@@ -1483,10 +1495,10 @@ function send_buyer_order_confirmation_email(
   }
 
   $intro = $approved
-    ? 'Your registration for <strong style="color:#111827;">' . $eventTitle . '</strong> was approved by ' .
-      '<strong style="color:#111827;">' . $organizerLabel . '</strong>. '
-    : 'Your seat booking for <strong style="color:#111827;">' . $eventTitle . '</strong> with ' .
-      '<strong style="color:#111827;">' . $organizerLabel . '</strong> is confirmed. ';
+    ? 'Your registration for <strong style="color:#111827;">' . $eventTitle . '</strong> was approved' .
+      mail_organizer_phrase($theme, 'by', $organizerLabel) . '. '
+    : 'Your seat booking for <strong style="color:#111827;">' . $eventTitle . '</strong>' .
+      mail_organizer_phrase($theme, 'with', $organizerLabel) . ' is confirmed. ';
 
   $inner =
     $bannerHtml .
@@ -1592,8 +1604,8 @@ function send_attendee_ticket_email(
     mail_ticket_wording($theme, $passCount > 1 ? 'Your tickets are ready' : 'Your ticket is ready') . '</h1>' .
     '<p style="margin:0 auto 8px;max-width:460px;font-size:15px;line-height:1.6;color:#4b5563;">Hi ' . $greeting .
     ', you have ' . mail_ticket_wording($theme, $passCount > 1 ? '<strong>' . $passCount . ' tickets</strong>' : 'a ticket') .
-    ' for <strong style="color:#111827;">' . $eventTitle . '</strong> from ' .
-    '<strong style="color:#111827;">' . $organizerLabel . '</strong>.</p>' .
+    ' for <strong style="color:#111827;">' . $eventTitle . '</strong>' .
+    mail_organizer_phrase($theme, 'from', $organizerLabel) . '.</p>' .
     mail_cta_button($ticketUrl, $ticketLabel, $ctaBg, $ctaFg) .
     '</div>' .
     mail_event_note_html($order) .
