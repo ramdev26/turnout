@@ -123,42 +123,16 @@ function lowestPrice(tickets: EventTicket[]): number | null {
   return Math.min(...tickets.map((ticket) => ticketEffectivePrice(ticket)));
 }
 
-function BookCover({ bannerUrl, title }: { bannerUrl?: string; title: string }) {
-  if (!usesDefaultCover(bannerUrl)) {
-    return (
-      <div className="literary-cover literary-cover--photo">
-        <img src={bannerUrl} alt={title} />
-      </div>
-    );
-  }
+const DEFAULT_COVER_SRC = '/literary/mother-mary-comes-to-me.png';
 
+function BookCover({ bannerUrl, title }: { bannerUrl?: string; title: string }) {
+  const custom = !usesDefaultCover(bannerUrl);
   return (
-    <div className="literary-cover" aria-label="Mother Mary Comes To Me">
-      <p className="literary-cover__kicker">A Sunday Times top ten bestseller</p>
-      <p className="literary-cover__title">
-        Mother Mary
-        <br />
-        Comes To Me
-      </p>
-      <div className="literary-cover__portrait" aria-hidden="true">
-        <span className="literary-cover__hair" />
-        <span className="literary-cover__face" />
-      </div>
-      <p className="literary-cover__author">Arundhati Roy</p>
-      <ul className="literary-cover__quotes">
-        <li>
-          <strong>Remarkable</strong>
-          <span>Guardian</span>
-        </li>
-        <li>
-          <strong>Sparkling</strong>
-          <span>Economist</span>
-        </li>
-        <li>
-          <strong>Sensational</strong>
-          <span>Financial Times</span>
-        </li>
-      </ul>
+    <div className="literary-cover literary-cover--photo">
+      <img
+        src={custom ? bannerUrl : DEFAULT_COVER_SRC}
+        alt={custom ? title : 'Mother Mary Comes To Me by Arundhati Roy'}
+      />
     </div>
   );
 }
