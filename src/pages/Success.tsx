@@ -776,7 +776,7 @@ export const Success: React.FC = () => {
             {bannerUrl ? <img className="confirm-banner" src={bannerUrl} alt="" /> : null}
             <div className="confirm-card-body">
               <h2 className="confirm-event-name">{event.title}</h2>
-              {organizerName ? <p className="confirm-organizer">Presented by {organizerName}</p> : null}
+              {organizerName && !isLiterary ? <p className="confirm-organizer">Presented by {organizerName}</p> : null}
 
               <div className="confirm-meta">
                 <div className="confirm-meta-row">
