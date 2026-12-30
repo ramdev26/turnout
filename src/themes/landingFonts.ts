@@ -332,6 +332,8 @@ export function buildGoogleFamilyParam(
 export type LoadLandingFontOptions = {
   /** Include italic styles for faces that support them. */
   italic?: boolean;
+  /** Include the body face's italic even when the pairing doesn't offer it to organizers. */
+  bodyItalic?: boolean;
   /** Extra weights to request (merged with definition weights). */
   weights?: number[];
 };
@@ -352,7 +354,7 @@ function familyQueryForDefinition(font: LandingFontDefinition, opts?: LoadLandin
   if (font.bodyGoogle && font.bodyGoogle !== font.displayGoogle) {
     parts.push(
       buildGoogleFamilyParam(font.bodyGoogle, bodyWeights, {
-        italic: needItalic && (font.bodyItalic ?? false),
+        italic: !!opts?.bodyItalic || (needItalic && (font.bodyItalic ?? false)),
       })
     );
   }
@@ -390,7 +392,7 @@ export function loadLandingFont(
   loadedFonts.add(cacheKey);
 
   const href = `https://fonts.googleapis.com/css2?${query}&display=swap`;
-  const marker = `${font.key}:${opts?.italic ? 'i' : 'r'}:${(opts?.weights ?? []).join(',')}`;
+  const marker = `${font.key}:${opts?.italic ? 'i' : 'r'}${opts?.bodyItalic ? 'b' : ''}:${(opts?.weights ?? []).join(',')}`;
   if (document.querySelector(`link[data-landing-font="${marker}"]`)) return;
 
   const link = document.createElement('link');

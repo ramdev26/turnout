@@ -6,13 +6,13 @@ import type { LandingTemplateProps } from '../src/templates/templates';
 
 const ADDRESS = 'Colombo, Western Province 00200 Sri Lanka';
 
-function render({ location = 'Town Hall', quantity = 600, sold = 0, onSale = true, selected = 0 } = {}): string {
+function render({ location = 'Town Hall', quantity = 600, sold = 0, onSale = true, selected = 0, description = '' } = {}): string {
   const props = {
     event: {
       id: '1',
       slug: 'arundhati-roy-in-colombo',
       title: 'Arundhati Roy In Colombo',
-      description: '',
+      description,
       date: '2027-01-22T11:00:00.000Z',
       location,
       customization: { studentFormUrl: 'https://forms.gle/example' },
@@ -83,5 +83,37 @@ describe('LandingLiteraryPage wording', () => {
     expect(text).toContain('BOOK YOUR PASSES');
     expect(text).toContain('Student passes');
     expect(text).not.toMatch(/ticket/i);
+  });
+});
+
+describe('LandingLiteraryPage book titles', () => {
+  const AUTHOR =
+    'Arundhati Roy is the author of <em>The God of Small Things</em>, which won the Booker Prize in 1997, and <em>The Ministry of Utmost Happiness</em>, which was longlisted for the Booker Prize in 2017. Her non-fiction includes <em>My Seditious Heart</em>, <em>Azadi</em> and her memoir, <em>Mother Mary Comes to Me</em>. She lives in Delhi.';
+  const BUILT_IN_OPENING = 'Arundhati Roy on <em>Mother Mary Comes to Me</em>: a soaring account';
+  const SAVED_OPENING = 'Arundhati Roy in conversation with Manasi Subramaniam on <em>Mother Mary Comes to Me</em>: a soaring account';
+  const plain = (html: string) => html.replace(/<\/?em>/g, '');
+  const saved = `${plain(SAVED_OPENING)}.\n \n${plain(AUTHOR)} \n\nAzadi means freedom.`;
+  const prose = (description: string) => {
+    const html = render({ description });
+    return html.slice(html.indexOf('literary-prose'), html.indexOf('<aside'));
+  };
+
+  it.each([['built-in text', '', BUILT_IN_OPENING], ['saved description', saved, SAVED_OPENING]])(
+    'are italic in the opening and author paragraphs of the %s',
+    (_, description, opening) => {
+      const html = prose(description);
+      expect(html).toContain(`<p>${opening}`);
+      expect(html).toContain(`<p>${AUTHOR}</p>`);
+      expect(count(html, '<em>')).toBe(6);
+    }
+  );
+
+  it('stay upright in a paragraph that does not name the author', () => {
+    expect(prose(saved)).toContain('<p>Azadi means freedom.</p>');
+  });
+
+  it('stay plain in the calendar link', () => {
+    const href = /href="(https:\/\/calendar\.google\.com[^"]*)"/.exec(render({ description: saved }))![1];
+    expect(new URL(href.replace(/&amp;/g, '&')).searchParams.get('details')).toBe(saved);
   });
 });

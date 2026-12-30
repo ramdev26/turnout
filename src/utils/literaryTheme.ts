@@ -9,7 +9,7 @@ export function isLiteraryTemplate(templateId: string | null | undefined): boole
 
 /** The layout has fixed fonts, whatever font pairing the event has saved. */
 export function loadLiteraryFonts(): void {
-  loadLandingFont('playfair', { italic: true, weights: [400] });
+  loadLandingFont('playfair', { italic: true, bodyItalic: true, weights: [400] });
 }
 
 /** Payment return pages only get an order id, so checkout leaves a note of the theme for them. */

@@ -15,6 +15,11 @@ const DEFAULT_ABOUT = [
   DISCLAIMER,
 ].join('\n\n');
 
+/** Titles are only set in italics in paragraphs naming the author, because "Azadi" is also an ordinary word. */
+const AUTHOR = 'Arundhati Roy';
+const BOOK_TITLES =
+  /(The God of Small Things|The Ministry of Utmost Happiness|My Seditious Heart|Azadi|Mother Mary Comes to Me)/;
+
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -32,6 +37,12 @@ function aboutParagraphs(description: string): string[] {
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
+}
+
+function withItalicTitles(paragraph: string): React.ReactNode {
+  if (!paragraph.includes(AUTHOR)) return paragraph;
+  // split() with a capture group puts the matched titles at the odd positions.
+  return paragraph.split(BOOK_TITLES).map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part));
 }
 
 /** Buyers are never told how many passes exist, so an amount we can't fill is refused, not lowered to what is left. */
@@ -185,7 +196,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
             <p className="literary-eyebrow">About this event</p>
             <div className="literary-prose">
               {paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
+                <p key={paragraph}>{withItalicTitles(paragraph)}</p>
               ))}
             </div>
           </div>
