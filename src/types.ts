@@ -252,7 +252,7 @@ export type LandingDisplayMode = 'auto' | 'light' | 'dark';
 export type LandingStyle = 'glass' | 'minimal' | 'bold';
 
 /** Input control for an organizer-defined checkout question. */
-export type CheckoutFieldType = 'text' | 'textarea' | 'number' | 'select' | 'radio' | 'yesno';
+export type CheckoutFieldType = 'text' | 'textarea' | 'number' | 'select' | 'radio' | 'yesno' | 'file';
 
 export type CheckoutFieldOption = {
   id: string;
@@ -628,6 +628,9 @@ export type Session = {
   createdAt?: string;
 };
 
+/** A file a buyer attached to an answer, as organizers see it. */
+export type AttachedFile = { id: string; name: string; size: number; mimeType: string };
+
 export type Attendee = {
   id: string;
   eventId: string;
@@ -637,6 +640,8 @@ export type Attendee = {
   email: string;
   phone?: string | null;
   customFields?: Record<string, string>;
+  /** Files among the answers, by field key. */
+  customFiles?: Record<string, AttachedFile>;
   qrToken: string;
   checkedInAt?: string | null;
   createdAt: string;
@@ -677,7 +682,7 @@ export type Registration = {
     fullName: string;
     email: string;
     phone: string | null;
-    answers: { key: string; label: string; answer: string | null }[];
+    answers: { key: string; label: string; answer: string | null; file?: AttachedFile }[];
   }[];
   createdAt: string | null;
   decidedAt: string | null;

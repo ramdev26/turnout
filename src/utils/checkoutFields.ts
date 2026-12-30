@@ -1,4 +1,5 @@
 import type { CheckoutFieldDefinition, CheckoutFieldOption, CheckoutFieldType } from '../types';
+import { CHECKOUT_FILE_HINT, FILE_UPLOADING } from './checkoutFiles';
 
 export const CHECKOUT_FIELD_TYPES: { id: CheckoutFieldType; label: string; hint: string }[] = [
   { id: 'text', label: 'Short text', hint: 'Single-line answer' },
@@ -7,9 +8,10 @@ export const CHECKOUT_FIELD_TYPES: { id: CheckoutFieldType; label: string; hint:
   { id: 'select', label: 'Dropdown', hint: 'Pick one from a list' },
   { id: 'radio', label: 'Radio buttons', hint: 'Pick one option' },
   { id: 'yesno', label: 'Yes / No', hint: 'Answer yes or no' },
+  { id: 'file', label: 'File upload', hint: CHECKOUT_FILE_HINT },
 ];
 
-const ALLOWED_TYPES = new Set<CheckoutFieldType>(['text', 'textarea', 'number', 'select', 'radio', 'yesno']);
+const ALLOWED_TYPES = new Set<CheckoutFieldType>(CHECKOUT_FIELD_TYPES.map((type) => type.id));
 
 export const YES_NO_OPTIONS: CheckoutFieldOption[] = [
   { id: 'yes', label: 'Yes', value: 'yes' },
@@ -103,6 +105,7 @@ export function validateCustomFieldValues(
         : `${field.label} is required.`;
     }
     if (!val) continue;
+    if (type === 'file' && val === FILE_UPLOADING) return `Wait for the “${field.label}” file to finish uploading.`;
 
     const maxLen = type === 'textarea' ? 2000 : 200;
     if (val.length > maxLen) {

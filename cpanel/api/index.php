@@ -18,6 +18,7 @@ require __DIR__ . '/lib/organizer_payment.php';
 require __DIR__ . '/lib/organizer_paid_event.php';
 require __DIR__ . '/lib/bank_transfer.php';
 require __DIR__ . '/lib/registrations.php';
+require __DIR__ . '/lib/checkout_files.php';
 require __DIR__ . '/lib/user_migrations.php';
 require __DIR__ . '/lib/email_verification.php';
 require __DIR__ . '/lib/google_auth.php';
@@ -2920,6 +2921,7 @@ if ($path === '/payhere/initiate' && $method === 'POST') {
   reject_approval_ticket_payment($ticketRules, $normalized['items']);
   validate_attendees_for_order($normalized['items'], $attendees, $checkoutFields);
   $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
+  $fileRefs = require_issued_checkout_files($pdo, $eventId, $attendees, $checkoutFields, $ticketRules);
   enforce_purchase_limits($pdo, $ev, $normalized['items'], $buyerEmail, $buyerPhone, $attendees);
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
@@ -2956,6 +2958,7 @@ if ($path === '/payhere/initiate' && $method === 'POST') {
     $orderId = (int)$pdo->lastInsertId();
     mark_order_policy_acceptance($pdo, $orderId);
     set_order_payment_method($pdo, $orderId, 'payhere');
+    attach_checkout_files($pdo, $orderId, $fileRefs);
     attach_coupon_to_order($pdo, $orderId, $couponRow, $discountCents);
     attach_extra_fee_to_order($pdo, $orderId, $extraFeeCents, $extraFeeLabel);
     if ($couponRow) {
@@ -5264,13 +5267,14 @@ if ($path === '/orders' && $method === 'POST') {
     if (!is_array($attendees)) json_response(400, ['error' => 'invalid_attendees']);
     validate_attendees_for_order($normalizedItems, $attendees, $checkoutFields);
     $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
+    $fileRefs = require_issued_checkout_files($pdo, $eventId, $attendees, $checkoutFields, $ticketRules);
     enforce_purchase_limits($pdo, $ev, $normalizedItems, $buyerEmail, $buyerPhone, $attendees);
     $orderId = create_registration_request($pdo, $eventId, $approvalTicket, $normalizedItems, $attendees, $checkoutFields, [
       'userId' => current_user_id(),
       'name' => $buyerName,
       'phone' => $buyerPhone,
       'email' => $buyerEmail,
-    ], $body);
+    ], $body, $fileRefs);
     json_response(201, [
       'orderId' => (string)$orderId,
       'accessToken' => issue_order_access_token($orderId),
@@ -5295,6 +5299,7 @@ if ($path === '/orders' && $method === 'POST') {
   if (!is_array($attendees) || count($attendees) < 1) json_response(400, ['error' => 'invalid_attendees']);
   validate_attendees_for_order($normalizedItems, $attendees, $checkoutFields);
   $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
+  $fileRefs = require_issued_checkout_files($pdo, $eventId, $attendees, $checkoutFields, $ticketRules);
   enforce_purchase_limits($pdo, $ev, $normalizedItems, $buyerEmail, $buyerPhone, $attendees);
 
   $buyerId = current_user_id();
@@ -5314,6 +5319,7 @@ if ($path === '/orders' && $method === 'POST') {
     $orderId = (int)$pdo->lastInsertId();
     mark_order_policy_acceptance($pdo, $orderId);
     set_order_payment_method($pdo, $orderId, 'free');
+    attach_checkout_files($pdo, $orderId, $fileRefs);
     attach_coupon_to_order($pdo, $orderId, $couponRow, $discountCents);
     attach_extra_fee_to_order($pdo, $orderId, $extraFeeCents, $extraFeeLabel);
     if ($couponRow) {
@@ -5403,6 +5409,7 @@ if ($path === '/orders/bank-transfer' && $method === 'POST') {
   reject_approval_ticket_payment($ticketRules, $normalized['items']);
   validate_attendees_for_order($normalized['items'], $attendees, $checkoutFields);
   $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
+  $fileRefs = require_issued_checkout_files($pdo, $eventId, $attendees, $checkoutFields, $ticketRules);
   enforce_purchase_limits($pdo, $ev, $normalized['items'], $buyerEmail, $buyerPhone, $attendees);
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
@@ -5439,6 +5446,7 @@ if ($path === '/orders/bank-transfer' && $method === 'POST') {
     $orderId = (int)$pdo->lastInsertId();
     mark_order_policy_acceptance($pdo, $orderId);
     set_order_payment_method($pdo, $orderId, 'bank_transfer');
+    attach_checkout_files($pdo, $orderId, $fileRefs);
     attach_coupon_to_order($pdo, $orderId, $couponRow, $discountCents);
     attach_extra_fee_to_order($pdo, $orderId, $extraFeeCents, $extraFeeLabel);
     if ($couponRow) {
@@ -5647,6 +5655,17 @@ if (preg_match('#^/orders/(\\d+)/reject-bank-transfer$#', $path, $m) && $method 
   json_response(200, ['ok' => true, 'orderId' => (string)$orderId, 'status' => 'failed']);
 }
 
+// ---- Files attached to checkout questions ----
+if (preg_match('#^/events/(\\d+)/checkout-files$#', $path, $m) && $method === 'POST') {
+  handle_checkout_file_upload(db(), (int)$m[1]);
+}
+if (preg_match('#^/events/(\\d+)/checkout-files/remove$#', $path, $m) && $method === 'POST') {
+  handle_checkout_file_remove(db(), (int)$m[1], read_json_body());
+}
+if (preg_match('#^/events/(\\d+)/checkout-files/(\\d+)$#', $path, $m) && $method === 'GET') {
+  handle_checkout_file_download(db(), (int)$m[1], (int)$m[2]);
+}
+
 // ---- Free ticket registrations that need approval ----
 if (preg_match('#^/events/(\\d+)/registrations$#', $path, $m) && $method === 'GET') {
   $eventId = (int)$m[1];
@@ -5675,9 +5694,10 @@ if (preg_match('#^/orders/(\\d+)/(approve|reject)-registration$#', $path, $m) &&
   $result = $m[2] === 'approve'
     ? approve_registration($pdo, $orderId, $uid)
     : reject_registration($pdo, $orderId, $uid);
+  $registration = load_registration($pdo, $orderId);
   json_response(200, $result + [
     'ok' => true,
-    'registration' => registration_api_shape(load_registration($pdo, $orderId)),
+    'registration' => registration_api_shape($registration, registration_files($pdo, [$registration])),
   ]);
 }
 
@@ -5874,7 +5894,7 @@ if (preg_match('#^/orders/(\\d+)$#', $path, $m) && $method === 'GET') {
       'checkedInAt' => $a['checked_in_at'] ? gmdate('c', strtotime($a['checked_in_at'])) : null,
     ];
     $custom = decode_attendee_custom_fields($a['custom_fields_json'] ?? null);
-    if ($custom !== null) $rowShape['customFields'] = $custom;
+    if ($custom !== null) $rowShape['customFields'] = without_file_answers($custom);
     $att[] = $rowShape;
   }
 
@@ -5898,7 +5918,7 @@ if (preg_match('#^/orders/(\\d+)$#', $path, $m) && $method === 'GET') {
         'checkedInAt' => $a['checked_in_at'] ? gmdate('c', strtotime($a['checked_in_at'])) : null,
       ];
       $customRetry = decode_attendee_custom_fields($a['custom_fields_json'] ?? null);
-      if ($customRetry !== null) $retryShape['customFields'] = $customRetry;
+      if ($customRetry !== null) $retryShape['customFields'] = without_file_answers($customRetry);
       $att[] = $retryShape;
     }
   }
@@ -6636,7 +6656,7 @@ if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'GET') 
     // Never block attendee listing on reminder failures.
   }
 
-  json_response(200, ['attendees' => $attendees, 'stats' => fetch_attendee_stats($pdo, $eventId)]);
+  json_response(200, ['attendees' => describe_attendee_files($pdo, $eventId, $attendees), 'stats' => fetch_attendee_stats($pdo, $eventId)]);
 }
 
 if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'POST') {
@@ -6723,6 +6743,7 @@ if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'POST')
   ]];
   validate_attendees_for_order($normalizedItems, $attendees, $checkoutFields);
   $attendees = validate_ticket_answers([], $attendees, $checkoutFields);
+  $fileRefs = require_issued_checkout_files($pdo, $eventId, $attendees, $checkoutFields);
 
   $pdo->beginTransaction();
   try {
@@ -6743,6 +6764,7 @@ if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'POST')
     $orderId = (int)$pdo->lastInsertId();
     mark_order_policy_acceptance($pdo, $orderId);
     set_order_payment_method($pdo, $orderId, $orderPaymentMethod);
+    attach_checkout_files($pdo, $orderId, $fileRefs);
     upsert_transaction($pdo, $eventId, $uid, $orderId, $totalCents, 'paid', $txnReference);
     increment_ticket_sold_counts($pdo, $normalizedItems);
 
@@ -6800,7 +6822,7 @@ if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'POST')
   json_response(201, [
     'ok' => true,
     'orderId' => (string)$orderId,
-    'attendee' => attendee_api_shape($attRow, $eventId),
+    'attendee' => describe_attendee_files($pdo, $eventId, [attendee_api_shape($attRow, $eventId)])[0],
     'stats' => fetch_attendee_stats($pdo, $eventId),
     'emailSent' => $sendEmail,
     'payment' => [
@@ -6837,7 +6859,7 @@ if (preg_match('#^/events/(\\d+)/invitees$#', $path, $m) && $method === 'GET') {
     $shape['orderId'] = (string)$row['order_id'];
     $invitees[] = $shape;
   }
-  json_response(200, ['invitees' => $invitees]);
+  json_response(200, ['invitees' => describe_attendee_files($pdo, $eventId, $invitees)]);
 }
 
 if (preg_match('#^/events/(\\d+)/invitees/bulk$#', $path, $m) && $method === 'POST') {
@@ -7349,8 +7371,13 @@ if (preg_match('#^/events/(\\d+)/attendees\\.csv$#', $path, $m) && $method === '
      ORDER BY a.created_at DESC'
   );
   $stmt2->execute([$eventId]);
-  while ($a = $stmt2->fetch()) {
-    $custom = decode_attendee_custom_fields($a['custom_fields_json'] ?? null) ?? [];
+  $rows = $stmt2->fetchAll();
+  $answers = describe_attendee_files($pdo, $eventId, array_map(
+    static fn ($a) => ['customFields' => decode_attendee_custom_fields($a['custom_fields_json'] ?? null) ?? []],
+    $rows
+  ));
+  foreach ($rows as $i => $a) {
+    $custom = $answers[$i]['customFields'];
     $row = [
       (string)$a['id'],
       $a['ticket_name'],
@@ -8024,7 +8051,7 @@ if (preg_match('#^/admin/events/(\\d+)/attendees$#', $path, $m) && $method === '
     $attendees[] = attendee_api_shape($a, $eventId);
   }
 
-  json_response(200, ['attendees' => $attendees, 'stats' => fetch_attendee_stats($pdo, $eventId)]);
+  json_response(200, ['attendees' => describe_attendee_files($pdo, $eventId, $attendees), 'stats' => fetch_attendee_stats($pdo, $eventId)]);
 }
 
 if ($path === '/admin/transactions' && $method === 'GET') {

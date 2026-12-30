@@ -8,6 +8,7 @@ import {
   formatCustomFieldDisplayValue,
   humanizeCustomFieldKey,
 } from '../../utils/checkoutFields';
+import { AttachedFileButton } from './AttachedFileButton';
 
 type Props = {
   attendee: Attendee;
@@ -229,9 +230,11 @@ export function AttendeeDetailDrawer({
               </p>
             ) : (
               <dl className="mt-3 space-y-2.5">
-                {customEntries.map((entry) => (
-                  <DetailRow key={entry.key} label={entry.label} value={entry.value} ui={ui} />
-                ))}
+                {customEntries.map((entry) => {
+                  const file = attendee.customFiles?.[entry.key];
+                  const value = file ? <AttachedFileButton eventId={attendee.eventId} file={file} ui={ui} /> : entry.value;
+                  return <DetailRow key={entry.key} label={entry.label} value={value} ui={ui} />;
+                })}
               </dl>
             )}
           </section>

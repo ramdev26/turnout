@@ -6,6 +6,7 @@ import type { Attendee, CheckoutFieldDefinition, Ticket } from '../../types';
 import type { CreateThemeUI } from '../../themes/eventThemes';
 import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor, fieldClassFor, fieldStyleFor } from '../../themes/flowUi';
 import { FlowAlert, FlowInput, FlowLabel } from '../flow/FlowPrimitives';
+import { CheckoutFileInput } from '../ui/CheckoutFileInput';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
 import { formatApiError } from '../../utils/apiError';
 import { validateCustomFieldValues, resolveCheckoutFieldType, YES_NO_OPTIONS } from '../../utils/checkoutFields';
@@ -395,6 +396,27 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
                       {field.required ? ' *' : ''}
                     </span>
                   );
+
+                  if (type === 'file') {
+                    return (
+                      <CheckoutFileInput
+                        key={field.id}
+                        eventId={eventId}
+                        field={field}
+                        value={value}
+                        onChange={(next) => setCustomValue(field.key, next)}
+                        colors={{
+                          text: ui.text,
+                          muted: ui.textMuted,
+                          border: ui.borderColor,
+                          background: ui.fieldBg,
+                          accent: ui.accent,
+                          danger: ui.isDark ? '#fecdd3' : '#be123c',
+                        }}
+                        labelClassName="text-xs font-semibold"
+                      />
+                    );
+                  }
 
                   if (type === 'textarea') {
                     return (

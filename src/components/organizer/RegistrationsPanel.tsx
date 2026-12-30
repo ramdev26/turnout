@@ -7,6 +7,7 @@ import { formatEventWhen } from '../../utils/eventTime';
 import type { CreateThemeUI } from '../../themes/eventThemes';
 import { accentButtonStyleFor, cardMutedStyleFor } from '../../themes/flowUi';
 import { FlowAlert } from '../flow/FlowPrimitives';
+import { AttachedFileButton } from './AttachedFileButton';
 
 type ListResponse = {
   registrations: Registration[];
@@ -253,7 +254,11 @@ const RegistrationCard: React.FC<{
                     {answer.label}
                   </dt>
                   <dd className="mt-0.5 whitespace-pre-line break-words text-sm font-medium" style={{ color: ui.text }}>
-                    {answer.answer ?? 'Not answered'}
+                    {answer.file ? (
+                      <AttachedFileButton eventId={registration.eventId} file={answer.file} ui={ui} />
+                    ) : (
+                      answer.answer ?? 'Not answered'
+                    )}
                   </dd>
                 </div>
               ))}
