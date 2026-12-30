@@ -11,6 +11,7 @@ import { formatApiError } from '../utils/apiError';
 import { formatLKRWhole } from '../utils/money';
 import { trackOrganizerPurchase } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
+import { isLiteraryOrder, isLiteraryTemplate, loadLiteraryFonts } from '../utils/literaryTheme';
 import '../styles/order-confirmation.css';
 
 type TicketPdfTemplate = 'classic' | 'midnight' | 'sunset';
@@ -110,7 +111,8 @@ const resolvePassHeading = (event: Event | null, ticketName?: string | null) => 
 };
 
 const resolvePassTheme = (event: Event | null, ticketName?: string | null) => {
-  if (isBothRoomsLabel(ticketName)) {
+  // Literary Evening has no gold, so its combo passes keep the event's own colours.
+  if (isBothRoomsLabel(ticketName) && !isLiteraryTemplate(event?.templateId)) {
     return withPassPageVars(BOTH_ROOMS_THEME, true);
   }
 
@@ -336,6 +338,14 @@ export const Success: React.FC = () => {
     [event, orderPassMix.exclusivelyBoth]
   );
 
+  const isLiterary = event ? isLiteraryTemplate(event.templateId) : isLiteraryOrder(orderId);
+  const pageClass = isLiterary ? 'confirm-page confirm-page--literary' : 'confirm-page';
+  const pageVars = isLiterary ? undefined : passTheme.pageVars;
+
+  useEffect(() => {
+    if (isLiterary) loadLiteraryFonts();
+  }, [isLiterary]);
+
   const downloadAttendeeTicket = (attendee: {
     id: string;
     fullName: string;
@@ -470,7 +480,7 @@ export const Success: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="confirm-page confirm-loading">
+      <div className={`${pageClass} confirm-loading`}>
         <div>
           <div className="confirm-spinner" style={{ margin: '0 auto' }} />
           <p className="confirm-sub" style={{ marginTop: '1rem' }}>
@@ -483,7 +493,7 @@ export const Success: React.FC = () => {
 
   if (!order || !event) {
     return (
-      <div className="confirm-page confirm-empty">
+      <div className={`${pageClass} confirm-empty`}>
         <div style={{ maxWidth: 360 }}>
           <h1 className="confirm-title">Link unavailable</h1>
           <p className="confirm-sub">{loadError || 'We could not find your order details.'}</p>
@@ -512,7 +522,7 @@ export const Success: React.FC = () => {
       : null;
 
     return (
-      <div className="confirm-page" style={passTheme.pageVars}>
+      <div className={pageClass} style={pageVars}>
         <div className="confirm-shell">
           <div className="confirm-hero">
             <span className="confirm-badge">
@@ -604,7 +614,7 @@ export const Success: React.FC = () => {
 
   if (order.status === 'pending') {
     return (
-      <div className="confirm-page confirm-loading">
+      <div className={`${pageClass} confirm-loading`}>
         <div>
           <div className="confirm-spinner" style={{ margin: '0 auto' }} />
           <h1 className="confirm-title" style={{ marginTop: '1rem' }}>
@@ -621,7 +631,7 @@ export const Success: React.FC = () => {
 
   if (order.status === 'failed') {
     return (
-      <div className="confirm-page confirm-empty">
+      <div className={`${pageClass} confirm-empty`}>
         <div style={{ maxWidth: 360 }}>
           <h1 className="confirm-title">Payment not completed</h1>
           <p className="confirm-sub">This order was cancelled or rejected. Contact the organizer if you already paid.</p>
@@ -643,7 +653,7 @@ export const Success: React.FC = () => {
     : '';
 
   return (
-    <div className="confirm-page" style={passTheme.pageVars}>
+    <div className={pageClass} style={pageVars}>
       <div className="confirm-shell">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
           <div className="confirm-hero">
@@ -705,7 +715,10 @@ export const Success: React.FC = () => {
                     return (
                     <div key={`${t.name}-${i}`} className="confirm-line-item">
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <Ticket className="h-3.5 w-3.5" style={{ color: lineTheme.primary }} />
+                        <Ticket
+                          className="h-3.5 w-3.5"
+                          style={{ color: isLiterary ? 'var(--confirm-accent)' : lineTheme.primary }}
+                        />
                         {t.name} ×{t.quantity}
                       </span>
                       <strong>{t.price <= 0 ? 'Free' : formatLKRWhole(t.price * t.quantity)}</strong>
@@ -732,7 +745,7 @@ export const Success: React.FC = () => {
           {order.attendees && order.attendees.length > 0 ? (
             <div className="confirm-section">
               <p className="confirm-section-label">{isHolderView ? 'Your pass' : `Your passes (${passCount})`}</p>
-              {orderPassMix.mixed ? (
+              {orderPassMix.mixed && !isLiterary ? (
                 <p className="confirm-hint" style={{ marginTop: 0, marginBottom: '0.75rem', textAlign: 'left' }}>
                   Mixed ticket types: solo-room QRs use the event color; Both Rooms QRs are gold.
                 </p>
@@ -743,7 +756,7 @@ export const Success: React.FC = () => {
                 return (
                 <div key={a.id} className="confirm-pass">
                   {a.ticketName ? (
-                    <div className="confirm-pass-tier" style={{ color: ticketTheme.primary }}>
+                    <div className="confirm-pass-tier" style={isLiterary ? undefined : { color: ticketTheme.primary }}>
                       {a.ticketName}
                       {ticketTheme.bothRooms ? ' · Best value' : ''}
                     </div>
@@ -752,7 +765,11 @@ export const Success: React.FC = () => {
                   <p className="confirm-pass-email">{a.email}</p>
                   <div
                     className="confirm-qr-wrap"
-                    style={{ borderColor: ticketTheme.primary, boxShadow: `inset 0 0 0 1px ${ticketTheme.primary}22` }}
+                    style={
+                      isLiterary
+                        ? undefined
+                        : { borderColor: ticketTheme.primary, boxShadow: `inset 0 0 0 1px ${ticketTheme.primary}22` }
+                    }
                   >
                     <QRCodeCanvas
                       id={`ticket-qr-${a.id}`}
@@ -771,10 +788,11 @@ export const Success: React.FC = () => {
                     <button
                       type="button"
                       className="confirm-btn confirm-btn-primary"
-                      style={{
-                        background: ticketTheme.primary,
-                        color: ticketTheme.buttonText,
-                      }}
+                      style={
+                        isLiterary
+                          ? undefined
+                          : { background: ticketTheme.primary, color: ticketTheme.buttonText }
+                      }
                       onClick={() => downloadAttendeeTicket(a)}
                     >
                       <Download className="h-4 w-4" />

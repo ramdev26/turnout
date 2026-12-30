@@ -23,6 +23,9 @@ import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../../utils
 import { ticketWording } from '../../utils/ticketWording';
 import { getTrackedLinkCode } from '../../lib/trackedLinkStorage';
 import { EventPolicyViewerModal } from './EventPolicyViewer';
+import { LiteraryCheckoutHeader } from './LiteraryCheckoutChrome';
+import { LiteraryFooter, LiteraryTitle } from './LiteraryShared';
+import { isLiteraryTemplate, rememberLiteraryOrder } from '../../utils/literaryTheme';
 import { useEmailDeliverability } from '../../hooks/useEmailDeliverability';
 import { checkEmailDeliverability } from '../../lib/plunkEmailVerify';
 
@@ -503,6 +506,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           acceptedOrganizerTerms: true,
           acceptedEventPolicy: true,
         });
+        rememberLiteraryOrder(res.orderId, event.templateId);
         const tokenQs = res.accessToken ? `?token=${encodeURIComponent(res.accessToken)}` : '';
         navigate(`/orders/${res.orderId}/success${tokenQs}`);
       } else if (paymentMethod === 'bank_transfer' && event.allowBankTransfer) {
@@ -521,6 +525,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           acceptedOrganizerTerms: true,
           acceptedEventPolicy: true,
         });
+        rememberLiteraryOrder(res.orderId, event.templateId);
         const tokenQs = res.accessToken ? `?token=${encodeURIComponent(res.accessToken)}` : '';
         navigate(`/orders/${res.orderId}/success${tokenQs}`);
       } else if (event.allowPayhere === false) {
@@ -540,6 +545,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           acceptedOrganizerTerms: true,
           acceptedEventPolicy: true,
         });
+        rememberLiteraryOrder(res.orderId, event.templateId);
 
         // PayHere merchant secrets are domain-bound. Custom event domains must hop to the
         // approved SPA origin (app.bigturnout.co) or PayHere returns PH-0013 Unauthorized.
@@ -612,6 +618,8 @@ export const EventCheckoutForm: React.FC<Props> = ({
     event.templateId === 'template-11' ||
     event.templateId === 'template-12' ||
     event.templateId === 'template-13';
+  const isLiterary = isLiteraryTemplate(event.templateId);
+  const customFieldSelectTone = isLiterary ? 'literary' : 'light';
 
   const inputStyle: React.CSSProperties = {
     borderColor: 'var(--landing-border)',
@@ -1107,6 +1115,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                       )
                     }
                     idPrefix={`holder-${row.key}`}
+                    selectTone={customFieldSelectTone}
                   />
                 ) : null}
               </div>
@@ -1211,6 +1220,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                       })
                     }
                     idPrefix={`checkout-${holder.key}`}
+                    selectTone={customFieldSelectTone}
                   />
                 </div>
               ))}
@@ -1224,7 +1234,11 @@ export const EventCheckoutForm: React.FC<Props> = ({
   );
 
   const payhereOverlay = payherePopupOpen ? (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-4">
+    <div
+      className={`fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-4 ${
+        isLiterary ? 'literary-tokens' : ''
+      }`}
+    >
       <div
         className="w-full max-w-sm rounded-2xl border p-6 text-center shadow-2xl"
         style={{
@@ -1251,8 +1265,57 @@ export const EventCheckoutForm: React.FC<Props> = ({
       title={policyViewer?.title}
       html={policyViewer?.html}
       onClose={() => setPolicyViewer(null)}
+      className={isLiterary ? 'literary-tokens' : ''}
     />
   );
+
+  if (layout === 'page' && isLiterary) {
+    const summary = (
+      <div className="literary-card literary-card--tickets">
+        <h2 className="literary-card__title">Order summary</h2>
+        <div className="literary-card__rule" />
+        {orderSummaryCard}
+      </div>
+    );
+    const errorMessage = payError ? (
+      <p className="literary-checkout__error" role="alert">
+        {payError}
+      </p>
+    ) : null;
+
+    return (
+      <>
+        {payhereOverlay}
+        <div className="literary-tokens literary-checkout">
+          <LiteraryCheckoutHeader event={event} title={say('Your tickets')} backHref={backHref} onClose={onClose} />
+          <form onSubmit={handleSubmit(submitCheckout)} className="literary-wrap literary-checkout__grid">
+            <div className="literary-checkout__main">
+              <div className="lg:hidden">{summary}</div>
+              <div className="literary-card">
+                <h2 className="literary-card__title">Your details</h2>
+                <div className="literary-card__rule" />
+                {formFields}
+                <div className="literary-checkout__terms">{termsBlock}</div>
+                <div className="literary-checkout__actions lg:hidden">
+                  {errorMessage}
+                  {submitButton}
+                </div>
+              </div>
+            </div>
+            <aside className="literary-checkout__aside hidden lg:block">
+              {summary}
+              <div className="literary-checkout__actions">
+                {errorMessage}
+                {submitButton}
+              </div>
+            </aside>
+          </form>
+          <LiteraryFooter event={event} />
+        </div>
+        {policyModal}
+      </>
+    );
+  }
 
   if (layout === 'page') {
     // Same checkout layout/style for every theme — Pulse only remaps color tokens.
@@ -1389,7 +1452,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
       {payhereOverlay}
       <div
         className={`fixed inset-0 z-[70] flex flex-col justify-end bg-black/60 sm:items-center sm:justify-center sm:p-6 lg:p-8 ${
-          isPulse ? 'landing-pulse-checkout' : ''
+          isPulse ? 'landing-pulse-checkout' : isLiterary ? 'literary-tokens' : ''
         }`}
         role="dialog"
         aria-modal="true"
@@ -1407,7 +1470,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
           }}
         >
           <div
-            className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b px-5 py-4 sm:px-7"
+            className={`sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b px-5 py-4 sm:px-7 ${
+              isLiterary ? 'literary-checkout__sheet-head' : ''
+            }`}
             style={{ borderColor: 'var(--landing-border)', background: 'var(--landing-page-bg, #ffffff)' }}
           >
             <div className="min-w-0 pr-2">
@@ -1415,7 +1480,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                 Checkout
               </p>
               <div id="landing-checkout-title" className="landing-display mt-1 text-xl sm:text-2xl">
-                {say('Your tickets')}
+                {isLiterary ? <LiteraryTitle text={say('Your tickets')} /> : say('Your tickets')}
               </div>
               <div className="mt-1 truncate text-sm" style={{ color: 'var(--landing-text-muted)' }}>
                 {event.title}

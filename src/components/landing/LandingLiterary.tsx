@@ -5,8 +5,8 @@ import { ticketRemaining } from './LandingShared';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import { resolveEventLocationLabel } from '../../utils/eventLocation';
 import { safeStudentFormUrl } from '../../utils/studentForm';
+import { BookCover, eventSchedule, LiteraryFooter, LiteraryTitle, venueLines } from './LiteraryShared';
 
-const EVENT_MINUTES = 90;
 const DISCLAIMER = 'An independent evening, separate from the Ceylon Literary and Arts Festival.';
 const DEFAULT_ABOUT = [
   'Arundhati Roy on Mother Mary Comes to Me: a soaring account, both intimate and inspiring, of how Arundhati Roy became the person and the writer she is. Followed by questions from the audience.',
@@ -15,37 +15,12 @@ const DEFAULT_ABOUT = [
   DISCLAIMER,
 ].join('\n\n');
 
-const COLOMBO = 'Asia/Colombo';
-
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function formatRs(amount: number): string {
   return `Rs. ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function partsInColombo(iso: string) {
-  const date = new Date(iso);
-  const fmt = (locale: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { timeZone: COLOMBO, ...options }).format(date);
-  return {
-    date,
-    monthYear: fmt('en-US', { month: 'long', year: 'numeric' }).toUpperCase(),
-    longDate: fmt('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-    shortDate: fmt('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-    time: fmt('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\u202f/g, ' ').toLowerCase(),
-  };
-}
-
-function addMinutes(iso: string, minutes: number): string {
-  return new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
-}
-
-function splitTitle(title: string): { lead: string; accent: string } {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length < 2) return { lead: title.trim() || 'Event', accent: '' };
-  return { lead: words.slice(0, -1).join(' '), accent: words[words.length - 1] };
 }
 
 function aboutParagraphs(description: string): string[] {
@@ -56,23 +31,6 @@ function aboutParagraphs(description: string): string[] {
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-}
-
-function usesDefaultCover(bannerUrl: string | undefined): boolean {
-  const url = (bannerUrl || '').trim();
-  if (!url) return true;
-  return /picsum\.photos/i.test(url);
-}
-
-function venueLines(location: string): { name: string; lines: string[] } {
-  const raw = location.trim();
-  const chunks = raw.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-  const name = chunks[0] || raw || 'Venue to be announced';
-  if (chunks.length > 1) return { name, lines: chunks.slice(1) };
-  if (/cinnamon life at city of dreams/i.test(raw)) {
-    return { name, lines: ['Colombo, Western Province 00200 Sri Lanka'] };
-  }
-  return { name, lines: [] };
 }
 
 function seatsLeftLabel(remaining: number): string {
@@ -126,20 +84,6 @@ function lowestPrice(tickets: EventTicket[]): number | null {
   return Math.min(...tickets.map((ticket) => ticketEffectivePrice(ticket)));
 }
 
-const DEFAULT_COVER_SRC = '/literary/mother-mary-comes-to-me.png';
-
-function BookCover({ bannerUrl, title }: { bannerUrl?: string; title: string }) {
-  const custom = !usesDefaultCover(bannerUrl);
-  return (
-    <div className="literary-cover literary-cover--photo">
-      <img
-        src={custom ? bannerUrl : DEFAULT_COVER_SRC}
-        alt={custom ? title : 'Mother Mary Comes To Me by Arundhati Roy'}
-      />
-    </div>
-  );
-}
-
 export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   event,
   tickets,
@@ -149,10 +93,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   isPurchasing,
   ticketSalesClosed,
 }) => {
-  const start = partsInColombo(event.date);
-  const endIso = addMinutes(event.date, EVENT_MINUTES);
-  const end = partsInColombo(endIso);
-  const title = splitTitle(event.customization?.heroText || event.title);
+  const { start, endIso, scheduleLine, timeRange } = eventSchedule(event.date);
   const location = resolveEventLocationLabel(event.customization, event.location);
   const venue = venueLines(location);
   const paragraphs = aboutParagraphs(event.description || '');
@@ -160,9 +101,6 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   const studentFormUrl = safeStudentFormUrl(event.customization?.studentFormUrl);
   const selectedCount = tickets.reduce((sum, ticket) => sum + (selectedTickets[ticket.id] || 0), 0);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
-
-  const scheduleLine = `${start.longDate} @ ${start.time} - ${end.time}`;
-  const timeRange = `${start.time} – ${end.time}`;
 
   const book = () => {
     if (ticketSalesClosed || isPurchasing) return;
@@ -185,13 +123,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
           <div className="literary-hero__text">
             <p className="literary-eyebrow">{start.monthYear}</p>
             <h1 className="literary-hero__title">
-              {title.lead}
-              {title.accent ? (
-                <>
-                  {' '}
-                  <em>{title.accent}</em>
-                </>
-              ) : null}
+              <LiteraryTitle text={event.customization?.heroText || event.title} />
             </h1>
             <p className="literary-hero__sched">{scheduleLine}</p>
             <ul className="literary-hero__facts">
@@ -361,12 +293,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
         </div>
       </section>
 
-      <footer className="literary-footer">
-        <div className="literary-wrap literary-footer__inner">
-          <p>© {new Date().getFullYear()} {event.organizerName || event.title}</p>
-          <p>Powered by Turnout</p>
-        </div>
-      </footer>
+      <LiteraryFooter event={event} />
     </div>
   );
 };

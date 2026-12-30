@@ -23,7 +23,9 @@ function checkoutText(templateId: string, layout: 'page' | 'modal', quantity: nu
     layout,
     onClose: () => {},
   });
-  return renderToStaticMarkup(createElement(MemoryRouter, null, form)).replace(/<[^>]*>/g, ' ');
+  return renderToStaticMarkup(createElement(MemoryRouter, null, form))
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ');
 }
 
 describe('ticketWording', () => {

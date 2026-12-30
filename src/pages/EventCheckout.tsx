@@ -18,6 +18,8 @@ import {
 import { trackOrganizerInitiateCheckout } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
 import { ticketWording } from '../utils/ticketWording';
+import { isLiteraryTemplate, loadLiteraryFonts } from '../utils/literaryTheme';
+import { LiteraryNotice } from '../components/landing/LiteraryCheckoutChrome';
 import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../utils/eventSales';
 
 type LocationState = {
@@ -122,6 +124,10 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
   useEffect(() => {
     if (!event) return;
     document.title = `Checkout · ${event.title}`;
+    if (isLiteraryTemplate(event.templateId)) {
+      loadLiteraryFonts();
+      return;
+    }
     const design = resolveLandingDesign(event.customization, event.templateId);
     loadLandingFont(design.fonts.pairingKey);
     for (const key of Object.values(design.fonts.roleKeys)) {
@@ -259,7 +265,18 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
     );
   }
 
+  const isLiterary = isLiteraryTemplate(event.templateId);
+
   if (event.status !== 'published') {
+    if (isLiterary) {
+      return (
+        <LiteraryNotice
+          title={event.title}
+          message="This event is not published yet. Check back when passes go live."
+          backHref={backHref}
+        />
+      );
+    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-white px-4">
         <div className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-8 text-center text-zinc-900">
@@ -274,6 +291,15 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
   }
 
   if (!eventTicketSalesOpen(event)) {
+    if (isLiterary) {
+      return (
+        <LiteraryNotice
+          title={event.title}
+          message={ticketWording(event.templateId, eventTicketSalesClosedMessage())}
+          backHref={backHref}
+        />
+      );
+    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-white px-4">
         <div className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-8 text-center text-zinc-900">

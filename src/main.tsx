@@ -11,6 +11,7 @@ import './styles/landing-spotlight.css';
 import './styles/landing-gather.css';
 import './styles/landing-pulse.css';
 import './styles/landing-literary.css';
+import './styles/landing-literary-checkout.css';
 
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 

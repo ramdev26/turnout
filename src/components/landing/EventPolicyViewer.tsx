@@ -9,6 +9,8 @@ type Props = {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** The modal renders outside the page, so themed callers pass their token class here. */
+  className?: string;
 };
 
 /** Solid modal panel — no glass / blur / translucent surfaces. */
@@ -29,6 +31,7 @@ export function EventPolicyViewerModal({
   open,
   onClose,
   title = 'Event policy',
+  className = '',
 }: Props) {
   useEffect(() => {
     if (!open) return;
@@ -55,7 +58,7 @@ export function EventPolicyViewerModal({
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4">
+    <div className={`fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4 ${className}`}>
       <button
         type="button"
         aria-label="Close policy"

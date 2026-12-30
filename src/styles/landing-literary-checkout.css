@@ -1,0 +1,334 @@
+/* Literary Evening checkout and confirmation. Palette comes from landing-literary.css. */
+
+/* Shared checkout markup reads --landing-* tokens. Point them at this theme's fixed palette so
+   colours and fonts saved on the event cannot leak in. */
+.literary-tokens {
+  /* Small red text on the dark header. */
+  --literary-accent-soft: var(--literary-accent-soft-fill, #f0736b);
+  --literary-field: var(--literary-field-fill, #fbf8f1);
+  --primary: var(--literary-accent);
+  --primary-on: var(--literary-paper);
+  --landing-page-bg: var(--literary-cream);
+  --landing-page-bg-solid: var(--literary-cream);
+  --landing-surface: var(--literary-paper);
+  --landing-surface-muted: var(--literary-field);
+  --landing-border: rgba(var(--literary-silver-deep), 0.5);
+  --landing-text: var(--literary-ink);
+  --landing-text-muted: var(--literary-muted-deep);
+  --landing-heading: var(--literary-ink);
+  --landing-accent: var(--literary-accent);
+  --landing-accent-readable: var(--literary-accent);
+  --landing-accent-text: var(--literary-accent-deep);
+  --landing-accent-ink: var(--literary-paper);
+  --landing-danger: var(--literary-accent-deep);
+  --landing-button: var(--literary-accent);
+  --landing-button-text: var(--literary-paper);
+  --landing-on-button: var(--literary-paper);
+  --landing-button-radius: 0px;
+  --landing-button-shadow: none;
+  --landing-button-outline-width: 0px;
+  --landing-button-font: var(--literary-button-font);
+  --landing-button-size: 0.88rem;
+  --landing-button-size-mobile: 0.88rem;
+  --landing-button-weight: 700;
+  --landing-button-style: normal;
+  --landing-button-decoration: none;
+  --landing-font-display: var(--literary-display);
+  --landing-font-body: var(--literary-body);
+  --landing-small-size: 0.68rem;
+  --landing-small-weight: 700;
+  --landing-small-style: normal;
+  --landing-small-decoration: none;
+  --landing-h1-weight: 400;
+  --landing-h1-style: normal;
+  --landing-h1-decoration: none;
+  --landing-h1-size: 1.7rem;
+  --landing-glass-bg: var(--literary-hero);
+  --landing-glass-border: rgba(var(--literary-silver), 0.4);
+  --showcase-card: transparent;
+  --showcase-border: transparent;
+  color: var(--literary-ink);
+  color-scheme: light;
+  font-family: var(--literary-body);
+}
+
+.literary-tokens [class*='rounded-']:not(.rounded-full) { border-radius: 2px; }
+
+.literary-tokens .landing-btn-primary {
+  border-radius: 0;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.literary-tokens .landing-checkout-confirm { box-shadow: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .literary-tokens .landing-btn-primary:hover:not(:disabled) {
+    --landing-button: var(--literary-accent-deep);
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Greyed-out buttons turn silver so their label stays readable. */
+.literary-tokens button:disabled {
+  --landing-button: rgb(var(--literary-silver));
+  --landing-button-text: var(--literary-ink);
+  --landing-accent-readable: rgb(var(--literary-silver));
+  --landing-accent-ink: var(--literary-ink);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.literary-tokens .landing-card-premium,
+.literary-tokens .landing-card-premium:hover:not(:disabled) {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+.literary-tokens .landing-checkout-modal .landing-card-premium {
+  border: 1px solid rgba(var(--literary-silver-deep), 0.42);
+  border-top: 3px solid var(--literary-accent);
+  padding: 16px;
+  background: var(--literary-paper);
+}
+
+.literary-tokens :is(input, textarea, .landing-checkout-input) {
+  --landing-border: rgb(var(--literary-silver-deep));
+}
+
+.literary-tokens input:is([type='checkbox'], [type='radio']) { accent-color: var(--literary-accent); }
+
+.literary-tokens :is(input, textarea, .landing-checkout-input):not([type='checkbox'], [type='radio']):focus {
+  --landing-border: var(--literary-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(var(--literary-silver), 0.75);
+}
+
+.literary-tokens :is(a, button, input[type='checkbox'], input[type='radio']):focus-visible {
+  outline: 2px solid var(--literary-accent-deep);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(var(--literary-silver), 0.75);
+}
+
+.literary-tokens [role='radio'][aria-checked='true'] {
+  outline: 1px solid var(--literary-accent);
+  outline-offset: -1px;
+}
+
+.literary-tokens .landing-checkout-input::placeholder { color: var(--literary-muted); opacity: 1; }
+
+.literary-tokens[class*='fixed'] h2 {
+  font-family: var(--literary-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+/* Full page */
+.literary-checkout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--literary-cream);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.literary-checkout__hero-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding-top: 30px;
+  padding-bottom: 38px;
+}
+
+.literary-checkout__hero-text { min-width: 0; }
+
+.literary-checkout__back {
+  display: inline-block;
+  margin-bottom: 26px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: rgba(243, 238, 228, 0.82);
+  font: inherit;
+  font-size: 0.92rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.literary-checkout__back:hover { color: rgb(var(--literary-silver)); text-decoration: underline; text-underline-offset: 4px; }
+
+.literary-checkout__hero .literary-eyebrow { margin-bottom: 14px; color: var(--literary-accent-soft); }
+
+.literary-checkout__hero .literary-hero__title em,
+.literary-checkout__sheet-head em { color: var(--literary-accent-lift); }
+
+.literary-checkout__hero .literary-hero__title { margin-bottom: 18px; font-size: clamp(2.3rem, 4.4vw, 3.6rem); }
+
+.literary-checkout__event { margin: 0; font-size: 1.08rem; font-weight: 600; }
+
+.literary-checkout__when { margin: 4px 0 0; font-size: 0.96rem; color: rgba(243, 238, 228, 0.78); }
+
+.literary-checkout__cover { position: relative; flex: 0 0 auto; width: 138px; margin-right: 12px; }
+
+.literary-checkout__cover::before {
+  content: '';
+  position: absolute;
+  inset: 10px -10px -10px 10px;
+  border: 1px solid rgba(var(--literary-silver), 0.75);
+}
+
+.literary-checkout__cover img { max-height: 220px; object-fit: cover; }
+
+.literary-checkout__grid {
+  display: grid;
+  flex: 1 0 auto;
+  align-content: start;
+  gap: 40px;
+  padding-top: 48px;
+  padding-bottom: 72px;
+}
+
+.literary-checkout__main { display: grid; gap: 22px; min-width: 0; }
+
+.literary-checkout__terms { margin-top: 26px; padding-top: 22px; border-top: 1px solid rgba(var(--literary-silver-deep), 0.42); }
+
+.literary-checkout__actions { display: grid; gap: 14px; margin-top: 22px; }
+.literary-checkout__actions.lg\:hidden { margin-top: 26px; }
+
+.literary-checkout__error {
+  margin: 0;
+  border-left: 3px solid var(--literary-accent);
+  padding: 10px 14px;
+  background: var(--literary-chip);
+  color: var(--literary-accent-deep);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+@media (min-width: 1024px) {
+  .literary-checkout__grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
+  .literary-checkout__aside { position: sticky; top: 28px; }
+  .literary-checkout__actions.lg\:hidden { display: none; }
+}
+
+@media (max-width: 720px) {
+  .literary-checkout__hero-inner { align-items: flex-end; gap: 22px; padding-top: 20px; padding-bottom: 28px; }
+  .literary-checkout__back { margin-bottom: 20px; }
+  .literary-checkout__cover { width: 78px; margin-right: 8px; }
+  .literary-checkout__cover::before { inset: 7px -7px -7px 7px; }
+  .literary-checkout__grid { padding-top: 26px; padding-bottom: 44px; }
+}
+
+/* Phone sheet */
+.literary-checkout__sheet-head {
+  --landing-page-bg:
+    radial-gradient(120% 120% at 80% 0%, rgba(var(--literary-silver), 0.17) 0%, rgba(var(--literary-silver), 0) 60%),
+    linear-gradient(176deg, var(--literary-hero-top) 0%, var(--literary-hero) 100%);
+  --landing-text: var(--literary-cream);
+  --landing-text-muted: rgba(243, 238, 228, 0.78);
+  --landing-heading: var(--literary-cream);
+  --landing-accent-text: var(--literary-accent-soft);
+  --landing-border: rgba(var(--literary-silver), 0.7);
+  color: var(--literary-cream);
+}
+
+.literary-paybar { padding-top: 12px; }
+
+/* Messages such as "sales closed" */
+.literary-notice { align-items: center; justify-content: center; padding: 24px; }
+.literary-notice .literary-card { width: 100%; max-width: 460px; }
+
+/* Order confirmation, bank transfer and payment return */
+.confirm-page.confirm-page--literary {
+  --confirm-ink: var(--literary-ink);
+  --confirm-muted: var(--literary-muted-deep);
+  --confirm-line: rgba(var(--literary-silver-deep), 0.42);
+  --confirm-surface: var(--literary-paper);
+  --confirm-soft: rgba(var(--literary-silver), 0.26);
+  --confirm-accent: var(--literary-accent-deep);
+  --confirm-accent-on: var(--literary-paper);
+  --confirm-lime: rgb(var(--literary-silver));
+  --confirm-display: var(--literary-display);
+  --confirm-body: var(--literary-body);
+  overflow-x: clip;
+  background: var(--literary-cream);
+}
+
+.confirm-page--literary .confirm-shell { padding-top: 0; }
+
+.confirm-page--literary .confirm-hero {
+  margin: 0 calc(50% - 50vw) 28px;
+  border-bottom: 1px solid rgba(var(--literary-silver), 0.9);
+  padding: 34px 20px 36px;
+}
+
+.confirm-page--literary .confirm-hero,
+.confirm-page--literary:is(.confirm-loading, .confirm-empty) {
+  --confirm-muted: rgba(243, 238, 228, 0.8);
+  background:
+    radial-gradient(90% 120% at 70% 0%, rgba(var(--literary-silver), 0.17) 0%, rgba(var(--literary-silver), 0) 60%),
+    linear-gradient(176deg, var(--literary-hero-top) 0%, var(--literary-hero) 100%);
+  color: var(--literary-cream);
+}
+
+.confirm-page--literary .confirm-badge {
+  border: 1px solid rgba(var(--literary-silver), 0.55);
+  border-radius: 2px;
+  background: transparent;
+  color: rgb(var(--literary-silver));
+}
+
+.confirm-page--literary .confirm-check {
+  background: linear-gradient(145deg, rgb(255, 255, 255), rgb(var(--literary-silver)) 45%, rgb(154, 163, 170));
+  color: var(--literary-ink);
+  box-shadow: none;
+}
+
+.confirm-page--literary :is(.confirm-title, .confirm-event-name, .confirm-pass-name) { font-weight: 400; }
+
+.confirm-page--literary .confirm-card { border-top: 3px solid var(--literary-accent); }
+
+.confirm-page--literary :is(.confirm-card, .confirm-pass, .confirm-qr-wrap, .confirm-meta-icon, .confirm-stat, .confirm-status, .confirm-banner) {
+  border-radius: 2px;
+}
+
+.confirm-page--literary :is(.confirm-card, .confirm-pass) { box-shadow: 0 18px 44px -34px rgba(9, 32, 31, 0.5); }
+
+.confirm-page--literary .confirm-banner { max-height: 300px; padding: 20px 0; background: var(--literary-hero); }
+
+.confirm-page--literary .confirm-status.is-ready { background: rgba(var(--literary-silver), 0.42); color: var(--literary-ink); }
+
+.confirm-page--literary .confirm-btn { border-radius: 0; letter-spacing: 0.04em; }
+.confirm-page--literary .confirm-btn-primary { background: var(--literary-accent); }
+.confirm-page--literary .confirm-btn-primary:hover { background: var(--literary-accent-deep); }
+
+.confirm-page--literary .confirm-btn-secondary {
+  border-color: rgb(var(--literary-silver-deep));
+  background: transparent;
+}
+
+.confirm-page--literary:is(.confirm-loading, .confirm-empty) .confirm-btn-secondary {
+  border-color: rgba(var(--literary-silver), 0.55);
+  color: var(--literary-cream);
+}
+
+.confirm-page--literary .confirm-spinner {
+  border-color: rgba(var(--literary-silver), 0.28);
+  border-top-color: rgb(var(--literary-silver));
+}
+
+.confirm-page--literary .confirm-dock {
+  border-top: 1px solid rgba(var(--literary-silver), 0.4);
+  background: var(--literary-hero);
+}
+
+.confirm-page--literary :is(a, button):focus-visible {
+  outline: 2px solid rgb(var(--literary-silver-deep));
+  outline-offset: 3px;
+}

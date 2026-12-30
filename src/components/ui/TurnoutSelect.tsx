@@ -10,7 +10,7 @@ export type TurnoutSelectOption = {
   disabled?: boolean;
 };
 
-type Tone = 'dark' | 'light';
+type Tone = 'dark' | 'light' | 'literary';
 
 type Props = {
   value: string;
@@ -48,6 +48,19 @@ const LIGHT = {
   activeText: '#047857',
 };
 
+/** Literary Evening checkout. The panel sits outside the page, so it carries its own tokens. */
+const LITERARY = {
+  panel: 'var(--literary-paper, #fffdf9)',
+  border: 'rgb(var(--literary-silver-deep))',
+  text: 'var(--literary-ink, #15292b)',
+  muted: 'var(--literary-muted, #5e7273)',
+  hover: 'rgba(var(--literary-silver), 0.28)',
+  active: 'var(--literary-chip)',
+  activeText: 'var(--literary-accent-deep, #b81e23)',
+};
+
+const TONES = { dark: DARK, light: LIGHT, literary: LITERARY };
+
 export function TurnoutSelect({
   value,
   onChange,
@@ -69,7 +82,7 @@ export function TurnoutSelect({
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [panelPos, setPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const theme = tone === 'dark' ? DARK : LIGHT;
+  const theme = TONES[tone];
 
   const selected = useMemo(() => options.find((o) => o.value === value) || null, [options, value]);
   const display = selected?.label || placeholder;
@@ -152,7 +165,10 @@ export function TurnoutSelect({
               ref={panelRef}
               data-turnout-picker="select"
               role="listbox"
-              className="fixed z-[10050] max-h-[280px] overflow-y-auto rounded-xl p-1.5 shadow-2xl"
+              className={cn(
+                'fixed z-[10050] max-h-[280px] overflow-y-auto rounded-xl p-1.5 shadow-2xl',
+                tone === 'literary' && 'literary-tokens'
+              )}
               style={{
                 top: panelPos.top,
                 left: panelPos.left,
