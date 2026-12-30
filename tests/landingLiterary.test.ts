@@ -6,7 +6,7 @@ import type { LandingTemplateProps } from '../src/templates/templates';
 
 const ADDRESS = 'Colombo, Western Province 00200 Sri Lanka';
 
-function render({ location = 'Town Hall', quantity = 600, sold = 0, onSale = true } = {}): string {
+function render({ location = 'Town Hall', quantity = 600, sold = 0, onSale = true, selected = 0 } = {}): string {
   const props = {
     event: {
       id: '1',
@@ -18,7 +18,7 @@ function render({ location = 'Town Hall', quantity = 600, sold = 0, onSale = tru
       customization: { studentFormUrl: 'https://forms.gle/example' },
     },
     tickets: onSale ? [{ id: '1', eventId: '1', name: 'General Admission', price: 3750, quantity, sold }] : [],
-    selectedTickets: {},
+    selectedTickets: { 1: selected },
     onTicketChange: () => {},
     onCheckout: () => {},
     isPurchasing: false,
@@ -49,16 +49,31 @@ describe('LandingLiteraryPage venue', () => {
 });
 
 describe('LandingLiteraryPage seats', () => {
-  it.each([
-    [600, 0, '600 seats left'],
-    [600, 25, '575 seats left'],
-    [1200, 0, '1,200 seats left'],
-    [600, 599, '1 seat left'],
-    [600, 600, 'Sold out'],
-  ])('with quantity %i and %i sold shows %j', (quantity, sold, label) => {
-    const html = render({ quantity, sold });
-    expect(html).toContain(`>${label}</p>`);
-    expect(html).not.toContain('Unlimited');
+  it.each([[613, 0], [613, 287], [1213, 0], [613, 612]])(
+    'never puts a count in the page with quantity %i and %i sold',
+    (quantity, sold) => {
+      const html = render({ quantity, sold });
+      const left = quantity - sold;
+      for (const n of [quantity, left, sold].filter((n) => n > 1)) {
+        expect(html).not.toContain(String(n));
+        expect(html).not.toContain(n.toLocaleString('en-US'));
+      }
+      expect(html).not.toMatch(/\bleft\b|remaining|Unlimited|\bmax=|Sold out/i);
+      expect(html).toContain('aria-label="Increase General Admission">');
+    }
+  );
+
+  it('still says when a pass is sold out and blocks choosing it', () => {
+    const html = render({ quantity: 613, sold: 613 });
+    expect(html).toContain('>Sold out</p>');
+    expect(html).toContain('aria-label="Increase General Admission" disabled=""');
+    expect(html).not.toContain('613');
+  });
+
+  it('stops at the last pass without saying how many there were', () => {
+    const html = render({ quantity: 613, sold: 610, selected: 3 });
+    expect(html).toContain('>No more passes available.</p>');
+    expect(html).toContain('aria-label="Increase General Admission" disabled=""');
   });
 });
 

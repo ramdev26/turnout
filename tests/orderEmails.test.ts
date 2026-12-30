@@ -64,11 +64,43 @@ describe.skipIf(!hasPhp)('order emails', () => {
     }
   });
 
+  describe('independent evening line', () => {
+    const LINE = 'An independent evening, separate from the Ceylon Literary and Arts Festival.';
+    const ARUNDHATI_ROY = { id: 25, template_id: 'template-14' };
+
+    it.each<[string, Record<string, string>]>([
+      ['paid', { payment_method: 'payhere' }],
+      ['bank transfer', { payment_method: 'bank_transfer' }],
+      ['approved registration', { payment_method: 'free', approval_status: 'approved' }],
+    ])('is in every email with a ticket for a %s order', (_, order) => {
+      const emails = renderEmails({ event: ARUNDHATI_ROY, order });
+      for (const name of BUYER_EMAILS) expect(emails[name].split(LINE), name).toHaveLength(2);
+      for (const name of ['organizer', 'rejected', 'reminder', 'smsWhen'] as const) {
+        expect(emails[name]).not.toContain('independent evening');
+      }
+      expect(emails.buyer).toContain(order.approval_status ? 'You’re approved' : 'Thank you for your booking');
+    });
+
+    it('is not in the emails of another Literary Evening event, even one with the same title', () => {
+      const emails = renderEmails({
+        event: { ...ARUNDHATI_ROY, id: 26, title: 'Arundhati Roy in Colombo' },
+      });
+      for (const html of Object.values(emails)) {
+        expect(html).not.toBe('');
+        expect(html).not.toContain('independent evening');
+      }
+    });
+
+    it('follows the event when its title and theme change', () => {
+      expect(renderEmails({ event: { id: 25, title: 'Renamed', template_id: 'template-2' } }).buyer).toContain(LINE);
+    });
+  });
+
   describe('Literary Evening colours', () => {
     // These names switch other themes to gold, pink or bright red.
     const tickets = ['Both Rooms', 'Take My Bass', 'Club Ctrl'];
     const emails = hasPhp
-      ? renderEmails({ event: { template_id: 'template-14', customization_json: LIME }, tickets })
+      ? renderEmails({ event: { id: 25, template_id: 'template-14', customization_json: LIME }, tickets })
       : ({} as RenderedEmails);
     const allowed = new Set([
       '#15292b', '#c4cbd1', '#b81e23', '#fffdf9', '#80898f', '#0a2423', '#f3eee4', '#4f6263', '#ffffff',

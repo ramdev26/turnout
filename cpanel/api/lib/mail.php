@@ -3,7 +3,7 @@
 require_once __DIR__ . '/local_time.php';
 
 /** Bump when transaction email HTML changes — also exposed on /api/health. */
-const MAIL_LAYOUT_VERSION = 'transaction-registration-approval-v1-20261230';
+const MAIL_LAYOUT_VERSION = 'transaction-event-note-v1-20261230';
 
 function mail_layout_version(): string {
   return MAIL_LAYOUT_VERSION;
@@ -1364,6 +1364,17 @@ function mail_pass_block_html(array $pass, array $theme = []): string {
   return $block;
 }
 
+/** "Arundhati Roy in Colombo". Matched by id because organizers can rename an event or change its link. */
+const MAIL_ARUNDHATI_ROY_EVENT_ID = 25;
+
+/** A line that belongs to one event only, shown in the emails its ticket buyers and guests receive. */
+function mail_event_note_html(array $order): string {
+  if ((int)($order['event_id'] ?? 0) !== MAIL_ARUNDHATI_ROY_EVENT_ID) return '';
+  return '<div style="padding:10px 28px 12px;">' .
+    '<p style="margin:0;padding:14px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;font-size:14px;line-height:1.6;font-style:italic;color:#4b5563;text-align:center;">' .
+    'An independent evening, separate from the Ceylon Literary and Arts Festival.</p></div>';
+}
+
 function send_buyer_order_confirmation_email(
   PDO $pdo,
   array $order,
@@ -1470,6 +1481,7 @@ function send_buyer_order_confirmation_email(
     'Download your digital ticket using the button below.</p>' .
     mail_cta_button($ticketUrl, 'DOWNLOAD DIGITAL TICKET', $ctaBg, $ctaFg) .
     '</div>' .
+    mail_event_note_html($order) .
     '<div style="padding:8px 28px 8px;">' .
     '<table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;">' .
     '<tr><td style="padding:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:' .
@@ -1565,6 +1577,7 @@ function send_attendee_ticket_email(
     '<strong style="color:#111827;">' . $organizerLabel . '</strong>.</p>' .
     mail_cta_button($ticketUrl, $ticketLabel, $ctaBg, $ctaFg) .
     '</div>' .
+    mail_event_note_html($order) .
     '<div style="padding:8px 28px 4px;">' .
     '<table width="100%" cellpadding="0" cellspacing="0">' .
     mail_detail_row('Event', $eventTitle) .
@@ -1848,6 +1861,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
     'even if you closed the checkout page.</p>' .
     mail_cta_button($uploadUrl, 'UPLOAD TRANSFER SLIP', $ctaBg, $ctaFg) .
     '</div>' .
+    mail_event_note_html($order) .
     '<div style="padding:8px 28px 4px;">' .
     '<table width="100%" cellpadding="0" cellspacing="0">' .
     mail_detail_row('Event', $eventTitle) .
@@ -1893,7 +1907,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
 
 function send_vip_invite_pass_email(PDO $pdo, int $orderId): bool {
   $stmt = $pdo->prepare(
-    'SELECT o.id, o.buyer_name, o.buyer_email, o.payment_method, o.created_at,
+    'SELECT o.id, o.event_id, o.buyer_name, o.buyer_email, o.payment_method, o.created_at,
             e.title AS event_title, e.event_date, e.location, e.slug, e.banner_url,
             e.organizer_user_id, e.template_id, e.customization_json
      FROM orders o
@@ -1988,6 +2002,7 @@ function send_vip_invite_pass_email(PDO $pdo, int $orderId): bool {
     ', your complimentary VIP pass for <strong style="color:#111827;">' . $eventTitleH . '</strong> is ready.</p>' .
     $qrHtml .
     '</div>' .
+    mail_event_note_html($order) .
     '<div style="padding:8px 28px 28px;">' .
     '<div style="background:#f9fafb;border:1px solid #e5e7eb;border-top:3px solid ' . $accentH . ';border-radius:12px;padding:18px;">' .
     $details .

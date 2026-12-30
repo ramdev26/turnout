@@ -5,12 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type RenderedEmails = Record<
-  'buyer' | 'attendee' | 'organizer' | 'vip' | 'bankTransfer' | 'reminder' | 'smsWhen',
+  'buyer' | 'attendee' | 'organizer' | 'rejected' | 'vip' | 'bankTransfer' | 'reminder' | 'smsWhen',
   string
 >;
 
 export type EmailInput = {
-  event?: Record<string, string>;
+  event?: Record<string, string | number>;
   order?: Record<string, string | number>;
   tickets?: string[];
   organizer?: string;

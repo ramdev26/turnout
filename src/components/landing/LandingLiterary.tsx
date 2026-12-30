@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { Event, Ticket as EventTicket } from '../../types';
 import type { LandingTemplateProps } from '../../templates/templates';
 import { TicketApprovalNote, ticketRemaining } from './LandingShared';
@@ -34,9 +34,11 @@ function aboutParagraphs(description: string): string[] {
     .filter(Boolean);
 }
 
-function seatsLeftLabel(remaining: number): string {
+/** Buyers are never told how many passes exist, so an amount we can't fill is refused, not lowered to what is left. */
+function availabilityNote(remaining: number, qty: number, refused: boolean): string {
   if (remaining <= 0) return 'Sold out';
-  return `${remaining.toLocaleString('en-US')} ${remaining === 1 ? 'seat' : 'seats'} left`;
+  if (refused) return 'Not enough passes available. Please choose fewer.';
+  return qty >= remaining ? 'No more passes available.' : '';
 }
 
 function calendarStamp(iso: string): string {
@@ -94,6 +96,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   isPurchasing,
   ticketSalesClosed,
 }) => {
+  const [refusedTicketId, setRefusedTicketId] = useState<string | null>(null);
   const { start, endIso, scheduleLine, timeRange } = eventSchedule(event.date);
   const location = resolveEventLocationLabel(event.customization, event.location);
   const venue = venueLines(location);
@@ -198,6 +201,11 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                   const remaining = ticketRemaining(ticket);
                   const qty = selectedTickets[ticket.id] || 0;
                   const soldOut = remaining <= 0;
+                  const changeQty = (next: number) => {
+                    const refused = next > remaining;
+                    setRefusedTicketId(refused ? ticket.id : null);
+                    if (!refused) onTicketChange(ticket.id, next);
+                  };
                   return (
                     <div className="literary-ticket" key={ticket.id}>
                       <div className="literary-ticket__meta">
@@ -209,29 +217,30 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                           type="button"
                           aria-label={`Decrease ${ticket.name}`}
                           disabled={ticketSalesClosed || qty <= 0}
-                          onClick={() => onTicketChange(ticket.id, qty - 1)}
+                          onClick={() => changeQty(qty - 1)}
                         >
                           −
                         </button>
                         <input
                           type="number"
                           min={0}
-                          max={remaining}
                           value={qty}
                           disabled={ticketSalesClosed || soldOut}
                           aria-label={`Quantity for ${ticket.name}`}
-                          onChange={(e) => onTicketChange(ticket.id, Number(e.target.value) || 0)}
+                          onChange={(e) => changeQty(Number(e.target.value) || 0)}
                         />
                         <button
                           type="button"
                           aria-label={`Increase ${ticket.name}`}
                           disabled={ticketSalesClosed || soldOut || qty >= remaining}
-                          onClick={() => onTicketChange(ticket.id, qty + 1)}
+                          onClick={() => changeQty(qty + 1)}
                         >
                           +
                         </button>
                       </div>
-                      <p className="literary-ticket__avail">{seatsLeftLabel(remaining)}</p>
+                      <p className="literary-ticket__avail" role="status">
+                        {availabilityNote(remaining, qty, refusedTicketId === ticket.id)}
+                      </p>
                       <TicketApprovalNote ticket={ticket} className="literary-ticket__avail" />
                     </div>
                   );

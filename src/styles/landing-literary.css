@@ -415,6 +415,9 @@
   color: var(--literary-muted);
 }
 
+.literary-ticket__avail { display: block; }
+.literary-ticket__avail:empty { margin: 0; }
+
 .literary-qty {
   display: inline-flex;
   align-items: center;
