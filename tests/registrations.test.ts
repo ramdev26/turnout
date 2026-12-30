@@ -483,7 +483,7 @@ describe.skipIf(!hasPhp)('free ticket registrations', () => {
       const page = await as(null, 'GET', `/orders/${res.body.orderId}?token=${encodeURIComponent(res.body.accessToken)}`);
       expect(page.body.order).toMatchObject({ status: 'paid', approvalStatus: null });
       expect(page.body.order.attendees[0].customFields).toBeUndefined();
-      expect(api.mails().find((m) => m.to === who.email)?.subject).toBe('Ticket Booking Confirmation');
+      expect(api.mails().find((m) => m.to === who.email)?.subject).toBe('Pass Booking Confirmation');
       expect(api.sms[0].message).toContain('have been confirmed');
       expect((await registrations(id, 'all')).registrations).toEqual([]);
     });

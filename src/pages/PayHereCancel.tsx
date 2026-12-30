@@ -36,7 +36,7 @@ export const PayHereCancel: React.FC = () => {
               Back to home
             </Link>
             <Link to="/attendee/dashboard" className="confirm-btn confirm-btn-secondary">
-              My tickets
+              My passes
             </Link>
           </div>
         </div>

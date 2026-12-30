@@ -96,6 +96,81 @@ describe.skipIf(!hasPhp)('order emails', () => {
     });
   });
 
+  describe('pass wording', () => {
+    const event = { template_id: 'template-14' };
+    const words = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/\s(href|src|style)="[^"]*"/g, '');
+
+    it.each<[string, string[], Record<string, string>]>([
+      ['one pass', ['General Admission'], {}],
+      ['several passes', ['Balcony', 'Stalls'], {}],
+      ['unnamed passes', [''], {}],
+      ['approved registration', ['General Admission'], { payment_method: 'free', approval_status: 'approved' }],
+    ])('never says ticket to Literary Evening buyers: %s', (_, tickets, order) => {
+      const emails = renderEmails({ event, tickets, order });
+      for (const name of [...BUYER_EMAILS, 'rejected', 'buyerSubject', 'attendeeSubject'] as const) {
+        expect(emails[name], name).not.toBe('');
+        expect(words(emails[name]), name).not.toMatch(/ticket/i);
+      }
+      expect(emails.attendee).toContain(tickets.length > 1 ? 'Your passes are ready' : 'Your pass is ready');
+    });
+
+    it('keeps names as typed', () => {
+      const emails = renderEmails({
+        event: { ...event, title: 'Golden Ticket Night' },
+        tickets: ['Student ticket'],
+        organizer: 'Ticket House',
+      });
+      expect(emails.attendeeSubject).toBe('Your pass for Golden Ticket Night');
+      for (const typed of ['Golden Ticket Night', 'Student ticket', 'Ticket House']) {
+        expect(emails.buyer).toContain(typed);
+      }
+    });
+
+    it('still says ticket for other themes and to the organizer', () => {
+      const other = renderEmails();
+      expect(other.buyer).toContain('DOWNLOAD DIGITAL TICKET');
+      expect(other.buyerSubject).toBe('Ticket Booking Confirmation');
+      expect(other.attendee).toContain('Your ticket is ready');
+      expect(other.attendeeSubject).toBe('Your ticket for Evening Talk');
+      expect(renderEmails({ event }).organizer).toContain('New ticket sale');
+    });
+  });
+
+  describe('organizer in event sentences', () => {
+    const text = (html: string) => html.replace(/<[^>]*>/g, '');
+    const APPROVED = { payment_method: 'free', approval_status: 'approved' };
+    const TWO = ['Balcony', 'Stalls'];
+
+    it('is left out for Literary Evening', () => {
+      const event = { template_id: 'template-14' };
+      const paid = renderEmails({ event });
+      expect(text(paid.buyer)).toContain(
+        'Your seat booking for Evening Talk is confirmed. Download your digital pass using the button below.'
+      );
+      expect(paid.buyer).toContain('or contact Test Organizer.');
+      expect(paid.bankTransfer).toContain('Passes are issued after Test Organizer confirms your transfer.');
+      expect(text(paid.attendee)).toContain('Hi Test Guest, you have a pass for Evening Talk.');
+      expect(text(renderEmails({ event, tickets: TWO }).attendee)).toContain(
+        'Hi Test Guest, you have 2 passes for Evening Talk.'
+      );
+      expect(text(renderEmails({ event, order: APPROVED }).buyer)).toContain(
+        'Your registration for Evening Talk was approved. Download your digital pass using the button below.'
+      );
+    });
+
+    it('stays for other themes', () => {
+      const paid = renderEmails();
+      expect(text(paid.buyer)).toContain('Your seat booking for Evening Talk with Test Organizer is confirmed. Download');
+      expect(text(paid.attendee)).toContain('you have a ticket for Evening Talk from Test Organizer.');
+      expect(text(renderEmails({ tickets: TWO }).attendee)).toContain(
+        'you have 2 tickets for Evening Talk from Test Organizer.'
+      );
+      expect(text(renderEmails({ order: APPROVED }).buyer)).toContain(
+        'Your registration for Evening Talk was approved by Test Organizer. Download'
+      );
+    });
+  });
+
   describe('Literary Evening colours', () => {
     // These names switch other themes to gold, pink or bright red.
     const tickets = ['Both Rooms', 'Take My Bass', 'Club Ctrl'];
