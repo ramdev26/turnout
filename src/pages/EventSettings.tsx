@@ -1851,7 +1851,7 @@ export const EventSettings: React.FC = () => {
             >
               <p className="mb-4 text-sm" style={{ color: ui.textMuted }}>
                 Collect extra details from each ticket holder. Choose field type (short text, long text, number,
-                dropdown, or radio) and save with event details.
+                dropdown, radio, yes/no, or file upload) and save with event details.
               </p>
               <CheckoutFieldsEditor
                 fields={checkoutFields}

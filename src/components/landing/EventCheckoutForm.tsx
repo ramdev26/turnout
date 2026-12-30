@@ -1153,13 +1153,14 @@ export const EventCheckoutForm: React.FC<Props> = ({
                     eventId={event.id}
                     fields={fieldsFor(row.ticketId)}
                     values={row.customFields}
-                    onChange={(key, value) =>
+                    onChange={(key, value) => {
+                      setPayError(null);
                       setTicketHolders((rows) =>
                         rows.map((r) =>
                           r.key === row.key ? { ...r, customFields: { ...r.customFields, [key]: value } } : r
                         )
-                      )
-                    }
+                      );
+                    }}
                     idPrefix={`holder-${row.key}`}
                     selectTone={customFieldSelectTone}
                   />
@@ -1260,13 +1261,14 @@ export const EventCheckoutForm: React.FC<Props> = ({
                     eventId={event.id}
                     fields={fieldsFor(holder.ticketId)}
                     values={perAttendeeCustomFields[index] ?? {}}
-                    onChange={(key, value) =>
+                    onChange={(key, value) => {
+                      setPayError(null);
                       setPerAttendeeCustomFields((prev) => {
                         const next = [...prev];
                         next[index] = { ...next[index], [key]: value };
                         return next;
-                      })
-                    }
+                      });
+                    }}
                     idPrefix={`checkout-${holder.key}`}
                     selectTone={customFieldSelectTone}
                   />

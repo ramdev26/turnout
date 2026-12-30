@@ -5,7 +5,7 @@ import { getEventAccessHeaderForApiPath } from '../lib/eventAccessToken';
 /** Keep in step with cpanel/api/lib/checkout_files.php. */
 export const CHECKOUT_FILE_MAX_MB = 4;
 export const CHECKOUT_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-export const CHECKOUT_FILE_HINT = `JPG, PNG, WebP or PDF, up to ${CHECKOUT_FILE_MAX_MB} MB`;
+export const CHECKOUT_FILE_HINT = `JPG, PNG, WebP or PDF, up to ${CHECKOUT_FILE_MAX_MB}\u00a0MB`;
 
 /** Stands in for the answer while its file is on the way. The server refuses it, like anything it did not issue. */
 export const FILE_UPLOADING = 'uploading';
