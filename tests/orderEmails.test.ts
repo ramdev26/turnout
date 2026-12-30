@@ -136,6 +136,41 @@ describe.skipIf(!hasPhp)('order emails', () => {
     });
   });
 
+  describe('organizer in event sentences', () => {
+    const text = (html: string) => html.replace(/<[^>]*>/g, '');
+    const APPROVED = { payment_method: 'free', approval_status: 'approved' };
+    const TWO = ['Balcony', 'Stalls'];
+
+    it('is left out for Literary Evening', () => {
+      const event = { template_id: 'template-14' };
+      const paid = renderEmails({ event });
+      expect(text(paid.buyer)).toContain(
+        'Your seat booking for Evening Talk is confirmed. Download your digital pass using the button below.'
+      );
+      expect(paid.buyer).toContain('or contact Test Organizer.');
+      expect(paid.bankTransfer).toContain('Passes are issued after Test Organizer confirms your transfer.');
+      expect(text(paid.attendee)).toContain('Hi Test Guest, you have a pass for Evening Talk.');
+      expect(text(renderEmails({ event, tickets: TWO }).attendee)).toContain(
+        'Hi Test Guest, you have 2 passes for Evening Talk.'
+      );
+      expect(text(renderEmails({ event, order: APPROVED }).buyer)).toContain(
+        'Your registration for Evening Talk was approved. Download your digital pass using the button below.'
+      );
+    });
+
+    it('stays for other themes', () => {
+      const paid = renderEmails();
+      expect(text(paid.buyer)).toContain('Your seat booking for Evening Talk with Test Organizer is confirmed. Download');
+      expect(text(paid.attendee)).toContain('you have a ticket for Evening Talk from Test Organizer.');
+      expect(text(renderEmails({ tickets: TWO }).attendee)).toContain(
+        'you have 2 tickets for Evening Talk from Test Organizer.'
+      );
+      expect(text(renderEmails({ order: APPROVED }).buyer)).toContain(
+        'Your registration for Evening Talk was approved by Test Organizer. Download'
+      );
+    });
+  });
+
   describe('Literary Evening colours', () => {
     // These names switch other themes to gold, pink or bright red.
     const tickets = ['Both Rooms', 'Take My Bass', 'Club Ctrl'];
