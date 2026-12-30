@@ -4,18 +4,45 @@ import { XCircle } from 'lucide-react';
 import { notifyPayHereOpener } from '../lib/payhereCheckout';
 import { EVENT_THEMES } from '../themes/eventThemes';
 import { accentButtonStyleFor, cardStyleFor } from '../themes/flowUi';
+import { isLiteraryOrder, loadLiteraryFonts } from '../utils/literaryTheme';
+import '../styles/order-confirmation.css';
 
 const ui = EVENT_THEMES.minimal.ui;
 
 export const PayHereCancel: React.FC = () => {
   const [params] = useSearchParams();
   const orderId = params.get('order_id') || '';
+  const isLiterary = isLiteraryOrder(orderId);
+
+  useEffect(() => {
+    if (isLiterary) loadLiteraryFonts();
+  }, [isLiterary]);
 
   useEffect(() => {
     if (window.opener && !window.opener.closed) {
       notifyPayHereOpener({ type: 'payhere:cancelled', orderId: orderId || undefined });
     }
   }, [orderId]);
+
+  if (isLiterary) {
+    return (
+      <div className="confirm-page confirm-page--literary confirm-empty">
+        <div style={{ maxWidth: 380, width: '100%' }}>
+          <h1 className="confirm-title">Payment cancelled</h1>
+          <p className="confirm-sub">Your payment was cancelled. No charge was made.</p>
+          <p className="confirm-hint">Order: {orderId}</p>
+          <div style={{ marginTop: '1.35rem', display: 'grid', gap: '0.5rem' }}>
+            <Link to="/" className="confirm-btn confirm-btn-primary">
+              Back to home
+            </Link>
+            <Link to="/attendee/dashboard" className="confirm-btn confirm-btn-secondary">
+              My tickets
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

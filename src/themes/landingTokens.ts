@@ -233,6 +233,7 @@ export const TEMPLATE_CAPABILITIES: Record<LayoutTemplateId, ReadonlySet<DesignC
   'template-11': caps(['buttonShadow', 'underline']),
   'template-12': caps(['buttonShadow', 'underline']),
   'template-13': caps(['buttonShadow', 'underline']),
+  'template-14': caps(['buttonShadow', 'underline']),
 };
 
 /** CSS file stem → layout template id(s) for the token check script. */
@@ -244,6 +245,7 @@ export const TEMPLATE_STYLE_FILES: Record<string, LayoutTemplateId[]> = {
   'landing-spotlight': ['template-7'],
   'landing-gather': ['template-8'],
   'landing-pulse': ['template-11', 'template-12', 'template-13'],
+  'landing-literary': ['template-14'],
 };
 
 export type ContrastWarning = {

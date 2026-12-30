@@ -31,6 +31,9 @@ import {
   trackOrganizerViewContent,
 } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
+import { ticketWording } from '../utils/ticketWording';
+import { isLiteraryTemplate, loadLiteraryFonts } from '../utils/literaryTheme';
+import { LiteraryNotice } from '../components/landing/LiteraryCheckoutChrome';
 
 type EventFetchResult = {
   event: Event;
@@ -168,6 +171,10 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
 
   useEffect(() => {
     if (!event) return;
+    if (isLiteraryTemplate(event.templateId)) {
+      loadLiteraryFonts();
+      return;
+    }
     const design = resolveLandingDesign(event.customization, event.templateId);
     const needItalic = !!(
       event.customization?.h1Italic ||
@@ -378,7 +385,17 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
     );
   }
 
+  const isLiterary = isLiteraryTemplate(event.templateId);
+
   if (event.status !== 'published') {
+    if (isLiterary) {
+      return (
+        <LiteraryNotice
+          title={event.title}
+          message="This event is not published yet. Check back when passes go live."
+        />
+      );
+    }
     return (
       <div className="flex min-h-screen items-center justify-center px-4" style={{ ...landingCssVars(event.customization, event.templateId), background: 'var(--landing-page-bg)' }}>
         <div
@@ -400,25 +417,31 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
     <div style={landingCssVars(event.customization, event.templateId)} className="min-h-dvh transition-[background] duration-700">
       {ticketSalesClosed ? (
         <div
-          className="relative z-20 border-b px-4 py-2.5 text-center text-xs font-semibold sm:text-sm"
+          className={`relative z-20 border-b px-4 py-2.5 text-center text-xs font-semibold sm:text-sm ${
+            isLiterary ? 'literary-tokens' : ''
+          }`}
           style={{
             borderColor: 'var(--landing-border)',
-            background: 'color-mix(in srgb, #b45309 16%, var(--landing-surface))',
+            background: isLiterary
+              ? 'color-mix(in srgb, var(--primary) 10%, var(--landing-surface))'
+              : 'color-mix(in srgb, #b45309 16%, var(--landing-surface))',
             color: 'var(--landing-text)',
           }}
         >
-          {eventTicketSalesClosedMessage()}
+          {ticketWording(event.templateId, eventTicketSalesClosedMessage())}
         </div>
       ) : limitsSummary ? (
         <div
-          className="relative z-20 border-b px-4 py-2.5 text-center text-xs font-semibold sm:text-sm"
+          className={`relative z-20 border-b px-4 py-2.5 text-center text-xs font-semibold sm:text-sm ${
+            isLiterary ? 'literary-tokens' : ''
+          }`}
           style={{
             borderColor: 'var(--landing-border)',
             background: 'color-mix(in srgb, var(--primary) 12%, var(--landing-surface))',
             color: 'var(--landing-text)',
           }}
         >
-          Ticket limit · {limitsSummary}
+          {ticketWording(event.templateId, `Ticket limit · ${limitsSummary}`)}
         </div>
       ) : null}
       {template.render({
@@ -434,7 +457,9 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
 
       {hasSelectedTickets && !checkoutOpen && !ticketSalesClosed && (
         <div
-          className="landing-glass fixed inset-x-0 bottom-0 z-[60] border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
+          className={`landing-glass fixed inset-x-0 bottom-0 z-[60] border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden ${
+            isLiterary ? 'literary-tokens literary-paybar' : ''
+          }`}
           style={{ borderColor: 'var(--landing-border)' }}
         >
           <button

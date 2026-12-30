@@ -9,6 +9,7 @@ import { LandingArenaNovaPage } from '../components/landing/LandingArenaNova';
 import { LandingSpotlightPage } from '../components/landing/LandingSpotlight';
 import { LandingGatherPage } from '../components/landing/LandingGather';
 import { LandingPulsePage } from '../components/landing/LandingPulse';
+import { LandingLiteraryPage } from '../components/landing/LandingLiterary';
 import {
   AboutBlock,
   CheckoutPanel,
@@ -35,6 +36,7 @@ export type TemplateId =
   | 'template-11'
   | 'template-12'
   | 'template-13'
+  | 'template-14'
   | 'template-canvas';
 
 /** January Club CTRL palette (Club CTRL Ember layout). */
@@ -142,6 +144,7 @@ export const LAYOUT_TEMPLATE_IDS: readonly LayoutTemplateId[] = [
   'template-11',
   'template-12',
   'template-13',
+  'template-14',
 ] as const;
 
 export function isLayoutTemplateId(id?: string | null): id is LayoutTemplateId {
@@ -160,6 +163,10 @@ export function isClubCtrlLayoutTemplate(id?: string | null): boolean {
 
 export function isClubCtrlEmberTemplate(id?: string | null): boolean {
   return id === 'template-13';
+}
+
+export function isLiteraryTemplate(id?: string | null): boolean {
+  return id === 'template-14';
 }
 
 /** Ember never shows the Pulse header cross-link (duplicate events may still have legacy fields). */
@@ -195,6 +202,11 @@ export const LANDING_LAYOUT_TEMPLATES: {
     id: 'template-13',
     name: 'Club CTRL Ember',
     description: 'Club Ctrl poster layout with warm January ember palette (#121110 / #BC372D)',
+  },
+  {
+    id: 'template-14',
+    name: 'Literary Evening',
+    description: 'Dark hero, cream event notes, and a passes rail for a ticketed talk',
   },
 ];
 
@@ -504,6 +516,14 @@ const TemplateClubCtrlEmber: LandingTemplate = {
   render: (props) => <LandingPulsePage {...props} />,
 };
 
+const TemplateLiteraryEvening: LandingTemplate = {
+  id: 'template-14',
+  name: 'Literary Evening',
+  description: 'Dark hero, cream event notes, and a passes rail for a ticketed talk.',
+  previewSeed: 'literary-evening',
+  render: (props) => <LandingLiteraryPage {...props} />,
+};
+
 export const landingTemplates: LandingTemplate[] = [
   TemplateShowcase,
   TemplateGather,
@@ -514,6 +534,7 @@ export const landingTemplates: LandingTemplate[] = [
   TemplatePulse,
   TemplateCtrl,
   TemplateClubCtrlEmber,
+  TemplateLiteraryEvening,
 ];
 
 export function getLandingTemplate(id: string | undefined): LandingTemplate {

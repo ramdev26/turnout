@@ -93,6 +93,7 @@ const TEMPLATE_CAPABILITIES = {
   'template-11': caps(['buttonShadow', 'underline']),
   'template-12': caps(['buttonShadow', 'underline']),
   'template-13': caps(['buttonShadow', 'underline']),
+  'template-14': caps(['buttonShadow', 'underline']),
 };
 
 /** Mirrors TEMPLATE_STYLE_FILES — each file checked alone (no parent merges). */
@@ -104,6 +105,7 @@ const TEMPLATE_STYLE_FILES = {
   'landing-spotlight.css': ['template-7'],
   'landing-gather.css': ['template-8'],
   'landing-pulse.css': ['template-11', 'template-12', 'template-13'],
+  'landing-literary.css': ['template-14'],
 };
 
 function requiredVarsForTemplates(templateIds) {

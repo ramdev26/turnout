@@ -4,6 +4,7 @@ import { Check, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 import { notifyPayHereOpener } from '../lib/payhereCheckout';
 import { Order } from '../types';
+import { isLiteraryOrder, loadLiteraryFonts } from '../utils/literaryTheme';
 import '../styles/order-confirmation.css';
 
 export const PayHereReturn: React.FC = () => {
@@ -13,6 +14,12 @@ export const PayHereReturn: React.FC = () => {
   const accessToken = params.get('token') || '';
   const [status, setStatus] = useState<'loading' | 'pending' | 'paid' | 'failed'>('loading');
   const [msg, setMsg] = useState<string | null>(null);
+
+  const isLiterary = isLiteraryOrder(orderId);
+
+  useEffect(() => {
+    if (isLiterary) loadLiteraryFonts();
+  }, [isLiterary]);
 
   useEffect(() => {
     if (!orderId) {
@@ -72,7 +79,7 @@ export const PayHereReturn: React.FC = () => {
   const tokenQs = accessToken ? `?token=${encodeURIComponent(accessToken)}` : '';
 
   return (
-    <div className="confirm-page confirm-loading">
+    <div className={`confirm-page confirm-loading ${isLiterary ? 'confirm-page--literary' : ''}`}>
       <div style={{ maxWidth: 380, width: '100%' }}>
         {status === 'paid' ? (
           <div className="confirm-check" style={{ margin: '0 auto 1rem' }} aria-hidden>

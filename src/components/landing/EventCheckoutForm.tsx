@@ -20,8 +20,12 @@ import { resolveOrganizerTermsHtml } from '../../utils/organizerTerms';
 import { purchaseLimitsFromEvent, purchaseLimitsSummary } from '../../utils/purchaseLimits';
 import { computeEventExtraFeeLkr, eventExtraFeeFromEvent } from '../../utils/eventExtraFee';
 import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../../utils/eventSales';
+import { ticketWording } from '../../utils/ticketWording';
 import { getTrackedLinkCode } from '../../lib/trackedLinkStorage';
 import { EventPolicyViewerModal } from './EventPolicyViewer';
+import { LiteraryCheckoutHeader } from './LiteraryCheckoutChrome';
+import { LiteraryFooter, LiteraryTitle } from './LiteraryShared';
+import { isLiteraryTemplate, rememberLiteraryOrder } from '../../utils/literaryTheme';
 import { useEmailDeliverability } from '../../hooks/useEmailDeliverability';
 import { checkEmailDeliverability } from '../../lib/plunkEmailVerify';
 
@@ -36,7 +40,7 @@ type TicketHolderInput = {
   customFields: Record<string, string>;
 };
 
-function buildTicketHolders(items: OrderItem[]): TicketHolderInput[] {
+function buildTicketHolders(items: OrderItem[], unitLabel: string): TicketHolderInput[] {
   return items.flatMap((it) =>
     Array.from({ length: it.quantity }, (_, i) => ({
       key: `${it.ticketId}-${i}`,
@@ -44,7 +48,7 @@ function buildTicketHolders(items: OrderItem[]): TicketHolderInput[] {
       ticketName: it.name,
       label:
         it.quantity > 1
-          ? `${it.name} · Ticket ${i + 1} of ${it.quantity}`
+          ? `${it.name} · ${unitLabel} ${i + 1} of ${it.quantity}`
           : it.name,
       fullName: '',
       email: '',
@@ -80,6 +84,8 @@ export const EventCheckoutForm: React.FC<Props> = ({
 }) => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const say = (copy: string) => ticketWording(event.templateId, copy);
+  const unitLabel = say('Ticket');
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [prefillReady, setPrefillReady] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -153,7 +159,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
       return;
     }
     if (!hasSelectedTickets) {
-      setCouponError('Select tickets before applying a coupon.');
+      setCouponError(say('Select tickets before applying a coupon.'));
       return;
     }
     setCouponApplying(true);
@@ -278,7 +284,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
   useEffect(() => {
     if (!assignEachTicket) return;
     setTicketHolders((prev) => {
-      const next = buildTicketHolders(orderItems);
+      const next = buildTicketHolders(orderItems, unitLabel);
       const prevByKey = Object.fromEntries(prev.map((row) => [row.key, row]));
       return next.map((row) => ({
         ...row,
@@ -288,15 +294,15 @@ export const EventCheckoutForm: React.FC<Props> = ({
         customFields: prevByKey[row.key]?.customFields ?? row.customFields,
       }));
     });
-  }, [orderItems, assignEachTicket]);
+  }, [orderItems, assignEachTicket, unitLabel]);
 
   useEffect(() => {
     if (checkoutFields.length < 1) return;
-    const count = buildTicketHolders(orderItems).length;
+    const count = buildTicketHolders(orderItems, unitLabel).length;
     setPerAttendeeCustomFields((prev) =>
       Array.from({ length: count }, (_, index) => prev[index] ?? {})
     );
-  }, [orderItems, checkoutFields.length]);
+  }, [orderItems, checkoutFields.length, unitLabel]);
 
   useEffect(() => {
     const prefillCheckout = async () => {
@@ -338,7 +344,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         if (res.order.status === 'failed') {
           throw new Error('Payment failed. Please try again.');
         }
-        lastHint = 'Payment received — confirming your tickets…';
+        lastHint = say('Payment received — confirming your tickets…');
       } catch (e: unknown) {
         const err = e as { error?: string; message?: string };
         if (err?.error === 'forbidden' || err?.error === 'missing_token') {
@@ -364,15 +370,17 @@ export const EventCheckoutForm: React.FC<Props> = ({
   }) => {
     if (!hasSelectedTickets) return;
     if (!eventTicketSalesOpen(event)) {
-      setPayError(eventTicketSalesClosedMessage());
+      setPayError(say(eventTicketSalesClosedMessage()));
       return;
     }
     const limits = purchaseLimitsFromEvent(event);
     if (limits.maxTicketsPerOrder != null && totalTicketQuantity > limits.maxTicketsPerOrder) {
       setPayError(
-        limits.maxTicketsPerOrder === 1
-          ? 'This event allows only 1 ticket per order.'
-          : `This event allows at most ${limits.maxTicketsPerOrder} tickets per order.`
+        say(
+          limits.maxTicketsPerOrder === 1
+            ? 'This event allows only 1 ticket per order.'
+            : `This event allows at most ${limits.maxTicketsPerOrder} tickets per order.`
+        )
       );
       return;
     }
@@ -474,7 +482,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           const label =
             assignEachTicket && canAssignEachTicket
               ? ticketHolders[i]?.label
-              : buildTicketHolders(orderItems)[i]?.label ?? `Ticket ${i + 1}`;
+              : buildTicketHolders(orderItems, unitLabel)[i]?.label ?? `${unitLabel} ${i + 1}`;
           const fieldErr = validateCustomFieldValues(checkoutFields, fieldSources[i] ?? {}, label);
           if (fieldErr) {
             setPayError(fieldErr);
@@ -498,6 +506,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           acceptedOrganizerTerms: true,
           acceptedEventPolicy: true,
         });
+        rememberLiteraryOrder(res.orderId, event.templateId);
         const tokenQs = res.accessToken ? `?token=${encodeURIComponent(res.accessToken)}` : '';
         navigate(`/orders/${res.orderId}/success${tokenQs}`);
       } else if (paymentMethod === 'bank_transfer' && event.allowBankTransfer) {
@@ -516,6 +525,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           acceptedOrganizerTerms: true,
           acceptedEventPolicy: true,
         });
+        rememberLiteraryOrder(res.orderId, event.templateId);
         const tokenQs = res.accessToken ? `?token=${encodeURIComponent(res.accessToken)}` : '';
         navigate(`/orders/${res.orderId}/success${tokenQs}`);
       } else if (event.allowPayhere === false) {
@@ -535,6 +545,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           acceptedOrganizerTerms: true,
           acceptedEventPolicy: true,
         });
+        rememberLiteraryOrder(res.orderId, event.templateId);
 
         // PayHere merchant secrets are domain-bound. Custom event domains must hop to the
         // approved SPA origin (app.bigturnout.co) or PayHere returns PH-0013 Unauthorized.
@@ -607,6 +618,8 @@ export const EventCheckoutForm: React.FC<Props> = ({
     event.templateId === 'template-11' ||
     event.templateId === 'template-12' ||
     event.templateId === 'template-13';
+  const isLiterary = isLiteraryTemplate(event.templateId);
+  const customFieldSelectTone = isLiterary ? 'literary' : 'light';
 
   const inputStyle: React.CSSProperties = {
     borderColor: 'var(--landing-border)',
@@ -626,7 +639,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             color: 'var(--landing-text)',
           }}
         >
-          Ticket limit · {limitsNote}
+          {say(`Ticket limit · ${limitsNote}`)}
         </p>
       ) : null}
       {orderLines.map((line) => (
@@ -859,7 +872,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         )}
         {paymentMethod === 'bank_transfer' && event.allowBankTransfer ? (
           <p className="text-xs leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
-            Next step: you&apos;ll see the account details and upload your transfer slip. Tickets unlock after
+            Next step: you&apos;ll see the account details and upload your transfer slip. {say('Tickets')} unlock after
             the organizer confirms.
           </p>
         ) : null}
@@ -887,12 +900,12 @@ export const EventCheckoutForm: React.FC<Props> = ({
       <p className="-mt-2 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
         Payment and order confirmation go here.
         {assignEachTicket
-          ? ' Each ticket holder also receives their pass by email.'
+          ? say(' Each ticket holder also receives their pass by email.')
           : buyingForSomeoneElse
-            ? ' The ticket holder receives their pass by email.'
+            ? say(' The ticket holder receives their pass by email.')
             : canAssignEachTicket
-              ? ' All tickets will be issued under this name unless you assign them below.'
-              : ' Your ticket will be issued to this email.'}
+              ? say(' All tickets will be issued under this name unless you assign them below.')
+              : say(' Your ticket will be issued to this email.')}
       </p>
 
       <label className="flex flex-col gap-1.5">
@@ -971,7 +984,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             className="mt-0.5 h-4 w-4 shrink-0"
           />
           <span>
-            <span className="font-semibold text-[var(--landing-text)]">Assign each ticket to a different person</span>
+            <span className="font-semibold text-[var(--landing-text)]">{say('Assign each ticket to a different person')}</span>
             <span className="mt-0.5 block text-xs" style={{ color: 'var(--landing-text-muted)' }}>
               Optional — each pass gets its own name, email, and QR code.
             </span>
@@ -985,9 +998,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
             <div className="flex items-start gap-2">
               <Users className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--landing-accent-text, var(--primary))' }} />
               <div>
-                <p className="text-sm font-semibold text-[var(--landing-text)]">Assign each ticket</p>
+                <p className="text-sm font-semibold text-[var(--landing-text)]">{say('Assign each ticket')}</p>
                 <p className="mt-1 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
-                  {totalTicketQuantity} tickets — enter who each pass is for.
+                  {totalTicketQuantity} {say('tickets')} — enter who each pass is for.
                 </p>
               </div>
             </div>
@@ -1017,7 +1030,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
               );
             }}
           >
-            Use my details for the first ticket
+            {say('Use my details for the first ticket')}
           </button>
           <div className="flex flex-col gap-4">
             {ticketHolders.map((row) => (
@@ -1102,6 +1115,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                       )
                     }
                     idPrefix={`holder-${row.key}`}
+                    selectTone={customFieldSelectTone}
                   />
                 ) : null}
               </div>
@@ -1123,15 +1137,15 @@ export const EventCheckoutForm: React.FC<Props> = ({
             />
             <span>
               {canAssignEachTicket
-                ? 'Buying all tickets for someone else'
-                : 'Buying this ticket for someone else'}
+                ? say('Buying all tickets for someone else')
+                : say('Buying this ticket for someone else')}
             </span>
           </label>
 
           {buyingForSomeoneElse && (
             <div className="space-y-3 rounded-xl border p-3" style={{ borderColor: 'var(--landing-border)' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-text-muted)' }}>
-                Ticket holder
+                {say('Ticket holder')}
               </p>
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-text-muted)' }}>
@@ -1170,8 +1184,8 @@ export const EventCheckoutForm: React.FC<Props> = ({
           {!buyingForSomeoneElse && (
             <p className="text-xs" style={{ color: 'var(--landing-text-muted)' }}>
               {canAssignEachTicket
-                ? `All ${totalTicketQuantity} tickets will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`
-                : `Your ticket will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`}
+                ? `${say(`All ${totalTicketQuantity} tickets`)} will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`
+                : `${say('Your ticket')} will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`}
               {buyerPhone ? ` · ${buyerPhone}` : ''}.
             </p>
           )}
@@ -1179,9 +1193,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
           {checkoutFields.length > 0 ? (
             <div className="space-y-4">
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
-                {totalTicketQuantity > 1 ? 'Additional info per ticket holder' : 'Additional information'}
+                {totalTicketQuantity > 1 ? say('Additional info per ticket holder') : 'Additional information'}
               </p>
-              {buildTicketHolders(orderItems).map((holder, index) => (
+              {buildTicketHolders(orderItems, unitLabel).map((holder, index) => (
                 <div
                   key={holder.key}
                   className="space-y-3 rounded-xl border p-3"
@@ -1206,6 +1220,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                       })
                     }
                     idPrefix={`checkout-${holder.key}`}
+                    selectTone={customFieldSelectTone}
                   />
                 </div>
               ))}
@@ -1219,7 +1234,11 @@ export const EventCheckoutForm: React.FC<Props> = ({
   );
 
   const payhereOverlay = payherePopupOpen ? (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-4">
+    <div
+      className={`fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-4 ${
+        isLiterary ? 'literary-tokens' : ''
+      }`}
+    >
       <div
         className="w-full max-w-sm rounded-2xl border p-6 text-center shadow-2xl"
         style={{
@@ -1234,7 +1253,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         />
         <p className="mt-4 text-sm font-semibold">Complete your payment</p>
         <p className="mt-2 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
-          Use the secure PayHere window on this page. Your tickets will be confirmed automatically when payment succeeds.
+          Use the secure PayHere window on this page. {say('Your tickets')} will be confirmed automatically when payment succeeds.
         </p>
       </div>
     </div>
@@ -1246,8 +1265,57 @@ export const EventCheckoutForm: React.FC<Props> = ({
       title={policyViewer?.title}
       html={policyViewer?.html}
       onClose={() => setPolicyViewer(null)}
+      className={isLiterary ? 'literary-tokens' : ''}
     />
   );
+
+  if (layout === 'page' && isLiterary) {
+    const summary = (
+      <div className="literary-card literary-card--tickets">
+        <h2 className="literary-card__title">Order summary</h2>
+        <div className="literary-card__rule" />
+        {orderSummaryCard}
+      </div>
+    );
+    const errorMessage = payError ? (
+      <p className="literary-checkout__error" role="alert">
+        {payError}
+      </p>
+    ) : null;
+
+    return (
+      <>
+        {payhereOverlay}
+        <div className="literary-tokens literary-checkout">
+          <LiteraryCheckoutHeader event={event} title={say('Your tickets')} backHref={backHref} onClose={onClose} />
+          <form onSubmit={handleSubmit(submitCheckout)} className="literary-wrap literary-checkout__grid">
+            <div className="literary-checkout__main">
+              <div className="lg:hidden">{summary}</div>
+              <div className="literary-card">
+                <h2 className="literary-card__title">Your details</h2>
+                <div className="literary-card__rule" />
+                {formFields}
+                <div className="literary-checkout__terms">{termsBlock}</div>
+                <div className="literary-checkout__actions lg:hidden">
+                  {errorMessage}
+                  {submitButton}
+                </div>
+              </div>
+            </div>
+            <aside className="literary-checkout__aside hidden lg:block">
+              {summary}
+              <div className="literary-checkout__actions">
+                {errorMessage}
+                {submitButton}
+              </div>
+            </aside>
+          </form>
+          <LiteraryFooter event={event} />
+        </div>
+        {policyModal}
+      </>
+    );
+  }
 
   if (layout === 'page') {
     // Same checkout layout/style for every theme — Pulse only remaps color tokens.
@@ -1301,7 +1369,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                 Checkout
               </p>
               <h1 className="landing-display mt-1 text-2xl sm:text-3xl" style={{ color: 'var(--landing-text)' }}>
-                Your tickets
+                {say('Your tickets')}
               </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--landing-text-muted)' }}>
                 {event.title}
@@ -1384,7 +1452,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
       {payhereOverlay}
       <div
         className={`fixed inset-0 z-[70] flex flex-col justify-end bg-black/60 sm:items-center sm:justify-center sm:p-6 lg:p-8 ${
-          isPulse ? 'landing-pulse-checkout' : ''
+          isPulse ? 'landing-pulse-checkout' : isLiterary ? 'literary-tokens' : ''
         }`}
         role="dialog"
         aria-modal="true"
@@ -1402,7 +1470,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
           }}
         >
           <div
-            className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b px-5 py-4 sm:px-7"
+            className={`sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b px-5 py-4 sm:px-7 ${
+              isLiterary ? 'literary-checkout__sheet-head' : ''
+            }`}
             style={{ borderColor: 'var(--landing-border)', background: 'var(--landing-page-bg, #ffffff)' }}
           >
             <div className="min-w-0 pr-2">
@@ -1410,7 +1480,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                 Checkout
               </p>
               <div id="landing-checkout-title" className="landing-display mt-1 text-xl sm:text-2xl">
-                Your tickets
+                {isLiterary ? <LiteraryTitle text={say('Your tickets')} /> : say('Your tickets')}
               </div>
               <div className="mt-1 truncate text-sm" style={{ color: 'var(--landing-text-muted)' }}>
                 {event.title}

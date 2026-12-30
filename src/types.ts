@@ -386,6 +386,8 @@ export interface EventCustomization {
   pulseHeaderLinkLabel?: string;
   /** Pulse template — top-right header link URL (external or absolute). */
   pulseHeaderLink?: string;
+  /** Literary Evening template — organizer's form for free student passes (https only). */
+  studentFormUrl?: string;
   /** Pulse template — giant headline (e.g. TICKETS OPEN NOW.). */
   pulseHeadline?: string;
   /** Pulse template — line under headline. */

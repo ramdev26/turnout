@@ -233,11 +233,7 @@ function send_online_event_reminder_email(
   $platform = htmlspecialchars((string)$joinMeta['platformLabel']);
   $url = (string)$joinMeta['url'];
   $safeUrl = htmlspecialchars($url);
-  $when = '';
-  $ts = strtotime((string)($eventRow['event_date'] ?? ''));
-  if ($ts !== false) {
-    $when = gmdate('D, M j · H:i', $ts) . ' UTC';
-  }
+  $when = format_local_time((string)($eventRow['event_date'] ?? ''), 'D, M j · H:i');
 
   $inner =
     '<p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hi ' . $safeName . ',</p>' .

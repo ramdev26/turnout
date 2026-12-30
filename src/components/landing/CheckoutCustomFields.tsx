@@ -8,6 +8,7 @@ type Props = {
   values: Record<string, string>;
   onChange: (values: Record<string, string>) => void;
   idPrefix?: string;
+  selectTone?: 'light' | 'literary';
 };
 
 const inputStyle: React.CSSProperties = {
@@ -16,7 +17,7 @@ const inputStyle: React.CSSProperties = {
   color: 'var(--landing-text)',
 };
 
-export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf' }: Props) {
+export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf', selectTone = 'light' }: Props) {
   if (fields.length < 1) return null;
 
   const setValue = (key: string, value: string) => onChange({ ...values, [key]: value });
@@ -82,7 +83,7 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
                 onChange={(next) => setValue(field.key, next)}
                 placeholder={field.placeholder || 'Select an option'}
                 ariaLabel={field.label}
-                tone="light"
+                tone={selectTone}
                 style={inputStyle}
                 buttonClassName="landing-checkout-input rounded-xl border px-4 py-3 outline-none focus:ring-2"
                 options={(field.options || []).map((opt) => ({
