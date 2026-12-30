@@ -47,6 +47,7 @@ function organizer_order_list_item(array $row, ?array $eventMeta = null): array 
     'ticketSummary' => $summary['ticketSummary'],
     'totalAmount' => ((int)($row['total_amount_cents'] ?? 0)) / 100,
     'status' => (string)($row['status'] ?? 'pending'),
+    'approvalStatus' => order_approval_status($row),
     'couponCode' => $couponCode !== '' ? $couponCode : null,
     'discountAmount' => $discountCents > 0 ? $discountCents / 100 : 0,
     'extraFeeAmount' => $extraFeeCents > 0 ? $extraFeeCents / 100 : 0,

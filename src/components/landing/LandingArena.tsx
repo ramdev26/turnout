@@ -19,6 +19,7 @@ import {
   landingShellStyle,
   pad2,
   resolveLandingOrganizerBrand,
+  TicketApprovalNote,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
@@ -316,6 +317,7 @@ function ArenaTicketCard({
           <p className="landing-arena-ticket-price">
             <TicketPriceDisplay ticket={ticket} />
           </p>
+          <TicketApprovalNote ticket={ticket} />
         </div>
       </div>
       <div className="landing-arena-ticket-bar">

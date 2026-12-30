@@ -8,7 +8,7 @@ import { accentButtonStyleFor, cardMutedStyleFor, cardStyleFor, fieldClassFor, f
 import { FlowAlert, FlowInput, FlowLabel } from '../flow/FlowPrimitives';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
 import { formatApiError } from '../../utils/apiError';
-import { validateCustomFieldValues, resolveCheckoutFieldType } from '../../utils/checkoutFields';
+import { validateCustomFieldValues, resolveCheckoutFieldType, YES_NO_OPTIONS } from '../../utils/checkoutFields';
 import { cn } from '../../utils/cn';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
@@ -433,11 +433,11 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
                     );
                   }
 
-                  if (type === 'radio') {
+                  if (type === 'radio' || type === 'yesno') {
                     return (
                       <fieldset key={field.id} className="space-y-2">
                         <legend>{label}</legend>
-                        {(field.options || []).map((opt) => (
+                        {(type === 'yesno' ? YES_NO_OPTIONS : field.options || []).map((opt) => (
                           <label
                             key={opt.id}
                             className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm"

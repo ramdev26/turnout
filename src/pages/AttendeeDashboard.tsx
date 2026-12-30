@@ -172,6 +172,11 @@ export const AttendeeDashboard: React.FC = () => {
                       {order.event ? `${new Date(order.event.date).toLocaleString()} • ${order.event.location}` : 'Event details unavailable'}
                     </div>
                     <div className="mt-1 text-xs text-neutral-500">Order #{order.id} • {order.attendees?.length || 0} tickets</div>
+                    {order.approvalStatus === 'pending' ? (
+                      <div className="mt-1 text-xs font-semibold text-amber-700">Waiting for the organizer to approve your request</div>
+                    ) : order.approvalStatus === 'rejected' ? (
+                      <div className="mt-1 text-xs font-semibold text-rose-700">Your request was not approved</div>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {order.event?.slug && (

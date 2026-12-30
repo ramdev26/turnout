@@ -6,9 +6,15 @@ export const CHECKOUT_FIELD_TYPES: { id: CheckoutFieldType; label: string; hint:
   { id: 'number', label: 'Number', hint: 'Numeric value' },
   { id: 'select', label: 'Dropdown', hint: 'Pick one from a list' },
   { id: 'radio', label: 'Radio buttons', hint: 'Pick one option' },
+  { id: 'yesno', label: 'Yes / No', hint: 'Answer yes or no' },
 ];
 
-const ALLOWED_TYPES = new Set<CheckoutFieldType>(['text', 'textarea', 'number', 'select', 'radio']);
+const ALLOWED_TYPES = new Set<CheckoutFieldType>(['text', 'textarea', 'number', 'select', 'radio', 'yesno']);
+
+export const YES_NO_OPTIONS: CheckoutFieldOption[] = [
+  { id: 'yes', label: 'Yes', value: 'yes' },
+  { id: 'no', label: 'No', value: 'no' },
+];
 
 export function slugifyCheckoutFieldKey(label: string): string {
   const base = label
@@ -49,7 +55,7 @@ function normalizeCheckoutFieldOptions(raw: unknown): CheckoutFieldOption[] | un
   return out.length > 0 ? out : undefined;
 }
 
-export function normalizeCheckoutFields(raw: unknown): CheckoutFieldDefinition[] {
+export function normalizeCheckoutFields(raw: unknown, maxLabel = 80): CheckoutFieldDefinition[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: CheckoutFieldDefinition[] = [];
@@ -68,7 +74,7 @@ export function normalizeCheckoutFields(raw: unknown): CheckoutFieldDefinition[]
     if (needsOptions && (!options || options.length < 1)) continue;
     const def: CheckoutFieldDefinition = {
       id: String(row.id ?? `cf_${key}`),
-      label: label.slice(0, 80),
+      label: label.slice(0, maxLabel),
       key,
       required: !!row.required,
       type,
@@ -107,6 +113,10 @@ export function validateCustomFieldValues(
       return `${field.label} must be a valid number.`;
     }
 
+    if (type === 'yesno' && val !== 'yes' && val !== 'no') {
+      return `Please answer yes or no: ${field.label}`;
+    }
+
     if ((type === 'select' || type === 'radio') && field.options?.length) {
       const allowed = new Set(field.options.map((o) => o.value));
       if (!allowed.has(val)) {
@@ -126,8 +136,9 @@ export function formatCustomFieldDisplayValue(
   if (!val) return '—';
   if (!field) return val;
   const type = resolveCheckoutFieldType(field.type);
-  if ((type === 'select' || type === 'radio') && field.options?.length) {
-    const match = field.options.find((o) => o.value === val || o.label === val);
+  const options = type === 'yesno' ? YES_NO_OPTIONS : type === 'select' || type === 'radio' ? field.options : undefined;
+  if (options?.length) {
+    const match = options.find((o) => o.value === val || o.label === val);
     if (match) return match.label;
   }
   return val;
@@ -135,6 +146,7 @@ export function formatCustomFieldDisplayValue(
 
 export function humanizeCustomFieldKey(key: string): string {
   return key
+    .replace(/^tq_/, '')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .trim() || key;

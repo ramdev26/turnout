@@ -22,7 +22,9 @@ import { FlowAlert, FlowButton, FlowCard, FlowPage, APP_FLOW_UI } from '../compo
 import { organizerMainNav } from '../utils/organizerNav';
 import { accentButtonStyleFor, cardMutedStyleFor } from '../themes/flowUi';
 
-function statusLabel(status: string): string {
+function statusLabel(status: string, approvalStatus?: Order['approvalStatus']): string {
+  if (approvalStatus === 'pending') return 'Awaiting approval';
+  if (approvalStatus === 'rejected') return 'Not approved';
   if (status === 'paid') return 'Paid';
   if (status === 'pending') return 'Pending';
   if (status === 'failed') return 'Failed / Cancelled';
@@ -223,7 +225,7 @@ export const OrganizerOrderDetail: React.FC = () => {
                       className="rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide"
                       style={statusStyle(order.status)}
                     >
-                      {statusLabel(order.status)}
+                      {statusLabel(order.status, order.approvalStatus)}
                     </span>
                   </div>
                   <p className="mt-1 text-sm" style={{ color: ui.textMuted }}>
@@ -270,6 +272,24 @@ export const OrganizerOrderDetail: React.FC = () => {
                   ) : null}
                 </div>
               </div>
+
+              {order.approvalStatus === 'pending' ? (
+                <div className="mt-5 rounded-2xl border p-4" style={cardMutedStyle}>
+                  <p className="font-semibold" style={{ color: ui.text }}>
+                    Waiting for your approval
+                  </p>
+                  <p className="mt-0.5 text-sm" style={{ color: ui.textMuted }}>
+                    No ticket has been issued. Read the answers, then approve or reject this request.
+                  </p>
+                  <Link
+                    to={`/dashboard/events/${order.eventId}/checkin?tab=registrations`}
+                    className="mt-3 inline-flex rounded-xl px-3.5 py-2 text-sm font-semibold"
+                    style={accentButtonStyleFor(ui)}
+                  >
+                    Review registrations
+                  </Link>
+                </div>
+              ) : null}
 
               {isPendingBank ? (
                 <div className="mt-5 rounded-2xl border p-4" style={cardMutedStyle}>
@@ -412,7 +432,11 @@ export const OrganizerOrderDetail: React.FC = () => {
                 <p className="mt-3 text-sm" style={{ color: ui.textMuted }}>
                   {order.status === 'paid'
                     ? 'No attendee passes found for this order.'
-                    : 'Passes are issued after the order is paid or confirmed.'}
+                    : order.approvalStatus === 'rejected'
+                      ? 'This registration was not approved, so no pass was issued.'
+                      : order.approvalStatus === 'pending'
+                        ? 'Passes are issued after you approve this registration.'
+                        : 'Passes are issued after the order is paid or confirmed.'}
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2">

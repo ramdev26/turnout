@@ -17,6 +17,7 @@ require __DIR__ . '/lib/tickets.php';
 require __DIR__ . '/lib/organizer_payment.php';
 require __DIR__ . '/lib/organizer_paid_event.php';
 require __DIR__ . '/lib/bank_transfer.php';
+require __DIR__ . '/lib/registrations.php';
 require __DIR__ . '/lib/user_migrations.php';
 require __DIR__ . '/lib/email_verification.php';
 require __DIR__ . '/lib/google_auth.php';
@@ -953,6 +954,8 @@ function payhere_fulfill_paid_order(PDO $pdo, int $orderId, ?string $paymentId =
   if ($check->fetch()) {
     return;
   }
+
+  assert_order_does_not_need_approval($pdo, $orderId);
 
   $o = $pdo->prepare(
     'SELECT event_id, buyer_user_id, buyer_name, buyer_email, buyer_phone, tickets_json, total_amount_cents, status
@@ -2913,7 +2916,10 @@ if ($path === '/payhere/initiate' && $method === 'POST') {
 
   $normalized = normalize_order_items_from_db($pdo, $eventId, $items);
   $checkoutFields = checkout_fields_from_event_row($ev);
+  $ticketRules = load_ticket_rules($pdo, $eventId);
+  reject_approval_ticket_payment($ticketRules, $normalized['items']);
   validate_attendees_for_order($normalized['items'], $attendees, $checkoutFields);
+  $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
   enforce_purchase_limits($pdo, $ev, $normalized['items'], $buyerEmail, $buyerPhone, $attendees);
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
@@ -3055,7 +3061,7 @@ if (preg_match('#^/payhere/checkout/(\\d+)$#', $path, $m) && $method === 'GET') 
   if (!$order) {
     json_response(404, ['error' => 'order_not_found']);
   }
-  if (strtolower(trim((string)($order['status'] ?? ''))) !== 'pending') {
+  if (strtolower(trim((string)($order['status'] ?? ''))) !== 'pending' || order_approval_status($order) !== null) {
     json_response(400, [
       'error' => 'order_not_pending',
       'message' => 'This order is no longer awaiting payment.',
@@ -3493,6 +3499,7 @@ if ($path === '/events' && $method === 'POST') {
   assert_organizer_can_sell_paid_ticket_list($pdo, $eventOwnerId, $tickets);
   $baseSlug = $requestedSlug !== '' ? slugify($requestedSlug) : slugify($title);
   $slug = unique_slug($pdo, $baseSlug);
+  ensure_registration_columns($pdo);
   $pdo->beginTransaction();
   try {
     $ins = $pdo->prepare('INSERT INTO events (organizer_user_id, slug, title, description, event_date, location, banner_url, template_id, customization_json, status, event_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -3529,6 +3536,7 @@ if ($path === '/events' && $method === 'POST') {
       validate_ticket_early_bird($price, $earlyBird, $quantity);
       $bulkOffers = parse_bulk_offers_from_body($t);
       validate_ticket_bulk_offers($price, $bulkOffers);
+      $registration = parse_ticket_registration_settings($t, $price);
       [$ebPriceCents, $ebEndAt, $ebLimit] = ticket_early_bird_db_values($earlyBird);
       $ticketIns->execute([
         $eventId,
@@ -3542,6 +3550,7 @@ if ($path === '/events' && $method === 'POST') {
         $ebLimit,
         bulk_offers_json_from_list($bulkOffers),
       ]);
+      save_ticket_registration_settings($pdo, (int)$pdo->lastInsertId(), $registration);
     }
 
     write_log($pdo, $uid, 'organizer', 'event.created', 'event', (string)$eventId, ['title' => $title]);
@@ -3578,8 +3587,7 @@ if (preg_match('#^/events/(\\d+)/duplicate$#', $path, $m) && $method === 'POST')
   deny_unless_event_row_access($pdo, $row, $uid, 'editor');
 
   $ticketsStmt = $pdo->prepare(
-    'SELECT name, price_cents, quantity, description, early_bird_price_cents, early_bird_end_at, early_bird_limit, bulk_offers_json
-     FROM tickets WHERE event_id = ? ORDER BY id ASC'
+    'SELECT * FROM tickets WHERE event_id = ? ORDER BY id ASC'
   );
   $ticketsStmt->execute([$eventId]);
   $sourceTickets = $ticketsStmt->fetchAll();
@@ -3592,6 +3600,7 @@ if (preg_match('#^/events/(\\d+)/duplicate$#', $path, $m) && $method === 'POST')
   if (!is_array($customizationCopy)) $customizationCopy = [];
   unset($customizationCopy['customDomain'], $customizationCopy['dnsConfigured']);
 
+  ensure_registration_columns($pdo);
   $pdo->beginTransaction();
   try {
     ensure_events_custom_domain_column($pdo);
@@ -3628,6 +3637,10 @@ if (preg_match('#^/events/(\\d+)/duplicate$#', $path, $m) && $method === 'POST')
         $t['early_bird_end_at'] ?? null,
         $t['early_bird_limit'] ?? null,
         $t['bulk_offers_json'] ?? null,
+      ]);
+      save_ticket_registration_settings($pdo, (int)$pdo->lastInsertId(), [
+        'requiresApproval' => ticket_requires_approval($t),
+        'questions' => ticket_questions_from_row($t),
       ]);
     }
     $pdo->commit();
@@ -4458,6 +4471,9 @@ if (preg_match('#^/events/(\\d+)/tickets$#', $path, $m) && $method === 'POST') {
   [$ebPriceCents, $ebEndAt, $ebLimit] = ticket_early_bird_db_values($earlyBird);
   $bulkOffers = parse_bulk_offers_from_body($body);
   validate_ticket_bulk_offers($price, $bulkOffers);
+  $registration = parse_ticket_registration_settings($body, $price);
+  ensure_registration_columns($pdo);
+  $pdo->beginTransaction();
   $ins = $pdo->prepare(
     'INSERT INTO tickets (event_id, name, price_cents, quantity, sold, description, early_bird_price_cents, early_bird_end_at, early_bird_limit, early_bird_sold, bulk_offers_json)
      VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 0, ?)'
@@ -4474,6 +4490,8 @@ if (preg_match('#^/events/(\\d+)/tickets$#', $path, $m) && $method === 'POST') {
     bulk_offers_json_from_list($bulkOffers),
   ]);
   $ticketId = (int)$pdo->lastInsertId();
+  save_ticket_registration_settings($pdo, $ticketId, $registration);
+  $pdo->commit();
 
   $created = $pdo->prepare('SELECT * FROM tickets WHERE id = ? LIMIT 1');
   $created->execute([$ticketId]);
@@ -4515,6 +4533,9 @@ if (preg_match('#^/events/(\\d+)/tickets/(\\d+)$#', $path, $m) && $method === 'P
   assert_organizer_can_sell_paid_tickets($pdo, (int)$row['organizer_user_id'], max($price, ($earlyBird['priceCents'] ?? 0) / 100));
 
   [$ebPriceCents, $ebEndAt, $ebLimit] = ticket_early_bird_db_values($earlyBird);
+  $registration = parse_ticket_registration_settings($body, $price, $ticket);
+  ensure_registration_columns($pdo);
+  $pdo->beginTransaction();
   $upd = $pdo->prepare(
     'UPDATE tickets SET name = ?, price_cents = ?, quantity = ?, description = ?, early_bird_price_cents = ?, early_bird_end_at = ?, early_bird_limit = ?, bulk_offers_json = ? WHERE id = ? AND event_id = ?'
   );
@@ -4530,6 +4551,8 @@ if (preg_match('#^/events/(\\d+)/tickets/(\\d+)$#', $path, $m) && $method === 'P
     $ticketId,
     $eventId,
   ]);
+  save_ticket_registration_settings($pdo, $ticketId, $registration);
+  $pdo->commit();
 
   $updated = $pdo->prepare('SELECT * FROM tickets WHERE id = ? LIMIT 1');
   $updated->execute([$ticketId]);
@@ -4553,6 +4576,12 @@ if (preg_match('#^/events/(\\d+)/tickets/(\\d+)/delete$#', $path, $m) && $method
   $r = $ticket->fetch();
   if (!$r) json_response(404, ['error' => 'ticket_not_found']);
   if ((int)$r['sold'] > 0) json_response(400, ['error' => 'ticket_has_sales']);
+  if (event_has_pending_registrations($pdo, $eventId, $ticketId)) {
+    json_response(400, [
+      'error' => 'ticket_has_requests',
+      'message' => 'Approve or reject the waiting registrations for this ticket before you delete it.',
+    ]);
+  }
 
   $del = $pdo->prepare('DELETE FROM tickets WHERE id = ? AND event_id = ?');
   $del->execute([$ticketId, $eventId]);
@@ -5222,6 +5251,32 @@ if ($path === '/orders' && $method === 'POST') {
   $normalized = normalize_order_items_from_db($pdo, $eventId, $items);
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
+  $ticketRules = load_ticket_rules($pdo, $eventId);
+  $checkoutFields = checkout_fields_from_event_row($ev);
+  $approvalTicket = approval_ticket_in_order($ticketRules, $normalizedItems);
+  if ($approvalTicket !== null) {
+    if (sms_normalize_contact($buyerPhone) === null) {
+      json_response(400, [
+        'error' => 'invalid_buyer_phone',
+        'message' => 'Enter a valid mobile number. We send the ticket by SMS once it is approved.',
+      ]);
+    }
+    if (!is_array($attendees)) json_response(400, ['error' => 'invalid_attendees']);
+    validate_attendees_for_order($normalizedItems, $attendees, $checkoutFields);
+    $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
+    enforce_purchase_limits($pdo, $ev, $normalizedItems, $buyerEmail, $buyerPhone, $attendees);
+    $orderId = create_registration_request($pdo, $eventId, $approvalTicket, $normalizedItems, $attendees, $checkoutFields, [
+      'userId' => current_user_id(),
+      'name' => $buyerName,
+      'phone' => $buyerPhone,
+      'email' => $buyerEmail,
+    ], $body);
+    json_response(201, [
+      'orderId' => (string)$orderId,
+      'accessToken' => issue_order_access_token($orderId),
+      'approvalStatus' => 'pending',
+    ]);
+  }
   $couponCode = isset($body['couponCode']) ? (string)$body['couponCode'] : '';
   $priced = apply_coupon_code_to_subtotal($pdo, $eventId, $subtotalCents, $couponCode);
   $discountCents = (int)$priced['discountCents'];
@@ -5238,8 +5293,8 @@ if ($path === '/orders' && $method === 'POST') {
   $expectedAttendees = expected_attendee_count_from_items($normalizedItems);
   if ($expectedAttendees < 1) json_response(400, ['error' => 'invalid_order_items']);
   if (!is_array($attendees) || count($attendees) < 1) json_response(400, ['error' => 'invalid_attendees']);
-  $checkoutFields = checkout_fields_from_event_row($ev);
   validate_attendees_for_order($normalizedItems, $attendees, $checkoutFields);
+  $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
   enforce_purchase_limits($pdo, $ev, $normalizedItems, $buyerEmail, $buyerPhone, $attendees);
 
   $buyerId = current_user_id();
@@ -5344,7 +5399,10 @@ if ($path === '/orders/bank-transfer' && $method === 'POST') {
 
   $normalized = normalize_order_items_from_db($pdo, $eventId, $items);
   $checkoutFields = checkout_fields_from_event_row($ev);
+  $ticketRules = load_ticket_rules($pdo, $eventId);
+  reject_approval_ticket_payment($ticketRules, $normalized['items']);
   validate_attendees_for_order($normalized['items'], $attendees, $checkoutFields);
+  $attendees = validate_ticket_answers($ticketRules, $attendees, $checkoutFields);
   enforce_purchase_limits($pdo, $ev, $normalized['items'], $buyerEmail, $buyerPhone, $attendees);
   $subtotalCents = (int)$normalized['totalCents'];
   $normalizedItems = $normalized['items'];
@@ -5587,6 +5645,40 @@ if (preg_match('#^/orders/(\\d+)/reject-bank-transfer$#', $path, $m) && $method 
   );
 
   json_response(200, ['ok' => true, 'orderId' => (string)$orderId, 'status' => 'failed']);
+}
+
+// ---- Free ticket registrations that need approval ----
+if (preg_match('#^/events/(\\d+)/registrations$#', $path, $m) && $method === 'GET') {
+  $eventId = (int)$m[1];
+  $uid = require_organizer_user_id();
+  $pdo = db();
+  require_event_access($pdo, $eventId, $uid, 'viewer');
+
+  $status = trim((string)($_GET['status'] ?? 'pending'));
+  if (!in_array($status, ['pending', 'approved', 'rejected', 'all'], true)) $status = 'pending';
+  $stmt = $pdo->prepare('SELECT * FROM events WHERE id = ? LIMIT 1');
+  $stmt->execute([$eventId]);
+  json_response(200, list_registrations($pdo, $eventId, $status, (int)($_GET['offset'] ?? 0)) + [
+    'canDecide' => user_can_access_event_row($pdo, $stmt->fetch(), $uid, 'editor'),
+  ]);
+}
+
+if (preg_match('#^/orders/(\\d+)/(approve|reject)-registration$#', $path, $m) && $method === 'POST') {
+  $orderId = (int)$m[1];
+  $uid = require_organizer_user_id();
+  $pdo = db();
+  require_registration_columns($pdo);
+  $registration = load_registration($pdo, $orderId);
+  if ($registration === null) json_response(404, ['error' => 'registration_not_found']);
+  require_event_access($pdo, (int)$registration['event_id'], $uid, 'editor');
+
+  $result = $m[2] === 'approve'
+    ? approve_registration($pdo, $orderId, $uid)
+    : reject_registration($pdo, $orderId, $uid);
+  json_response(200, $result + [
+    'ok' => true,
+    'registration' => registration_api_shape(load_registration($pdo, $orderId)),
+  ]);
 }
 
 /** Organizer: mint a fresh shareable ticket link for WhatsApp / manual send. */
@@ -5871,6 +5963,7 @@ if (preg_match('#^/orders/(\\d+)$#', $path, $m) && $method === 'GET') {
       'tickets' => $viewScope === 'attendee' ? [] : $items,
       'totalAmount' => ((int)$row['total_amount_cents']) / 100,
       'status' => $row['status'],
+      'approvalStatus' => order_approval_status($row),
       'createdAt' => gmdate('c', strtotime($row['created_at'])),
       'attendees' => $att,
       'viewScope' => $viewScope,
@@ -5938,6 +6031,7 @@ if ($path === '/me/orders' && $method === 'GET') {
       'tickets' => $items,
       'totalAmount' => ((int)$row['total_amount_cents']) / 100,
       'status' => $row['status'],
+      'approvalStatus' => order_approval_status($row),
       'createdAt' => gmdate('c', strtotime($row['created_at'])),
       'attendees' => $attendees,
       'event' => $event ? [
@@ -6628,6 +6722,7 @@ if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'POST')
     'customFields' => is_array($customFields) ? $customFields : [],
   ]];
   validate_attendees_for_order($normalizedItems, $attendees, $checkoutFields);
+  $attendees = validate_ticket_answers([], $attendees, $checkoutFields);
 
   $pdo->beginTransaction();
   try {
@@ -7232,7 +7327,7 @@ if (preg_match('#^/events/(\\d+)/attendees\\.csv$#', $path, $m) && $method === '
   deny_unless_event_row_access($pdo, $row, $uid, 'editor');
 
   $evRow = load_event_row_or_404($pdo, $eventId);
-  $checkoutFields = checkout_fields_from_event_row($evRow);
+  $checkoutFields = [...checkout_fields_from_event_row($evRow), ...event_ticket_questions($pdo, $eventId)];
 
   header('Content-Type: text/csv; charset=utf-8');
   header('Content-Disposition: attachment; filename="attendees-event-' . $eventId . '.csv"');

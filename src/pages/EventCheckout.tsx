@@ -328,6 +328,7 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
     >
       <EventCheckoutForm
         event={event}
+        tickets={tickets}
         orderItems={orderItems}
         totalAmount={totalAmount}
         layout="page"

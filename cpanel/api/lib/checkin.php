@@ -252,6 +252,7 @@ function insert_attendees_for_order(
     }
     validate_attendee_custom_fields($checkoutFields, $a['customFields'] ?? null);
     $customJson = sanitize_attendee_custom_fields($checkoutFields, $a['customFields'] ?? null);
+    $customJson = merge_ticket_answers_json($customJson, $a['customFields'] ?? null);
     $systemFields = [];
     $passId = normalize_vip_pass_id($a['passId'] ?? null);
     if ($passId !== null) $systemFields['passId'] = $passId;

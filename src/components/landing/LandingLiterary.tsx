@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import type { Event, Ticket as EventTicket } from '../../types';
 import type { LandingTemplateProps } from '../../templates/templates';
-import { ticketRemaining } from './LandingShared';
+import { TicketApprovalNote, ticketRemaining } from './LandingShared';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import { resolveEventLocationLabel } from '../../utils/eventLocation';
 import { safeStudentFormUrl } from '../../utils/studentForm';
@@ -20,6 +20,7 @@ function scrollTo(id: string) {
 }
 
 function formatRs(amount: number): string {
+  if (amount <= 0) return 'Free';
   return `Rs. ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -114,6 +115,8 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   };
 
   const priceLabel = useMemo(() => (fromPrice == null ? '—' : formatRs(fromPrice)), [fromPrice]);
+  const paidFrom = lowestPrice(tickets.filter((t) => t.price > 0));
+  const priceRangeLabel = fromPrice === 0 && paidFrom != null ? `Free or from ${formatRs(paidFrom)}` : priceLabel;
 
   return (
     <div className="literary-page">
@@ -168,7 +171,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
           </div>
           <div className="literary-strip__item">
             <span>Passes</span>
-            <strong>{priceLabel}</strong>
+            <strong>{priceRangeLabel}</strong>
           </div>
         </div>
       </div>
@@ -229,6 +232,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                         </button>
                       </div>
                       <p className="literary-ticket__avail">{seatsLeftLabel(remaining)}</p>
+                      <TicketApprovalNote ticket={ticket} className="literary-ticket__avail" />
                     </div>
                   );
                 })

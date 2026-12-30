@@ -1,7 +1,8 @@
 import React from 'react';
-import { GripVertical, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import type { CheckoutFieldDefinition, CheckoutFieldOption, CheckoutFieldType } from '../../types';
 import { CHECKOUT_FIELD_TYPES, slugifyCheckoutFieldKey } from '../../utils/checkoutFields';
+import { TICKET_QUESTION_LABEL_MAX } from '../../utils/ticketRegistration';
 import type { CreateThemeUI } from '../../themes/eventThemes';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
 
@@ -12,6 +13,8 @@ type Props = {
   fieldClass: string;
   fieldStyle: React.CSSProperties;
   cardMutedStyle: React.CSSProperties;
+  /** Questions on a single ticket: the server names their keys, so there is no key to edit. */
+  forTicket?: boolean;
 };
 
 function newOption(): CheckoutFieldOption {
@@ -32,7 +35,13 @@ function supportsPlaceholder(type: CheckoutFieldType | undefined): boolean {
   return type === 'text' || type === 'textarea' || type === 'number' || !type;
 }
 
-export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldStyle, cardMutedStyle }: Props) {
+export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldStyle, cardMutedStyle, forTicket = false }: Props) {
+  const move = (index: number, by: -1 | 1) => {
+    const next = [...fields];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    onChange(next);
+  };
+
   const update = (id: string, patch: Partial<CheckoutFieldDefinition>) => {
     onChange(
       fields.map((f) => {
@@ -40,7 +49,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
         const next = { ...f, ...patch };
         if (patch.label !== undefined && (!f.key || f.key.startsWith('field_'))) {
           const slug = slugifyCheckoutFieldKey(patch.label);
-          if (slug) next.key = slug;
+          if (slug && !fields.some((other) => other.id !== id && other.key === slug)) next.key = slug;
         }
         if (patch.type !== undefined) {
           if (needsOptions(patch.type)) {
@@ -64,7 +73,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
           const next = { ...o, ...patch };
           if (patch.label !== undefined && (!o.value || o.value.startsWith('opt_'))) {
             const slug = slugifyCheckoutFieldKey(patch.label);
-            if (slug) next.value = slug;
+            if (slug && !f.options?.some((other) => other.id !== optionId && other.value === slug)) next.value = slug;
           }
           return next;
         });
@@ -96,8 +105,9 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
     <div className="space-y-3">
       {fields.length === 0 ? (
         <p className="text-sm" style={{ color: ui.textMuted }}>
-          No extra questions yet. Add short text, numbers, dropdowns, radio buttons, or long text — each ticket holder
-          will answer them at checkout.
+          {forTicket
+            ? 'No questions yet. Add the questions people must answer to register for this ticket.'
+            : 'No extra questions yet. Add short text, numbers, dropdowns, radio buttons, yes/no, or long text — each ticket holder will answer them at checkout.'}
         </p>
       ) : null}
 
@@ -108,35 +118,57 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
             <div className="mb-3 flex items-center justify-between gap-2">
               <span
                 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide"
-                style={{ color: ui.textSubtle }}
+                style={{ color: ui.textMuted }}
               >
-                <GripVertical className="h-3.5 w-3.5 opacity-50" />
-                Field {index + 1}
+                {forTicket ? 'Question' : 'Field'} {index + 1}
               </span>
-              <button
-                type="button"
-                onClick={() => onChange(fields.filter((f) => f.id !== field.id))}
-                className="rounded-lg border border-rose-200 p-1.5 text-rose-600"
-                aria-label="Remove field"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  onClick={() => move(index, -1)}
+                  className="rounded-lg border p-1.5 disabled:opacity-35"
+                  style={{ borderColor: ui.borderColor, color: ui.text }}
+                  aria-label={`Move question ${index + 1} up`}
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={index === fields.length - 1}
+                  onClick={() => move(index, 1)}
+                  className="rounded-lg border p-1.5 disabled:opacity-35"
+                  style={{ borderColor: ui.borderColor, color: ui.text }}
+                  aria-label={`Move question ${index + 1} down`}
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange(fields.filter((f) => f.id !== field.id))}
+                  className="rounded-lg border border-rose-200 p-1.5 text-rose-600"
+                  aria-label={`Remove question ${index + 1}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                   Question label
                 </span>
                 <input
                   value={field.label}
                   onChange={(e) => update(field.id, { label: e.target.value })}
-                  placeholder="e.g. Meal preference"
+                  placeholder={forTicket ? 'e.g. Which school are you from?' : 'e.g. Meal preference'}
+                  maxLength={forTicket ? TICKET_QUESTION_LABEL_MAX : undefined}
                   className={fieldClass}
                   style={fieldStyle}
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                   Field type
                 </span>
                 <TurnoutSelect
@@ -156,23 +188,25 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
                   {CHECKOUT_FIELD_TYPES.find((t) => t.id === type)?.hint}
                 </span>
               </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
-                  Field key
-                </span>
-                <input
-                  value={field.key}
-                  onChange={(e) =>
-                    update(field.id, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })
-                  }
-                  placeholder="meal"
-                  className={`${fieldClass} font-mono text-sm`}
-                  style={fieldStyle}
-                />
-              </label>
+              {forTicket ? null : (
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
+                    Field key
+                  </span>
+                  <input
+                    value={field.key}
+                    onChange={(e) =>
+                      update(field.id, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })
+                    }
+                    placeholder="meal"
+                    className={`${fieldClass} font-mono text-sm`}
+                    style={fieldStyle}
+                  />
+                </label>
+              )}
               {supportsPlaceholder(type) ? (
                 <label className="flex flex-col gap-1.5 sm:col-span-2">
-                  <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                  <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                     Placeholder (optional)
                   </span>
                   <input
@@ -188,7 +222,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
 
             {needsOptions(type) ? (
               <div className="mt-4 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
+                <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: ui.textMuted }}>
                   Options
                 </p>
                 {(field.options || []).map((opt, optIndex) => (
@@ -234,7 +268,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
                 onChange={(e) => update(field.id, { required: e.target.checked })}
                 className="h-4 w-4"
               />
-              Required for each ticket holder
+              {forTicket ? 'Required' : 'Required for each ticket holder'}
             </label>
           </div>
         );
@@ -248,7 +282,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
         style={{ ...cardMutedStyle, color: ui.text }}
       >
         <Plus className="h-4 w-4" style={{ color: ui.accent }} />
-        Add checkout field
+        {forTicket ? 'Add question' : 'Add checkout field'}
       </button>
     </div>
   );

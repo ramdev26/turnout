@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CheckoutFieldDefinition } from '../../types';
-import { resolveCheckoutFieldType } from '../../utils/checkoutFields';
+import { resolveCheckoutFieldType, YES_NO_OPTIONS } from '../../utils/checkoutFields';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
 
 type Props = {
@@ -95,15 +95,16 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
           );
         }
 
-        if (type === 'radio') {
+        if (type === 'radio' || type === 'yesno') {
+          const options = type === 'yesno' ? YES_NO_OPTIONS : field.options || [];
           return (
             <fieldset key={field.id} className="flex flex-col gap-2">
               <legend className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-text-muted)' }}>
                 {field.label}
                 {field.required ? ' *' : ''}
               </legend>
-              <div className="space-y-2">
-                {(field.options || []).map((opt) => {
+              <div className={type === 'yesno' ? 'grid grid-cols-2 gap-2' : 'space-y-2'}>
+                {options.map((opt) => {
                   const radioId = `${inputId}-${opt.id}`;
                   return (
                     <label

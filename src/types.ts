@@ -252,7 +252,7 @@ export type LandingDisplayMode = 'auto' | 'light' | 'dark';
 export type LandingStyle = 'glass' | 'minimal' | 'bold';
 
 /** Input control for an organizer-defined checkout question. */
-export type CheckoutFieldType = 'text' | 'textarea' | 'number' | 'select' | 'radio';
+export type CheckoutFieldType = 'text' | 'textarea' | 'number' | 'select' | 'radio' | 'yesno';
 
 export type CheckoutFieldOption = {
   id: string;
@@ -599,6 +599,10 @@ export interface Ticket {
   description?: string;
   earlyBird?: TicketEarlyBird | null;
   bulkOffers?: TicketBulkOffer[];
+  /** Free tickets only: an organizer decides before a ticket is issued. */
+  requiresApproval?: boolean;
+  /** Free tickets only: asked at checkout on top of the event's own checkout fields. */
+  checkoutQuestions?: CheckoutFieldDefinition[];
 }
 
 export type Speaker = {
@@ -657,6 +661,30 @@ export interface OrderItem {
   lineTotal?: number;
 }
 
+export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
+
+export type Registration = {
+  id: string;
+  eventId: string;
+  ticketId: string;
+  ticketName: string;
+  quantity: number;
+  buyerName: string | null;
+  buyerEmail: string;
+  buyerPhone: string | null;
+  approvalStatus: RegistrationStatus;
+  attendees: {
+    fullName: string;
+    email: string;
+    phone: string | null;
+    answers: { key: string; label: string; answer: string | null }[];
+  }[];
+  createdAt: string | null;
+  decidedAt: string | null;
+  emailSent: boolean;
+  smsSent: boolean;
+};
+
 export interface Order {
   id: string;
   eventId: string;
@@ -671,6 +699,8 @@ export interface Order {
   ticketSummary?: string | null;
   totalAmount: number;
   status: 'pending' | 'paid' | 'failed';
+  /** Set on orders for a ticket that needs the organizer's approval. */
+  approvalStatus?: RegistrationStatus | null;
   paymentMethod?: 'free' | 'payhere' | 'bank_transfer' | 'manual' | 'complimentary' | 'manual_cash' | 'manual_bank' | 'manual_card' | 'manual_other' | string;
   bankTransferSlipUrl?: string | null;
   bankTransferSlipUploadedAt?: string | null;

@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS tickets (
   early_bird_limit INTEGER NULL,
   early_bird_sold INTEGER NOT NULL DEFAULT 0,
   bulk_offers_json TEXT NULL,
+  requires_approval INTEGER NOT NULL DEFAULT 0,
+  checkout_questions_json TEXT NULL,
   FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
 
@@ -59,6 +61,12 @@ CREATE TABLE IF NOT EXISTS orders (
   tickets_json TEXT NOT NULL,
   total_amount_cents INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'paid',
+  approval_status TEXT NULL,
+  approval_questions_json TEXT NULL,
+  approval_decided_at TEXT NULL,
+  approval_decided_by INTEGER NULL,
+  approval_email_sent_at TEXT NULL,
+  approval_email_recipients_json TEXT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
   FOREIGN KEY (buyer_user_id) REFERENCES users(id) ON DELETE SET NULL

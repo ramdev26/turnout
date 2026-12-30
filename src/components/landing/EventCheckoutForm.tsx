@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { Users } from 'lucide-react';
-import { Event, OrderItem, AttendeeProfile } from '../../types';
+import { Clock, Users } from 'lucide-react';
+import { Event, OrderItem, AttendeeProfile, Ticket } from '../../types';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../store/useAuthStore';
 import { formatLKRWhole } from '../../utils/money';
 import { CheckoutCustomFields } from './CheckoutCustomFields';
 import { normalizeCheckoutFields, validateCustomFieldValues } from '../../utils/checkoutFields';
+import { normalizeTicketQuestions } from '../../utils/ticketRegistration';
 import {
   preloadPayHereScript,
   startPayHereCheckout,
@@ -64,6 +65,7 @@ function isValidEmail(value: string): boolean {
 
 type Props = {
   event: Event;
+  tickets: Ticket[];
   orderItems: OrderItem[];
   totalAmount: number;
   layout: 'modal' | 'page';
@@ -75,6 +77,7 @@ type Props = {
 
 export const EventCheckoutForm: React.FC<Props> = ({
   event,
+  tickets,
   orderItems,
   totalAmount,
   layout,
@@ -221,6 +224,21 @@ export const EventCheckoutForm: React.FC<Props> = ({
     [event.customization?.checkoutFields]
   );
 
+  /** Event-level fields plus the ticket's own questions, for each ticket in this order. */
+  const fieldsByTicket = useMemo(
+    () =>
+      new Map(
+        orderItems.map((item) => {
+          const ticket = tickets.find((t) => t.id === item.ticketId);
+          return [item.ticketId, [...checkoutFields, ...normalizeTicketQuestions(ticket?.checkoutQuestions)]];
+        })
+      ),
+    [checkoutFields, orderItems, tickets]
+  );
+  const fieldsFor = (ticketId: string) => fieldsByTicket.get(ticketId) ?? checkoutFields;
+  const hasQuestions = [...fieldsByTicket.values()].some((fields) => fields.length > 0);
+  const needsApproval = orderItems.some((item) => tickets.find((t) => t.id === item.ticketId)?.requiresApproval);
+
   const officialPageUrl = useMemo(() => {
     const fallback = event.slug
       ? `/e/${event.slug}`
@@ -297,12 +315,12 @@ export const EventCheckoutForm: React.FC<Props> = ({
   }, [orderItems, assignEachTicket, unitLabel]);
 
   useEffect(() => {
-    if (checkoutFields.length < 1) return;
+    if (!hasQuestions) return;
     const count = buildTicketHolders(orderItems, unitLabel).length;
     setPerAttendeeCustomFields((prev) =>
       Array.from({ length: count }, (_, index) => prev[index] ?? {})
     );
-  }, [orderItems, checkoutFields.length, unitLabel]);
+  }, [orderItems, hasQuestions, unitLabel]);
 
   useEffect(() => {
     const prefillCheckout = async () => {
@@ -393,7 +411,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
         return;
       }
       if (!values.buyerPhone.trim()) {
-        setPayError('Enter your mobile number for SMS order confirmation.');
+        setPayError(
+          needsApproval ? say('Enter your mobile number so we can text you your ticket.') : 'Enter your mobile number for SMS order confirmation.'
+        );
         setIsPurchasing(false);
         return;
       }
@@ -473,7 +493,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         );
       }
 
-      if (checkoutFields.length > 0) {
+      if (hasQuestions) {
         const fieldSources =
           assignEachTicket && canAssignEachTicket
             ? ticketHolders.map((row) => row.customFields)
@@ -483,7 +503,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             assignEachTicket && canAssignEachTicket
               ? ticketHolders[i]?.label
               : buildTicketHolders(orderItems, unitLabel)[i]?.label ?? `${unitLabel} ${i + 1}`;
-          const fieldErr = validateCustomFieldValues(checkoutFields, fieldSources[i] ?? {}, label);
+          const fieldErr = validateCustomFieldValues(fieldsFor(attendees[i].ticketId), fieldSources[i] ?? {}, label);
           if (fieldErr) {
             setPayError(fieldErr);
             setIsPurchasing(false);
@@ -648,7 +668,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             {line.name} × {line.qty}
           </span>
           <span className="font-semibold" style={{ color: 'var(--landing-text)' }}>
-            {formatLKRWhole(line.total)}
+            {line.total <= 0 ? 'Free' : formatLKRWhole(line.total)}
           </span>
         </div>
       ))}
@@ -797,11 +817,13 @@ export const EventCheckoutForm: React.FC<Props> = ({
     ? 'Processing…'
     : !prefillReady
       ? 'Preparing…'
-      : payableTotal <= 0
-        ? 'Confirm registration'
-        : paymentMethod === 'bank_transfer' && event.allowBankTransfer
-          ? 'Continue · bank transfer'
-          : `Pay ${formatLKRWhole(payableTotal)}`;
+      : needsApproval
+        ? 'Send request'
+        : payableTotal <= 0
+          ? 'Confirm registration'
+          : paymentMethod === 'bank_transfer' && event.allowBankTransfer
+            ? 'Continue · bank transfer'
+            : `Pay ${formatLKRWhole(payableTotal)}`;
 
   const submitButton = (
     <button
@@ -881,6 +903,23 @@ export const EventCheckoutForm: React.FC<Props> = ({
 
   const formFields = (
     <div className="flex flex-col gap-3.5 sm:gap-4">
+      {needsApproval ? (
+        <div
+          className="flex items-start gap-3 rounded-xl border p-3.5"
+          style={{ borderColor: 'var(--landing-border)', background: 'var(--landing-surface-muted)' }}
+        >
+          <Clock className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--landing-accent-text, var(--primary))' }} />
+          <div>
+            <p className="text-sm font-semibold" style={{ color: 'var(--landing-text)' }}>
+              The organizer approves each request
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
+              {say('Send your request now. If it is approved, your ticket and QR code will arrive by email and SMS.')}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {user?.role === 'attendee' && (
         <div
           className="rounded-xl border p-3 text-xs font-medium"
@@ -895,17 +934,21 @@ export const EventCheckoutForm: React.FC<Props> = ({
       )}
 
       <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
-        Purchaser (you)
+        {needsApproval ? 'Your details' : 'Purchaser (you)'}
       </p>
       <p className="-mt-2 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
-        Payment and order confirmation go here.
+        {needsApproval
+          ? 'We use these details to tell you about your request.'
+          : 'Payment and order confirmation go here.'}
         {assignEachTicket
           ? say(' Each ticket holder also receives their pass by email.')
           : buyingForSomeoneElse
             ? say(' The ticket holder receives their pass by email.')
             : canAssignEachTicket
               ? say(' All tickets will be issued under this name unless you assign them below.')
-              : say(' Your ticket will be issued to this email.')}
+              : needsApproval
+                ? ''
+                : say(' Your ticket will be issued to this email.')}
       </p>
 
       <label className="flex flex-col gap-1.5">
@@ -964,7 +1007,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           style={inputStyle}
         />
         <span className="text-[11px]" style={{ color: 'var(--landing-text-muted)' }}>
-          Required for SMS order confirmation
+          {needsApproval ? say('Required to text you your ticket') : 'Required for SMS order confirmation'}
         </span>
       </label>
 
@@ -1105,9 +1148,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
                     }}
                   />
                 </label>
-                {checkoutFields.length > 0 ? (
+                {fieldsFor(row.ticketId).length > 0 ? (
                   <CheckoutCustomFields
-                    fields={checkoutFields}
+                    fields={fieldsFor(row.ticketId)}
                     values={row.customFields}
                     onChange={(values) =>
                       setTicketHolders((rows) =>
@@ -1186,16 +1229,17 @@ export const EventCheckoutForm: React.FC<Props> = ({
               {canAssignEachTicket
                 ? `${say(`All ${totalTicketQuantity} tickets`)} will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`
                 : `${say('Your ticket')} will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`}
-              {buyerPhone ? ` · ${buyerPhone}` : ''}.
+              {buyerPhone ? ` · ${buyerPhone}` : ''}
+              {needsApproval ? ' if approved' : ''}.
             </p>
           )}
 
-          {checkoutFields.length > 0 ? (
+          {hasQuestions ? (
             <div className="space-y-4">
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
                 {totalTicketQuantity > 1 ? say('Additional info per ticket holder') : 'Additional information'}
               </p>
-              {buildTicketHolders(orderItems, unitLabel).map((holder, index) => (
+              {buildTicketHolders(orderItems, unitLabel).map((holder, index) => fieldsFor(holder.ticketId).length < 1 ? null : (
                 <div
                   key={holder.key}
                   className="space-y-3 rounded-xl border p-3"
@@ -1210,7 +1254,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                     </p>
                   ) : null}
                   <CheckoutCustomFields
-                    fields={checkoutFields}
+                    fields={fieldsFor(holder.ticketId)}
                     values={perAttendeeCustomFields[index] ?? {}}
                     onChange={(values) =>
                       setPerAttendeeCustomFields((prev) => {

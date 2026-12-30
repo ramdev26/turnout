@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { Order, Event } from '../types';
-import { Check, Calendar, MapPin, Download, UploadCloud, Landmark, Ticket, RefreshCw } from 'lucide-react';
+import { Check, Calendar, Clock, MapPin, Download, UploadCloud, Landmark, Ticket, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
 import { api, toApiUrl } from '../api/client';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -12,6 +12,7 @@ import { trackOrganizerPurchase } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
 import { formatEventWhen, formatEventWhenLong } from '../utils/eventTime';
 import { isLiteraryOrder, isLiteraryTemplate, loadLiteraryFonts } from '../utils/literaryTheme';
+import { ticketWording } from '../utils/ticketWording';
 import '../styles/order-confirmation.css';
 
 type TicketPdfTemplate = 'classic' | 'midnight' | 'sunset';
@@ -519,6 +520,91 @@ export const Success: React.FC = () => {
             </button>
             <Link to="/" className="confirm-btn confirm-btn-secondary">
               Go home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (order.approvalStatus === 'pending' || order.approvalStatus === 'rejected') {
+    const waiting = order.approvalStatus === 'pending';
+    const say = (copy: string) => ticketWording(event.templateId, copy);
+    return (
+      <div className={pageClass} style={pageVars}>
+        <div className="confirm-shell">
+          <div className="confirm-hero">
+            <span className="confirm-badge">
+              {waiting ? (
+                <>
+                  <Clock className="h-3 w-3" /> Waiting for approval
+                </>
+              ) : (
+                'Not approved'
+              )}
+            </span>
+            <h1 className="confirm-title" style={{ marginTop: '0.85rem' }}>
+              {waiting ? 'Request received' : 'Your registration was not approved'}
+            </h1>
+            <p className="confirm-sub">
+              {waiting
+                ? say('The organizer will review your request. This is not a ticket yet.')
+                : say('The organizer could not approve this request, so no ticket was issued.')}
+            </p>
+          </div>
+
+          <div className="confirm-card">
+            <div className="confirm-card-body">
+              <h2 className="confirm-event-name">{event.title}</h2>
+              <div className="confirm-meta">
+                <div className="confirm-line-item">
+                  <span>Request</span>
+                  <strong>#{order.id}</strong>
+                </div>
+                {(order.tickets || []).map((t) => (
+                  <div key={t.ticketId} className="confirm-line-item">
+                    <span>{say('Ticket')}</span>
+                    <strong>
+                      {t.name} ×{t.quantity}
+                    </strong>
+                  </div>
+                ))}
+                <div className="confirm-line-item">
+                  <span>When</span>
+                  <strong>{eventWhen || 'Date to be announced'}</strong>
+                </div>
+                <div className="confirm-line-item">
+                  <span>Venue</span>
+                  <strong>{event.location}</strong>
+                </div>
+              </div>
+
+              {waiting ? (
+                <div className="confirm-section">
+                  <p className="confirm-section-label">What happens next</p>
+                  <p className="confirm-sub" style={{ margin: 0, textAlign: 'left' }}>
+                    {say('If you are approved, we will send your ticket and QR code to')} <strong>{order.buyerEmail}</strong>
+                    {order.buyerPhone ? (
+                      <>
+                        {' '}
+                        and text <strong>{order.buyerPhone}</strong>
+                      </>
+                    ) : null}
+                    . If not, we will let you know by email.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div style={{ marginTop: '1.25rem', display: 'grid', gap: '0.5rem' }}>
+            {waiting ? (
+              <button type="button" className="confirm-btn confirm-btn-primary" onClick={() => window.location.reload()}>
+                <RefreshCw className="h-4 w-4" /> Check status
+              </button>
+            ) : null}
+            <Link to={`/e/${event.slug}`} className="confirm-btn confirm-btn-secondary">
+              View event page
             </Link>
           </div>
         </div>
