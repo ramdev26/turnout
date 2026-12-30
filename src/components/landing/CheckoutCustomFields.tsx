@@ -1,12 +1,15 @@
 import React from 'react';
 import type { CheckoutFieldDefinition } from '../../types';
 import { resolveCheckoutFieldType, YES_NO_OPTIONS } from '../../utils/checkoutFields';
+import { CheckoutFileInput, type FileInputColors } from '../ui/CheckoutFileInput';
 import { TurnoutSelect } from '../ui/TurnoutSelect';
 
 type Props = {
+  eventId: string;
   fields: CheckoutFieldDefinition[];
   values: Record<string, string>;
-  onChange: (values: Record<string, string>) => void;
+  /** Called per answer, because an upload can finish while other questions are being answered. */
+  onChange: (key: string, value: string) => void;
   idPrefix?: string;
   selectTone?: 'light' | 'literary';
 };
@@ -17,10 +20,17 @@ const inputStyle: React.CSSProperties = {
   color: 'var(--landing-text)',
 };
 
-export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf', selectTone = 'light' }: Props) {
-  if (fields.length < 1) return null;
+const fileColors: FileInputColors = {
+  text: 'var(--landing-text)',
+  muted: 'var(--landing-text-muted)',
+  border: 'var(--landing-border)',
+  background: 'var(--landing-surface-muted)',
+  accent: 'var(--landing-accent-readable, var(--primary))',
+  danger: 'var(--landing-danger)',
+};
 
-  const setValue = (key: string, value: string) => onChange({ ...values, [key]: value });
+export function CheckoutCustomFields({ eventId, fields, values, onChange, idPrefix = 'cf', selectTone = 'light' }: Props) {
+  if (fields.length < 1) return null;
 
   return (
     <div className="space-y-3">
@@ -35,6 +45,20 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
           </span>
         );
 
+        if (type === 'file') {
+          return (
+            <CheckoutFileInput
+              key={field.id}
+              eventId={eventId}
+              field={field}
+              value={value}
+              onChange={(next) => onChange(field.key, next)}
+              colors={fileColors}
+              labelClassName="text-xs font-semibold uppercase tracking-wide"
+            />
+          );
+        }
+
         if (type === 'textarea') {
           return (
             <label key={field.id} className="flex flex-col gap-1.5">
@@ -44,7 +68,7 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
                 required={field.required}
                 rows={3}
                 value={value}
-                onChange={(e) => setValue(field.key, e.target.value)}
+                onChange={(e) => onChange(field.key, e.target.value)}
                 placeholder={field.placeholder || field.label}
                 className="landing-checkout-input rounded-xl border px-4 py-3 outline-none focus:ring-2"
                 style={inputStyle}
@@ -63,7 +87,7 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
                 inputMode="decimal"
                 required={field.required}
                 value={value}
-                onChange={(e) => setValue(field.key, e.target.value)}
+                onChange={(e) => onChange(field.key, e.target.value)}
                 placeholder={field.placeholder || field.label}
                 className="landing-checkout-input rounded-xl border px-4 py-3 outline-none focus:ring-2"
                 style={inputStyle}
@@ -80,7 +104,7 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
                 id={inputId}
                 value={value}
                 required={field.required}
-                onChange={(next) => setValue(field.key, next)}
+                onChange={(next) => onChange(field.key, next)}
                 placeholder={field.placeholder || 'Select an option'}
                 ariaLabel={field.label}
                 tone={selectTone}
@@ -126,7 +150,7 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
                         name={inputId}
                         required={field.required}
                         checked={value === opt.value}
-                        onChange={() => setValue(field.key, opt.value)}
+                        onChange={() => onChange(field.key, opt.value)}
                         className="h-4 w-4"
                       />
                       <span className="text-sm font-medium">{opt.label}</span>
@@ -146,7 +170,7 @@ export function CheckoutCustomFields({ fields, values, onChange, idPrefix = 'cf'
               type="text"
               required={field.required}
               value={value}
-              onChange={(e) => setValue(field.key, e.target.value)}
+              onChange={(e) => onChange(field.key, e.target.value)}
               placeholder={field.placeholder || field.label}
               className="landing-checkout-input rounded-xl border px-4 py-3 outline-none focus:ring-2"
               style={inputStyle}

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
-export type ApiResult = { status: number; body: any; text: string };
+export type ApiResult = { status: number; body: any; text: string; bytes: Buffer; headers: Headers };
 export type Account = 'owner' | 'editor' | 'viewer' | 'stranger' | 'buyer';
 
 /**
@@ -79,30 +79,35 @@ export async function startApi(env: Record<string, string> = {}) {
     [
       '-d', `sendmail_path=${sendmail}`,
       '-d', `error_log=${path.join(dir, 'php.log')}`,
+      // The limits of the PHP runtime used in production.
+      '-d', 'upload_max_filesize=6M',
+      '-d', 'post_max_size=6M',
       '-S', `127.0.0.1:${port}`,
       path.join(api, 'router.php'),
     ],
     { env: { PATH: process.env.PATH, PHP_CLI_SERVER_WORKERS: '6', ...env }, stdio: 'ignore', detached: true }
   );
 
+  const isForm = (body: unknown) => body instanceof URLSearchParams || body instanceof FormData;
   const call = async (method: string, url: string, body?: unknown, token?: string): Promise<ApiResult> => {
     const res = await fetch(`http://127.0.0.1:${port}/api${url}`, {
       method,
       redirect: 'manual',
       headers: {
-        ...(body instanceof URLSearchParams ? {} : { 'Content-Type': 'application/json' }),
+        ...(isForm(body) ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body === undefined ? undefined : body instanceof URLSearchParams ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm(body) ? (body as BodyInit) : JSON.stringify(body),
     });
-    const text = await res.text();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const text = bytes.toString('utf8');
     let parsed: any = null;
     try {
       parsed = JSON.parse(text);
     } catch {
       // Not every endpoint answers with JSON.
     }
-    return { status: res.status, body: parsed, text };
+    return { status: res.status, body: parsed, text, bytes, headers: res.headers };
   };
 
   for (let attempt = 0; ; attempt++) {
@@ -117,6 +122,9 @@ export async function startApi(env: Record<string, string> = {}) {
 
   return {
     call,
+    origin: `http://127.0.0.1:${port}`,
+    /** Where the copied API keeps files when no Blob store is configured. */
+    uploads: path.join(api, 'uploads'),
     tokens,
     sms,
     fail,

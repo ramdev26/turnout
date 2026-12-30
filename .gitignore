@@ -9,6 +9,7 @@ coverage/
 !.env
 cpanel/api/config.php
 cpanel/api/data/*.sqlite
+cpanel/api/uploads/checkout-files/
 *.zip
 .vercel
 android/sdk/

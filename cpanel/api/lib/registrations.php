@@ -347,7 +347,8 @@ function create_registration_request(
   array $attendees,
   array $eventFields,
   array $buyer,
-  array $body
+  array $body,
+  array $fileRefs
 ): int {
   require_registration_columns($pdo);
   ensure_payhere_tables($pdo);
@@ -378,6 +379,7 @@ function create_registration_request(
     $orderId = (int)$pdo->lastInsertId();
     mark_order_policy_acceptance($pdo, $orderId);
     set_order_payment_method($pdo, $orderId, 'free');
+    attach_checkout_files($pdo, $orderId, $fileRefs);
     attach_tracked_link_code_from_body($pdo, $eventId, $orderId, $body);
     $pdo->prepare('INSERT INTO order_attendee_requests (order_id, attendees_json) VALUES (?, ?)')->execute([
       $orderId,
@@ -426,7 +428,8 @@ function registration_questions_asked(array $orderRow): array {
   ];
 }
 
-function registration_api_shape(array $row): array {
+/** @param array<string, array<string, mixed>> $files Uploaded files by ref, from registration_files(). */
+function registration_api_shape(array $row, array $files): array {
   $items = json_decode((string)$row['tickets_json'], true) ?: [];
   $asked = registration_questions_asked($row);
   $attendees = [];
@@ -434,11 +437,12 @@ function registration_api_shape(array $row): array {
     $answers = [];
     foreach ([...$asked['event'], ...$asked['ticket']] as $field) {
       $value = trim((string)($attendee['customFields'][$field['key']] ?? ''));
+      $file = ($files[$value]['field_key'] ?? null) === $field['key'] ? checkout_file_api_shape($files[$value]) : null;
       $answers[] = [
         'key' => (string)$field['key'],
         'label' => (string)$field['label'],
-        'answer' => $value !== '' ? registration_answer_text($field, $value) : null,
-      ];
+        'answer' => $file['name'] ?? ($value !== '' ? registration_answer_text($field, $value) : null),
+      ] + ($file !== null ? ['file' => $file] : []);
     }
     $attendees[] = [
       'fullName' => (string)($attendee['fullName'] ?? ''),
@@ -466,6 +470,17 @@ function registration_api_shape(array $row): array {
   ];
 }
 
+/** @param list<array<string, mixed>> $rows Registrations of one event. */
+function registration_files(PDO $pdo, array $rows): array {
+  $values = [];
+  foreach ($rows as $row) {
+    foreach (json_decode((string)($row['attendees_json'] ?? ''), true) ?: [] as $attendee) {
+      array_push($values, ...array_values($attendee['customFields'] ?? []));
+    }
+  }
+  return $values !== [] ? find_checkout_files($pdo, (int)$rows[0]['event_id'], $values) : [];
+}
+
 function list_registrations(PDO $pdo, int $eventId, string $status, int $offset, int $limit = 50): array {
   $counts = ['pending' => 0, 'approved' => 0, 'rejected' => 0];
   if (!ensure_registration_columns($pdo)) {
@@ -489,12 +504,14 @@ function list_registrations(PDO $pdo, int $eventId, string $status, int $offset,
   $stmt = $pdo->prepare($sql);
   $stmt->execute($status === 'all' ? [$eventId] : [$eventId, $status]);
   $rows = $stmt->fetchAll();
+  $page = array_slice($rows, 0, $limit);
+  $files = registration_files($pdo, $page);
 
   $ticketStmt = $pdo->prepare('SELECT id, name, quantity, sold FROM tickets WHERE event_id = ? AND requires_approval = 1 ORDER BY id ASC');
   $ticketStmt->execute([$eventId]);
 
   return [
-    'registrations' => array_map('registration_api_shape', array_slice($rows, 0, $limit)),
+    'registrations' => array_map(static fn ($row) => registration_api_shape($row, $files), $page),
     'counts' => $counts,
     'tickets' => array_map(static fn ($t) => [
       'id' => (string)$t['id'],
