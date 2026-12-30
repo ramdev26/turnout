@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/local_time.php';
+
 /**
  * SMSlenz.lk transactional SMS (https://smslenz.lk/api).
  */
@@ -257,6 +259,15 @@ function release_order_confirmation_sms_slot(PDO $pdo, int $orderId): void {
   }
 }
 
+function sms_order_event_when(array $order): string {
+  $customization = json_decode((string)($order['customization_json'] ?? ''), true);
+  $rawDate = (string)($order['event_date'] ?? '');
+  if ((is_array($customization) && !empty($customization['scheduleTba'])) || strtotime($rawDate) === false) {
+    return 'date to be announced';
+  }
+  return format_local_time($rawDate, 'Y-m-d H:i');
+}
+
 /**
  * Buyer transaction SMS after a successful paid/free order confirmation.
  * Idempotent: at most one successful send per order.
@@ -303,15 +314,7 @@ function send_order_confirmation_sms(PDO $pdo, int $orderId): bool {
     $ticketUrl = mail_order_success_url($orderId);
   }
 
-  $customization = json_decode((string)($order['customization_json'] ?? ''), true);
-  $scheduleTba = is_array($customization) && !empty($customization['scheduleTba']);
-  $when = 'date to be announced';
-  if (!$scheduleTba) {
-    $ts = strtotime((string)($order['event_date'] ?? ''));
-    if ($ts !== false) {
-      $when = date('Y-m-d H:i', $ts);
-    }
-  }
+  $when = sms_order_event_when($order);
 
   $lines = [];
   $lines[] = 'Dear ' . $greeting . ',';

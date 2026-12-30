@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { Order, Event } from '../types';
 import { Check, Calendar, MapPin, Download, UploadCloud, Landmark, Ticket, RefreshCw } from 'lucide-react';
-import { format } from 'date-fns';
 import { motion } from 'motion/react';
 import { api, toApiUrl } from '../api/client';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -11,6 +10,7 @@ import { formatApiError } from '../utils/apiError';
 import { formatLKRWhole } from '../utils/money';
 import { trackOrganizerPurchase } from '../lib/organizerMarketingTags';
 import { ensureOrganizerCustomHead } from '../lib/organizerCustomHead';
+import { formatEventWhen, formatEventWhenLong } from '../utils/eventTime';
 import { isLiteraryOrder, isLiteraryTemplate, loadLiteraryFonts } from '../utils/literaryTheme';
 import '../styles/order-confirmation.css';
 
@@ -83,6 +83,25 @@ const CLUB_CTRL_EMBER_THEME = {
   lime: '#e0564b',
 };
 
+const LITERARY_THEME = {
+  primary: '#0a2423',
+  secondary: '#b81e23',
+  button: '#b81e23',
+  buttonText: '#f3eee4',
+  qrFg: '#15292b',
+  lime: '#c4cbd1',
+};
+
+/** Page tones for the Literary Evening PDF pass. */
+const LITERARY_PDF = {
+  text: [21, 41, 43],
+  muted: [79, 98, 99],
+  label: [184, 30, 35],
+  frame: [128, 137, 144],
+  panel: [243, 238, 228],
+  page: [255, 253, 249],
+} satisfies Record<string, [number, number, number]>;
+
 type PassThemeColors = {
   primary: string;
   secondary: string;
@@ -111,8 +130,11 @@ const resolvePassHeading = (event: Event | null, ticketName?: string | null) => 
 };
 
 const resolvePassTheme = (event: Event | null, ticketName?: string | null) => {
-  // Literary Evening has no gold, so its combo passes keep the event's own colours.
-  if (isBothRoomsLabel(ticketName) && !isLiteraryTemplate(event?.templateId)) {
+  // Literary Evening has one fixed palette, whatever the pass is called or the event has saved.
+  if (isLiteraryTemplate(event?.templateId)) {
+    return withPassPageVars(LITERARY_THEME, false);
+  }
+  if (isBothRoomsLabel(ticketName)) {
     return withPassPageVars(BOTH_ROOMS_THEME, true);
   }
 
@@ -357,12 +379,7 @@ export const Success: React.FC = () => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 36;
-    let eventDate = event.date || 'Date to be announced';
-    try {
-      eventDate = format(new Date(event.date), 'PPPP p');
-    } catch {
-      // Keep raw date string when parsing fails.
-    }
+    const eventDate = formatEventWhenLong(event.date) || 'Date to be announced';
     const template = (event.customization?.ticketPdfTemplateId || 'classic') as TicketPdfTemplate;
     const theme = resolvePassTheme(event, attendee.ticketName);
     const primaryRgb = hexToRgb(theme.primary, [13, 88, 91]);
@@ -378,16 +395,19 @@ export const Success: React.FC = () => {
           .toUpperCase()
           .slice(0, 28) || 'EVENT PASS';
     const footerNote = event.customization?.ticketPdfFooterNote || 'Please bring this ticket and a valid ID.';
-    const darkText: [number, number, number] = template === 'midnight' ? [229, 231, 235] : [17, 24, 39];
-    const bodyBg: [number, number, number] = template === 'midnight' ? [17, 24, 39] : [255, 255, 255];
-    const bodyBorder: [number, number, number] = template === 'midnight' ? [55, 65, 81] : [229, 231, 235];
-    const panelBg: [number, number, number] = template === 'midnight' ? [31, 41, 55] : [249, 250, 251];
+    const literary = isLiterary ? LITERARY_PDF : null;
+    const darkText: [number, number, number] = literary?.text ?? (template === 'midnight' ? [229, 231, 235] : [17, 24, 39]);
+    const bodyBg: [number, number, number] = literary?.page ?? (template === 'midnight' ? [17, 24, 39] : [255, 255, 255]);
+    const panelBg: [number, number, number] = literary?.panel ?? (template === 'midnight' ? [31, 41, 55] : [249, 250, 251]);
+    const mutedText: [number, number, number] = literary?.muted ?? [107, 114, 128];
+    const labelRgb = literary?.label ?? primaryRgb;
+    const frameRgb = literary?.frame ?? primaryRgb;
     const onPrimaryText: [number, number, number] = hexToRgb(
       theme.buttonText,
       relativeLuminance(theme.primary) >= 0.55 ? [17, 24, 39] : [255, 255, 255]
     );
 
-    if (template === 'sunset') {
+    if (template === 'sunset' && !literary) {
       doc.setFillColor(255, 247, 237);
       doc.rect(0, 0, pageWidth, doc.internal.pageSize.getHeight(), 'F');
     } else {
@@ -421,16 +441,16 @@ export const Success: React.FC = () => {
     doc.text(attendee.fullName, margin + 18, bodyTop + 24);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(11);
-    doc.setTextColor(107, 114, 128);
+    doc.setTextColor(mutedText[0], mutedText[1], mutedText[2]);
     doc.text(attendee.email, margin + 18, bodyTop + 42);
     doc.text(eventDate, margin + 18, bodyTop + 64);
     doc.text(event.location, margin + 18, bodyTop + 82, { maxWidth: 280 });
 
     const panelTop = bodyTop + 102;
-    doc.setDrawColor(primaryRgb[0], primaryRgb[1], primaryRgb[2]);
+    doc.setDrawColor(frameRgb[0], frameRgb[1], frameRgb[2]);
     doc.setFillColor(panelBg[0], panelBg[1], panelBg[2]);
     doc.roundedRect(margin, panelTop, pageWidth - margin * 2 - 200, 120, 12, 12, 'FD');
-    doc.setTextColor(primaryRgb[0], primaryRgb[1], primaryRgb[2]);
+    doc.setTextColor(labelRgb[0], labelRgb[1], labelRgb[2]);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.text('ENTRY CODE', margin + 18, panelTop + 25);
@@ -444,16 +464,16 @@ export const Success: React.FC = () => {
     if (qrCanvas) {
       const qrData = qrCanvas.toDataURL('image/png');
       doc.setFillColor(panelBg[0], panelBg[1], panelBg[2]);
-      doc.setDrawColor(primaryRgb[0], primaryRgb[1], primaryRgb[2]);
+      doc.setDrawColor(frameRgb[0], frameRgb[1], frameRgb[2]);
       doc.roundedRect(pageWidth - margin - 190, panelTop, 170, 200, 12, 12, 'FD');
       doc.addImage(qrData, 'PNG', pageWidth - margin - 170, panelTop + 20, 130, 130);
-      doc.setTextColor(primaryRgb[0], primaryRgb[1], primaryRgb[2]);
+      doc.setTextColor(labelRgb[0], labelRgb[1], labelRgb[2]);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
       doc.text('Scan at check-in', pageWidth - margin - 105, panelTop + 170, { align: 'center' });
     }
 
-    doc.setTextColor(107, 114, 128);
+    doc.setTextColor(mutedText[0], mutedText[1], mutedText[2]);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     doc.text(footerNote, margin, panelTop + 240, { maxWidth: pageWidth - margin * 2 });
@@ -469,14 +489,7 @@ export const Success: React.FC = () => {
     order?.attendees?.forEach((a) => downloadAttendeeTicket(a));
   };
 
-  const eventWhen = useMemo(() => {
-    if (!event) return '';
-    try {
-      return format(new Date(event.date), 'EEE, d MMM yyyy · h:mm a');
-    } catch {
-      return event.date;
-    }
-  }, [event]);
+  const eventWhen = event ? formatEventWhen(event.date) : '';
 
   if (loading) {
     return (

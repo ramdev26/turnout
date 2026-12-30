@@ -1,7 +1,9 @@
 <?php
 
+require_once __DIR__ . '/local_time.php';
+
 /** Bump when transaction email HTML changes — also exposed on /api/health. */
-const MAIL_LAYOUT_VERSION = 'transaction-pass-heading-v1-20261109';
+const MAIL_LAYOUT_VERSION = 'transaction-local-time-v1-20261230';
 
 function mail_layout_version(): string {
   return MAIL_LAYOUT_VERSION;
@@ -609,7 +611,7 @@ function send_admin_new_organizer_registration_email(
   $safeEmail = htmlspecialchars($orgEmail, ENT_QUOTES, 'UTF-8');
   $methodLabel = strtolower(trim($signupMethod)) === 'google' ? 'Google' : 'Email & password';
   $safeMethod = htmlspecialchars($methodLabel, ENT_QUOTES, 'UTF-8');
-  $when = htmlspecialchars(gmdate('Y-m-d H:i') . ' UTC', ENT_QUOTES, 'UTF-8');
+  $when = htmlspecialchars(format_local_time('now', 'Y-m-d H:i'), ENT_QUOTES, 'UTF-8');
 
   $row = static function (string $label, string $value): string {
     return '<tr>' .
@@ -808,6 +810,53 @@ function mail_club_ctrl_theme(): array {
 }
 
 /**
+ * Fixed Literary Evening palette. Its page ignores saved event colours, so its emails do too.
+ * Gmail on iPhone ignores dark mode styles and inverts colours itself, so every text and background
+ * pair here has to stay readable both ways round.
+ *
+ * `neutrals` swaps the shared greys for the theme's tones across the finished email.
+ */
+function mail_literary_theme(): array {
+  return [
+    'primary' => '#15292b',
+    'secondary' => '#c4cbd1',
+    'button' => '#b81e23',
+    'buttonText' => '#fffdf9',
+    'qrDark' => '15292b',
+    'qrDarkHex' => '#15292b',
+    'ink' => '#15292b',
+    'bothRooms' => false,
+    'fixed' => true,
+    'label' => '#b81e23',
+    'frame' => '#80898f',
+    'card' => '#fffdf9',
+    'headerBg' => '#0a2423',
+    'headerText' => '#f3eee4',
+    'neutrals' => [
+      '#111827' => '#15292b',
+      '#1f2937' => '#15292b',
+      '#374151' => '#15292b',
+      '#4b5563' => '#4f6263',
+      '#6b7280' => '#4f6263',
+      '#9ca3af' => '#4f6263',
+      '#f4f5f7' => '#f3eee4',
+      '#f9fafb' => '#f3eee4',
+      '#fafafa' => '#f3eee4',
+      '#f3f4f6' => '#c4cbd1',
+      '#eef0f3' => '#c4cbd1',
+      '#e5e7eb' => '#c4cbd1',
+    ],
+  ];
+}
+
+/** Email colours for a whole order: gold for pure Both Rooms orders, otherwise the event's own. */
+function mail_order_theme(array $order, array $attendees = []): array {
+  $theme = mail_event_theme_from_row($order);
+  if (!empty($theme['fixed'])) return $theme;
+  return mail_order_is_both_rooms($order, $attendees) ? mail_both_rooms_theme() : $theme;
+}
+
+/**
  * Classify whether an order mixes solo + Both Rooms passes.
  *
  * @param list<array<string,mixed>> $attendees
@@ -855,6 +904,7 @@ function mail_order_is_both_rooms(array $order, array $attendees = []): bool {
  * @return array<string,string|bool>
  */
 function mail_theme_for_pass(array $baseTheme, array $pass): array {
+  if (!empty($baseTheme['fixed'])) return $baseTheme;
   $name = (string)($pass['ticket_name'] ?? $pass['ticketName'] ?? '');
   if (mail_is_both_rooms_label($name)) {
     return mail_both_rooms_theme();
@@ -903,6 +953,10 @@ function mail_event_theme_from_row(array $orderOrEvent): array {
       ?? $customization['templateId']
       ?? ''
   )));
+
+  if ($templateId === 'template-14') {
+    return mail_literary_theme();
+  }
 
   $defaultPrimary = '#0d585b';
   $defaultSecondary = '#b8f25a';
@@ -978,15 +1032,11 @@ function mail_absolute_asset_url(string $pathOrUrl): string {
 }
 
 function mail_format_event_when(string $rawDate): string {
-  $ts = strtotime($rawDate);
-  if ($ts === false) return trim($rawDate);
-  return gmdate('D, M j, Y · g:i A', $ts) . ' UTC';
+  return format_local_time($rawDate, 'D, M j, Y · g:i A');
 }
 
 function mail_format_booking_datetime(string $rawDate): string {
-  $ts = strtotime($rawDate);
-  if ($ts === false) return trim($rawDate);
-  return gmdate('Y-m-d H:i:s', $ts);
+  return format_local_time($rawDate, 'Y-m-d H:i:s');
 }
 
 function mail_payment_mode_label(?string $method): string {
@@ -1092,7 +1142,7 @@ function send_organizer_sale_notification_email(
     if (!is_array($it)) {
       continue;
     }
-    $name = htmlspecialchars(trim((string)($it['name'] ?? $it['ticketName'] ?? 'Ticket')));
+    $name = trim((string)($it['name'] ?? $it['ticketName'] ?? 'Ticket'));
     $qty = (int)($it['quantity'] ?? 0);
     if ($qty < 1) {
       continue;
@@ -1190,7 +1240,7 @@ function mail_turnout_layout(string $headline, string $innerHtml): string {
  * Turnout appears only once in the footer as "Powered by turnout".
  * When $theme is provided, header accent + organizer label follow the event brand.
  *
- * @param array<string,string> $theme
+ * @param array<string,mixed> $theme
  */
 function mail_transaction_layout(
   string $innerHtml,
@@ -1204,23 +1254,27 @@ function mail_transaction_layout(
     : '';
 
   $primary = mail_normalize_hex((string)($theme['primary'] ?? ''), '#111827');
+  $label = (string)($theme['label'] ?? $primary);
+  $headerBg = (string)($theme['headerBg'] ?? '');
+  $headerText = (string)($theme['headerText'] ?? $primary);
   $organizerLabel = htmlspecialchars(trim($organizerName) !== '' ? trim($organizerName) : 'Organizer');
   $headerHtml =
-    '<tr><td style="height:6px;line-height:6px;font-size:0;background:' . htmlspecialchars($primary) . ';">&nbsp;</td></tr>' .
-    '<tr><td style="padding:18px 24px;border-bottom:1px solid #eef0f3;text-align:center;">' .
+    '<tr><td style="height:6px;line-height:6px;font-size:0;background:' . htmlspecialchars($label) . ';">&nbsp;</td></tr>' .
+    '<tr><td style="padding:18px 24px;border-bottom:1px solid #eef0f3;text-align:center;' .
+    ($headerBg !== '' ? 'background:' . htmlspecialchars($headerBg) . ';' : '') . '">' .
     '<div style="font-size:13px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:' .
-    htmlspecialchars($primary) . ';">' .
+    htmlspecialchars($headerText) . ';">' .
     $organizerLabel .
     '</div></td></tr>';
 
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' .
+  $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' .
     '<title>Ticket Booking Confirmation</title></head>' .
     '<body style="margin:0;padding:0;background:#f4f5f7;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1f2937;">' .
     '<!-- turnout-mail-layout:' . MAIL_LAYOUT_VERSION . ' -->' .
     $pre .
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px;">' .
     '<tr><td align="center">' .
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:4px;overflow:hidden;border:1px solid #e5e7eb;">' .
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:' . htmlspecialchars((string)($theme['card'] ?? '#ffffff')) . ';border-radius:4px;overflow:hidden;border:1px solid #e5e7eb;">' .
     $headerHtml .
     '<tr><td style="padding:0;color:#1f2937;">' . $innerHtml . '</td></tr>' .
     '<tr><td style="padding:28px 24px 32px;text-align:center;border-top:1px solid #eef0f3;background:#fafafa;">' .
@@ -1228,6 +1282,8 @@ function mail_transaction_layout(
     '<p style="margin:10px 0 0;font-size:11px;line-height:1.55;color:#9ca3af;">You received this email because a ticket order was placed using this address.</p>' .
     '</td></tr>' .
     '</table></td></tr></table></body></html>';
+
+  return strtr($html, $theme['neutrals'] ?? []);
 }
 
 function mail_event_details_block(string $eventTitle, string $eventDate, string $eventLocation, string $extraRowsHtml = ''): string {
@@ -1254,6 +1310,7 @@ function mail_cta_button(string $url, string $label, string $bg = '#c0ff72', str
     htmlspecialchars($label) . '</a></p>';
 }
 
+/** $label is plain text and escaped here; $value is HTML the caller has already escaped. */
 function mail_detail_row(string $label, string $value, bool $strong = false): string {
   $valueStyle = $strong
     ? 'font-size:15px;font-weight:700;color:#111827;text-align:right;'
@@ -1276,15 +1333,17 @@ function mail_pass_block_html(array $pass, array $theme = []): string {
   $primary = mail_normalize_hex((string)($theme['primary'] ?? ''), '#111827');
   $qrDark = (string)($theme['qrDarkHex'] ?? $primary);
   $qrImg = $qrToken !== '' ? mail_qr_image_url($qrToken, $qrDark) : '';
-  $bothRooms = !empty($theme['bothRooms']) || mail_is_both_rooms_label($rawTicket);
+  $label = (string)($theme['label'] ?? $primary);
+  $frame = (string)($theme['frame'] ?? $primary);
+  $bothRooms = empty($theme['fixed']) && (!empty($theme['bothRooms']) || mail_is_both_rooms_label($rawTicket));
   $tierLabel = $bothRooms ? 'BOTH ROOMS PASS' : 'EVENT PASS';
 
   $block =
     '<table width="100%" style="margin:0 0 14px;background:#f9fafb;border-radius:8px;border:1px solid #e5e7eb;border-top:4px solid ' .
-    htmlspecialchars($primary) . ';">' .
+    htmlspecialchars($label) . ';">' .
     '<tr><td style="padding:16px;">' .
     '<div style="font-size:10px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:' .
-    htmlspecialchars($primary) . ';">' . htmlspecialchars($tierLabel) . '</div>' .
+    htmlspecialchars($label) . ';">' . htmlspecialchars($tierLabel) . '</div>' .
     '<div style="margin-top:8px;font-size:20px;line-height:1.25;font-weight:800;color:' .
     htmlspecialchars($primary) . ';">' . $ticketName . '</div>' .
     '<div style="margin-top:6px;font-size:15px;font-weight:700;color:#111827;">' . $name . '</div>';
@@ -1293,7 +1352,7 @@ function mail_pass_block_html(array $pass, array $theme = []): string {
     $block .=
       '<div style="margin-top:14px;text-align:center;">' .
       '<div style="display:inline-block;padding:12px;border-radius:14px;background:#ffffff;border:3px solid ' .
-      htmlspecialchars($primary) . ';">' .
+      htmlspecialchars($frame) . ';">' .
       '<img src="' . htmlspecialchars($qrImg) . '" alt="Check-in QR code" width="180" height="180" style="display:block;border-radius:4px;background:#ffffff;" />' .
       '</div>' .
       '<div style="margin-top:8px;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:' .
@@ -1320,11 +1379,11 @@ function send_buyer_order_confirmation_email(
 
   $baseTheme = mail_event_theme_from_row($order);
   $mix = mail_order_pass_mix($order, $attendees);
-  // Mixed carts keep the event brand for the email shell; only pure Both Rooms orders go gold.
-  $theme = !empty($mix['exclusively_both']) ? mail_both_rooms_theme() : $baseTheme;
+  $theme = mail_order_theme($order, $attendees);
   $ctaBg = (string)$theme['button'];
   $ctaFg = (string)$theme['buttonText'];
   $accent = (string)$theme['primary'];
+  $sectionColor = (string)($theme['label'] ?? $accent);
 
   $items = json_decode((string)($order['tickets_json'] ?? '[]'), true);
   if (!is_array($items)) $items = [];
@@ -1365,7 +1424,7 @@ function send_buyer_order_confirmation_email(
   foreach ($attendees as $a) {
     $passBlocks .= mail_pass_block_html($a, mail_theme_for_pass($baseTheme, is_array($a) ? $a : []));
   }
-  $mixedPassNote = !empty($mix['mixed'])
+  $mixedPassNote = !empty($mix['mixed']) && empty($baseTheme['fixed'])
     ? '<p style="margin:0 0 12px;padding:0 28px;font-size:13px;line-height:1.55;color:#6b7280;text-align:center;">' .
       'This order has more than one ticket type. Each pass below uses its own color — ' .
       'solo room passes match the event brand; Both Rooms passes are gold.</p>'
@@ -1390,7 +1449,7 @@ function send_buyer_order_confirmation_email(
     $feeRows .= mail_detail_row('Discount', '−' . htmlspecialchars(mail_format_lkr_from_cents($discountCents)));
   }
   if ($extraFeeCents > 0) {
-    $feeRows .= mail_detail_row(htmlspecialchars($extraFeeLabel), htmlspecialchars(mail_format_lkr_from_cents($extraFeeCents)));
+    $feeRows .= mail_detail_row($extraFeeLabel, htmlspecialchars(mail_format_lkr_from_cents($extraFeeCents)));
   }
 
   $inner =
@@ -1407,14 +1466,14 @@ function send_buyer_order_confirmation_email(
     '<div style="padding:8px 28px 8px;">' .
     '<table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;">' .
     '<tr><td style="padding:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:' .
-    htmlspecialchars($accent) . ';">Booking details</td></tr>' .
+    htmlspecialchars($sectionColor) . ';">Booking details</td></tr>' .
     '</table>' .
     '<table width="100%" cellpadding="0" cellspacing="0">' .
     $detailRows .
     $feeRows .
     mail_detail_row('Total', $total, true) .
     mail_detail_row('Booking ID', htmlspecialchars($bookingId)) .
-    mail_detail_row('Booking Date &amp; Time', $bookingAt) .
+    mail_detail_row('Booking Date & Time', $bookingAt) .
     mail_detail_row('Payment Mode', $paymentMode) .
     ($eventDate !== '' ? mail_detail_row('Event date', $eventDate) : '') .
     ($eventLocation !== '' ? mail_detail_row('Venue', $eventLocation) : '') .
@@ -1422,7 +1481,7 @@ function send_buyer_order_confirmation_email(
     $mixedPassNote .
     ($passBlocks !== ''
       ? '<div style="padding:16px 28px 4px;"><div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:' .
-        htmlspecialchars($accent) . ';margin-bottom:10px;">Your passes</div>' .
+        htmlspecialchars($sectionColor) . ';margin-bottom:10px;">Your passes</div>' .
         $passBlocks . '</div>'
       : '') .
     ($otherHolderCount > 0
@@ -1458,11 +1517,11 @@ function send_attendee_ticket_email(
   string $organizerName = 'Organizer'
 ): bool {
   $baseTheme = mail_event_theme_from_row($order);
-  $mix = mail_order_pass_mix($order, $passes);
-  $theme = !empty($mix['exclusively_both']) ? mail_both_rooms_theme() : $baseTheme;
+  $theme = mail_order_theme($order, $passes);
   $ctaBg = (string)$theme['button'];
   $ctaFg = (string)$theme['buttonText'];
   $accent = (string)$theme['primary'];
+  $sectionColor = (string)($theme['label'] ?? $accent);
 
   $eventTitle = htmlspecialchars((string)$order['event_title']);
   $organizerLabel = htmlspecialchars(trim($organizerName) !== '' ? trim($organizerName) : 'Organizer');
@@ -1503,7 +1562,7 @@ function send_attendee_ticket_email(
     mail_detail_row('Booking ID', htmlspecialchars('TO' . strtoupper(dechex(max(1, $orderId))) . str_pad((string)$orderId, 4, '0', STR_PAD_LEFT))) .
     '</table></div>' .
     '<div style="padding:16px 28px 8px;"><div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:' .
-    htmlspecialchars($accent) . ';margin-bottom:10px;">Your pass' .
+    htmlspecialchars($sectionColor) . ';margin-bottom:10px;">Your pass' .
     ($passCount > 1 ? 'es' : '') . '</div>' . $passBlocks . '</div>' .
     '<div style="padding:12px 28px 28px;">' .
     '<div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:8px;">Important Instructions</div>' .
@@ -1651,8 +1710,9 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
       : null;
   }
 
-  $theme = mail_order_is_both_rooms($order) ? mail_both_rooms_theme() : mail_event_theme_from_row($order);
+  $theme = mail_order_theme($order);
   $accent = (string)$theme['primary'];
+  $sectionColor = (string)($theme['label'] ?? $accent);
   $ctaBg = (string)$theme['button'];
   $ctaFg = (string)$theme['buttonText'];
 
@@ -1672,7 +1732,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
   $detailRows = '';
   foreach ($items as $it) {
     if (!is_array($it)) continue;
-    $name = htmlspecialchars(trim((string)($it['name'] ?? $it['ticketName'] ?? 'Ticket')));
+    $name = trim((string)($it['name'] ?? $it['ticketName'] ?? 'Ticket'));
     $qty = (int)($it['quantity'] ?? 0);
     if ($qty < 1) continue;
     $unitCents = isset($it['price'])
@@ -1705,7 +1765,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
     $bannerHtml .
     '<div style="padding:28px 28px 8px;text-align:center;">' .
     '<div style="font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:' .
-    htmlspecialchars($accent) . ';">Bank transfer</div>' .
+    htmlspecialchars($sectionColor) . ';">Bank transfer</div>' .
     '<h1 style="margin:10px 0 12px;font-size:24px;line-height:1.25;font-weight:700;color:' .
     htmlspecialchars($accent) . ';">Complete your payment</h1>' .
     '<p style="margin:0 auto 8px;max-width:480px;font-size:15px;line-height:1.6;color:#4b5563;">Hi ' . $greeting .
@@ -1725,7 +1785,7 @@ function send_bank_transfer_pending_email(PDO $pdo, int $orderId, ?array $bankDe
     '</table></div>' .
     ($bankRows !== ''
       ? '<div style="padding:16px 28px 4px;"><div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:' .
-        htmlspecialchars($accent) . ';margin-bottom:10px;">Transfer to</div>' .
+        htmlspecialchars($sectionColor) . ';margin-bottom:10px;">Transfer to</div>' .
         '<table width="100%" cellpadding="0" cellspacing="0">' . $bankRows . '</table></div>'
       : '') .
     '<div style="padding:18px 28px 28px;">' .
