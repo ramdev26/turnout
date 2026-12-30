@@ -20,6 +20,7 @@ import { resolveOrganizerTermsHtml } from '../../utils/organizerTerms';
 import { purchaseLimitsFromEvent, purchaseLimitsSummary } from '../../utils/purchaseLimits';
 import { computeEventExtraFeeLkr, eventExtraFeeFromEvent } from '../../utils/eventExtraFee';
 import { eventTicketSalesClosedMessage, eventTicketSalesOpen } from '../../utils/eventSales';
+import { ticketWording } from '../../utils/ticketWording';
 import { getTrackedLinkCode } from '../../lib/trackedLinkStorage';
 import { EventPolicyViewerModal } from './EventPolicyViewer';
 import { useEmailDeliverability } from '../../hooks/useEmailDeliverability';
@@ -36,7 +37,7 @@ type TicketHolderInput = {
   customFields: Record<string, string>;
 };
 
-function buildTicketHolders(items: OrderItem[]): TicketHolderInput[] {
+function buildTicketHolders(items: OrderItem[], unitLabel: string): TicketHolderInput[] {
   return items.flatMap((it) =>
     Array.from({ length: it.quantity }, (_, i) => ({
       key: `${it.ticketId}-${i}`,
@@ -44,7 +45,7 @@ function buildTicketHolders(items: OrderItem[]): TicketHolderInput[] {
       ticketName: it.name,
       label:
         it.quantity > 1
-          ? `${it.name} · Ticket ${i + 1} of ${it.quantity}`
+          ? `${it.name} · ${unitLabel} ${i + 1} of ${it.quantity}`
           : it.name,
       fullName: '',
       email: '',
@@ -80,6 +81,8 @@ export const EventCheckoutForm: React.FC<Props> = ({
 }) => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const say = (copy: string) => ticketWording(event.templateId, copy);
+  const unitLabel = say('Ticket');
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [prefillReady, setPrefillReady] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -153,7 +156,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
       return;
     }
     if (!hasSelectedTickets) {
-      setCouponError('Select tickets before applying a coupon.');
+      setCouponError(say('Select tickets before applying a coupon.'));
       return;
     }
     setCouponApplying(true);
@@ -278,7 +281,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
   useEffect(() => {
     if (!assignEachTicket) return;
     setTicketHolders((prev) => {
-      const next = buildTicketHolders(orderItems);
+      const next = buildTicketHolders(orderItems, unitLabel);
       const prevByKey = Object.fromEntries(prev.map((row) => [row.key, row]));
       return next.map((row) => ({
         ...row,
@@ -288,15 +291,15 @@ export const EventCheckoutForm: React.FC<Props> = ({
         customFields: prevByKey[row.key]?.customFields ?? row.customFields,
       }));
     });
-  }, [orderItems, assignEachTicket]);
+  }, [orderItems, assignEachTicket, unitLabel]);
 
   useEffect(() => {
     if (checkoutFields.length < 1) return;
-    const count = buildTicketHolders(orderItems).length;
+    const count = buildTicketHolders(orderItems, unitLabel).length;
     setPerAttendeeCustomFields((prev) =>
       Array.from({ length: count }, (_, index) => prev[index] ?? {})
     );
-  }, [orderItems, checkoutFields.length]);
+  }, [orderItems, checkoutFields.length, unitLabel]);
 
   useEffect(() => {
     const prefillCheckout = async () => {
@@ -338,7 +341,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         if (res.order.status === 'failed') {
           throw new Error('Payment failed. Please try again.');
         }
-        lastHint = 'Payment received — confirming your tickets…';
+        lastHint = say('Payment received — confirming your tickets…');
       } catch (e: unknown) {
         const err = e as { error?: string; message?: string };
         if (err?.error === 'forbidden' || err?.error === 'missing_token') {
@@ -364,15 +367,17 @@ export const EventCheckoutForm: React.FC<Props> = ({
   }) => {
     if (!hasSelectedTickets) return;
     if (!eventTicketSalesOpen(event)) {
-      setPayError(eventTicketSalesClosedMessage());
+      setPayError(say(eventTicketSalesClosedMessage()));
       return;
     }
     const limits = purchaseLimitsFromEvent(event);
     if (limits.maxTicketsPerOrder != null && totalTicketQuantity > limits.maxTicketsPerOrder) {
       setPayError(
-        limits.maxTicketsPerOrder === 1
-          ? 'This event allows only 1 ticket per order.'
-          : `This event allows at most ${limits.maxTicketsPerOrder} tickets per order.`
+        say(
+          limits.maxTicketsPerOrder === 1
+            ? 'This event allows only 1 ticket per order.'
+            : `This event allows at most ${limits.maxTicketsPerOrder} tickets per order.`
+        )
       );
       return;
     }
@@ -474,7 +479,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
           const label =
             assignEachTicket && canAssignEachTicket
               ? ticketHolders[i]?.label
-              : buildTicketHolders(orderItems)[i]?.label ?? `Ticket ${i + 1}`;
+              : buildTicketHolders(orderItems, unitLabel)[i]?.label ?? `${unitLabel} ${i + 1}`;
           const fieldErr = validateCustomFieldValues(checkoutFields, fieldSources[i] ?? {}, label);
           if (fieldErr) {
             setPayError(fieldErr);
@@ -626,7 +631,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             color: 'var(--landing-text)',
           }}
         >
-          Ticket limit · {limitsNote}
+          {say(`Ticket limit · ${limitsNote}`)}
         </p>
       ) : null}
       {orderLines.map((line) => (
@@ -859,7 +864,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         )}
         {paymentMethod === 'bank_transfer' && event.allowBankTransfer ? (
           <p className="text-xs leading-relaxed" style={{ color: 'var(--landing-text-muted)' }}>
-            Next step: you&apos;ll see the account details and upload your transfer slip. Tickets unlock after
+            Next step: you&apos;ll see the account details and upload your transfer slip. {say('Tickets')} unlock after
             the organizer confirms.
           </p>
         ) : null}
@@ -887,12 +892,12 @@ export const EventCheckoutForm: React.FC<Props> = ({
       <p className="-mt-2 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
         Payment and order confirmation go here.
         {assignEachTicket
-          ? ' Each ticket holder also receives their pass by email.'
+          ? say(' Each ticket holder also receives their pass by email.')
           : buyingForSomeoneElse
-            ? ' The ticket holder receives their pass by email.'
+            ? say(' The ticket holder receives their pass by email.')
             : canAssignEachTicket
-              ? ' All tickets will be issued under this name unless you assign them below.'
-              : ' Your ticket will be issued to this email.'}
+              ? say(' All tickets will be issued under this name unless you assign them below.')
+              : say(' Your ticket will be issued to this email.')}
       </p>
 
       <label className="flex flex-col gap-1.5">
@@ -971,7 +976,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
             className="mt-0.5 h-4 w-4 shrink-0"
           />
           <span>
-            <span className="font-semibold text-[var(--landing-text)]">Assign each ticket to a different person</span>
+            <span className="font-semibold text-[var(--landing-text)]">{say('Assign each ticket to a different person')}</span>
             <span className="mt-0.5 block text-xs" style={{ color: 'var(--landing-text-muted)' }}>
               Optional — each pass gets its own name, email, and QR code.
             </span>
@@ -985,9 +990,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
             <div className="flex items-start gap-2">
               <Users className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--landing-accent-text, var(--primary))' }} />
               <div>
-                <p className="text-sm font-semibold text-[var(--landing-text)]">Assign each ticket</p>
+                <p className="text-sm font-semibold text-[var(--landing-text)]">{say('Assign each ticket')}</p>
                 <p className="mt-1 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
-                  {totalTicketQuantity} tickets — enter who each pass is for.
+                  {totalTicketQuantity} {say('tickets')} — enter who each pass is for.
                 </p>
               </div>
             </div>
@@ -1017,7 +1022,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
               );
             }}
           >
-            Use my details for the first ticket
+            {say('Use my details for the first ticket')}
           </button>
           <div className="flex flex-col gap-4">
             {ticketHolders.map((row) => (
@@ -1123,15 +1128,15 @@ export const EventCheckoutForm: React.FC<Props> = ({
             />
             <span>
               {canAssignEachTicket
-                ? 'Buying all tickets for someone else'
-                : 'Buying this ticket for someone else'}
+                ? say('Buying all tickets for someone else')
+                : say('Buying this ticket for someone else')}
             </span>
           </label>
 
           {buyingForSomeoneElse && (
             <div className="space-y-3 rounded-xl border p-3" style={{ borderColor: 'var(--landing-border)' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-text-muted)' }}>
-                Ticket holder
+                {say('Ticket holder')}
               </p>
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-text-muted)' }}>
@@ -1170,8 +1175,8 @@ export const EventCheckoutForm: React.FC<Props> = ({
           {!buyingForSomeoneElse && (
             <p className="text-xs" style={{ color: 'var(--landing-text-muted)' }}>
               {canAssignEachTicket
-                ? `All ${totalTicketQuantity} tickets will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`
-                : `Your ticket will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`}
+                ? `${say(`All ${totalTicketQuantity} tickets`)} will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`
+                : `${say('Your ticket')} will be issued to ${buyerName || 'you'} (${buyerEmail || 'your email'})`}
               {buyerPhone ? ` · ${buyerPhone}` : ''}.
             </p>
           )}
@@ -1179,9 +1184,9 @@ export const EventCheckoutForm: React.FC<Props> = ({
           {checkoutFields.length > 0 ? (
             <div className="space-y-4">
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--landing-accent-text, var(--primary))' }}>
-                {totalTicketQuantity > 1 ? 'Additional info per ticket holder' : 'Additional information'}
+                {totalTicketQuantity > 1 ? say('Additional info per ticket holder') : 'Additional information'}
               </p>
-              {buildTicketHolders(orderItems).map((holder, index) => (
+              {buildTicketHolders(orderItems, unitLabel).map((holder, index) => (
                 <div
                   key={holder.key}
                   className="space-y-3 rounded-xl border p-3"
@@ -1234,7 +1239,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
         />
         <p className="mt-4 text-sm font-semibold">Complete your payment</p>
         <p className="mt-2 text-xs" style={{ color: 'var(--landing-text-muted)' }}>
-          Use the secure PayHere window on this page. Your tickets will be confirmed automatically when payment succeeds.
+          Use the secure PayHere window on this page. {say('Your tickets')} will be confirmed automatically when payment succeeds.
         </p>
       </div>
     </div>
@@ -1301,7 +1306,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                 Checkout
               </p>
               <h1 className="landing-display mt-1 text-2xl sm:text-3xl" style={{ color: 'var(--landing-text)' }}>
-                Your tickets
+                {say('Your tickets')}
               </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--landing-text-muted)' }}>
                 {event.title}
@@ -1410,7 +1415,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
                 Checkout
               </p>
               <div id="landing-checkout-title" className="landing-display mt-1 text-xl sm:text-2xl">
-                Your tickets
+                {say('Your tickets')}
               </div>
               <div className="mt-1 truncate text-sm" style={{ color: 'var(--landing-text-muted)' }}>
                 {event.title}
