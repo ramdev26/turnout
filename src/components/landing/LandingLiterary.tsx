@@ -15,8 +15,8 @@ const DEFAULT_ABOUT = [
   DISCLAIMER,
 ].join('\n\n');
 
-/** Only the author paragraph is matched, so other text keeps its look. */
-const AUTHOR_PARAGRAPH = /^Arundhati Roy is the author of /;
+/** Titles are only set in italics in paragraphs naming the author, because "Azadi" is also an ordinary word. */
+const AUTHOR = 'Arundhati Roy';
 const BOOK_TITLES =
   /(The God of Small Things|The Ministry of Utmost Happiness|My Seditious Heart|Azadi|Mother Mary Comes to Me)/;
 
@@ -40,7 +40,7 @@ function aboutParagraphs(description: string): string[] {
 }
 
 function withItalicTitles(paragraph: string): React.ReactNode {
-  if (!AUTHOR_PARAGRAPH.test(paragraph)) return paragraph;
+  if (!paragraph.includes(AUTHOR)) return paragraph;
   // split() with a capture group puts the matched titles at the odd positions.
   return paragraph.split(BOOK_TITLES).map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part));
 }

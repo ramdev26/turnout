@@ -89,13 +89,27 @@ describe('LandingLiteraryPage wording', () => {
 describe('LandingLiteraryPage book titles', () => {
   const AUTHOR =
     'Arundhati Roy is the author of <em>The God of Small Things</em>, which won the Booker Prize in 1997, and <em>The Ministry of Utmost Happiness</em>, which was longlisted for the Booker Prize in 2017. Her non-fiction includes <em>My Seditious Heart</em>, <em>Azadi</em> and her memoir, <em>Mother Mary Comes to Me</em>. She lives in Delhi.';
-  const saved = `An evening on Mother Mary Comes to Me.\n \n${AUTHOR.replace(/<\/?em>/g, '')} \n\nSee you there.`;
-
-  it.each([['built-in text', ''], ['saved description', saved]])('are italic in the author paragraph of the %s', (_, description) => {
+  const BUILT_IN_OPENING = 'Arundhati Roy on <em>Mother Mary Comes to Me</em>: a soaring account';
+  const SAVED_OPENING = 'Arundhati Roy in conversation with Manasi Subramaniam on <em>Mother Mary Comes to Me</em>: a soaring account';
+  const plain = (html: string) => html.replace(/<\/?em>/g, '');
+  const saved = `${plain(SAVED_OPENING)}.\n \n${plain(AUTHOR)} \n\nAzadi means freedom.`;
+  const prose = (description: string) => {
     const html = render({ description });
-    const prose = html.slice(html.indexOf('literary-prose'), html.indexOf('<aside'));
-    expect(prose).toContain(`<p>${AUTHOR}</p>`);
-    expect(count(prose, '<em>')).toBe(5);
+    return html.slice(html.indexOf('literary-prose'), html.indexOf('<aside'));
+  };
+
+  it.each([['built-in text', '', BUILT_IN_OPENING], ['saved description', saved, SAVED_OPENING]])(
+    'are italic in the opening and author paragraphs of the %s',
+    (_, description, opening) => {
+      const html = prose(description);
+      expect(html).toContain(`<p>${opening}`);
+      expect(html).toContain(`<p>${AUTHOR}</p>`);
+      expect(count(html, '<em>')).toBe(6);
+    }
+  );
+
+  it('stay upright in a paragraph that does not name the author', () => {
+    expect(prose(saved)).toContain('<p>Azadi means freedom.</p>');
   });
 
   it('stay plain in the calendar link', () => {
