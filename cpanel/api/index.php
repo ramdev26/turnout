@@ -11,6 +11,7 @@ require __DIR__ . '/lib/domains.php';
 require __DIR__ . '/lib/checkin.php';
 require __DIR__ . '/lib/checkout_fields.php';
 require __DIR__ . '/lib/arena_gallery.php';
+require __DIR__ . '/lib/student_form.php';
 require __DIR__ . '/lib/organizer_team.php';
 require __DIR__ . '/lib/tickets.php';
 require __DIR__ . '/lib/organizer_payment.php';
@@ -3477,6 +3478,9 @@ if ($path === '/events' && $method === 'POST') {
       'layout' => 'standard',
     ];
   }
+  if (array_key_exists('studentFormUrl', $customization)) {
+    $customization = apply_student_form_url($customization, $customization['studentFormUrl']);
+  }
 
   $pdo = db();
   $eventOwnerId = resolve_event_owner_for_create($pdo, $uid);
@@ -4339,6 +4343,9 @@ if (preg_match('#^/events/(\\d+)/branding$#', $path, $m) && $method === 'POST') 
         'message' => 'Enter a valid link (https://… or a path starting with /).',
       ]);
     }
+  }
+  if (array_key_exists('studentFormUrl', $body)) {
+    $customization = apply_student_form_url($customization, $body['studentFormUrl']);
   }
 
   $upd = $pdo->prepare(

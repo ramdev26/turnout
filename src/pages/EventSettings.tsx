@@ -5,6 +5,7 @@ import {
   LANDING_LAYOUT_TEMPLATES,
   isClubCtrlEmberTemplate,
   isClubCtrlLayoutTemplate,
+  isLiteraryTemplate,
   isPulseFamilyTemplate,
 } from '../templates/templates';
 import {
@@ -58,6 +59,7 @@ import {
   resolveEventLocationMode,
   resolveOnlinePlatform,
 } from '../utils/eventLocation';
+import { safeStudentFormUrl, STUDENT_FORM_URL_ERROR, STUDENT_FORM_URL_MAX_LENGTH } from '../utils/studentForm';
 import { type LandingDesignValue } from '../themes/landingDesign.types';
 import { LandingDesignDock } from '../components/organizer/LandingDesignDock';
 import { EventCategoryPicker } from '../components/organizer/EventCategoryPicker';
@@ -188,6 +190,8 @@ export const EventSettings: React.FC = () => {
   const [shortDescription, setShortDescription] = useState('');
   const [pulseHeaderLinkLabel, setPulseHeaderLinkLabel] = useState('Access Club Ctrl');
   const [pulseHeaderLink, setPulseHeaderLink] = useState('');
+  const [studentFormUrl, setStudentFormUrl] = useState('');
+  const [studentFormUrlTouched, setStudentFormUrlTouched] = useState(false);
   const [locationMode, setLocationMode] = useState<EventLocationMode>('physical');
   const [location, setLocation] = useState('');
   const [locationTba, setLocationTba] = useState(false);
@@ -295,6 +299,8 @@ export const EventSettings: React.FC = () => {
             : 'Access Club Ctrl')
       );
       setPulseHeaderLink(ev.customization?.pulseHeaderLink || '');
+      setStudentFormUrl(ev.customization?.studentFormUrl || '');
+      setStudentFormUrlTouched(false);
       const mode = resolveEventLocationMode(ev.customization);
       const tbaLocation = isLocationTba(ev.customization, mode === 'online' ? '' : ev.location);
       setLocationMode(mode);
@@ -521,6 +527,7 @@ export const EventSettings: React.FC = () => {
                 pulseHeaderLink: pulseHeaderLink.trim() || undefined,
               }
           : {}),
+        ...(isLiteraryTemplate(design.templateId) ? { studentFormUrl: studentFormUrl.trim() || undefined } : {}),
       },
     };
   }, [
@@ -540,6 +547,7 @@ export const EventSettings: React.FC = () => {
     scheduleTba,
     shortDescription,
     slug,
+    studentFormUrl,
     themeId,
     title,
   ]);
@@ -621,6 +629,10 @@ export const EventSettings: React.FC = () => {
     }
   };
 
+  const studentFormUrlInvalid =
+    isLiteraryTemplate(design.templateId) && !!studentFormUrl.trim() && !safeStudentFormUrl(studentFormUrl);
+  const showStudentFormUrlError = studentFormUrlInvalid && studentFormUrlTouched;
+
   const saveBranding = async () => {
     if (!eventId) return;
     setSavingBranding(true);
@@ -634,6 +646,13 @@ export const EventSettings: React.FC = () => {
       }
       if (!locationTba && locationMode === 'online' && !isValidMeetingUrl(onlineUrl)) {
         setError('Enter a valid meeting or stream link (https://…).');
+        setSavingBranding(false);
+        return;
+      }
+
+      if (studentFormUrlInvalid) {
+        setStudentFormUrlTouched(true);
+        setError(STUDENT_FORM_URL_ERROR);
         setSavingBranding(false);
         return;
       }
@@ -667,6 +686,9 @@ export const EventSettings: React.FC = () => {
                     : 'Access Club Ctrl'),
                 pulseHeaderLink: pulseHeaderLink.trim(),
               }
+          : {}),
+        ...(isLiteraryTemplate(design.templateId)
+          ? { studentFormUrl: safeStudentFormUrl(studentFormUrl) ?? '' }
           : {}),
         scheduleTba,
         eventCategory: design.eventCategory,
@@ -746,6 +768,8 @@ export const EventSettings: React.FC = () => {
             : 'Access Club Ctrl')
       );
       setPulseHeaderLink(res.event.customization?.pulseHeaderLink || '');
+      setStudentFormUrl(res.event.customization?.studentFormUrl || '');
+      setStudentFormUrlTouched(false);
       setDesign((prev) => ({
         ...prev,
         templateId: resolveLayoutTemplateId(res.event.templateId),
@@ -1406,6 +1430,39 @@ export const EventSettings: React.FC = () => {
                       Top-right header link with arrow. Leave URL blank to show text only.
                     </p>
                   </div>
+                </div>
+              ) : null}
+              {isLiteraryTemplate(design.templateId) ? (
+                <div className="mb-4">
+                  <label
+                    htmlFor="student-form-url"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wide"
+                    style={{ color: ui.textSubtle }}
+                  >
+                    Student ticket form link
+                  </label>
+                  <input
+                    id="student-form-url"
+                    type="url"
+                    value={studentFormUrl}
+                    onChange={(e) => setStudentFormUrl(e.target.value)}
+                    onBlur={() => setStudentFormUrlTouched(true)}
+                    placeholder="https://forms.gle/…"
+                    maxLength={STUDENT_FORM_URL_MAX_LENGTH}
+                    aria-invalid={showStudentFormUrlError}
+                    aria-describedby="student-form-url-hint"
+                    className={fieldClass}
+                    style={fieldStyle}
+                  />
+                  <p
+                    id="student-form-url-hint"
+                    className={cn('mt-1 text-xs', showStudentFormUrlError && cn('font-medium', ui.isDark ? 'text-red-300' : 'text-red-600'))}
+                    style={showStudentFormUrlError ? undefined : { color: ui.textSubtle }}
+                  >
+                    {showStudentFormUrlError
+                      ? STUDENT_FORM_URL_ERROR
+                      : 'Adds a Student tickets box with a button to your Google Form. Leave blank to hide the box.'}
+                  </p>
                 </div>
               ) : null}
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide" style={{ color: ui.textSubtle }}>

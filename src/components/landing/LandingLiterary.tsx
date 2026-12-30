@@ -4,8 +4,9 @@ import type { LandingTemplateProps } from '../../templates/templates';
 import { ticketRemaining } from './LandingShared';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import { resolveEventLocationLabel } from '../../utils/eventLocation';
+import { safeStudentFormUrl } from '../../utils/studentForm';
 
-const SESSION_MINUTES = 90;
+const EVENT_MINUTES = 90;
 const DISCLAIMER = 'An independent evening, separate from the Ceylon Literary and Arts Festival.';
 const DEFAULT_ABOUT = [
   'Arundhati Roy on Mother Mary Comes to Me: a soaring account, both intimate and inspiring, of how Arundhati Roy became the person and the writer she is. Followed by questions from the audience.',
@@ -147,13 +148,14 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   ticketSalesClosed,
 }) => {
   const start = partsInColombo(event.date);
-  const endIso = addMinutes(event.date, SESSION_MINUTES);
+  const endIso = addMinutes(event.date, EVENT_MINUTES);
   const end = partsInColombo(endIso);
   const title = splitTitle(event.customization?.heroText || event.title);
   const location = resolveEventLocationLabel(event.customization, event.location);
   const venue = venueLines(location);
   const paragraphs = aboutParagraphs(event.description || '');
   const fromPrice = lowestPrice(tickets);
+  const studentFormUrl = safeStudentFormUrl(event.customization?.studentFormUrl);
   const selectedCount = tickets.reduce((sum, ticket) => sum + (selectedTickets[ticket.id] || 0), 0);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
 
@@ -196,16 +198,16 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                 <strong>{venue.name}</strong>
               </li>
               <li>
-                <span>Passes from</span>
+                <span>Tickets from</span>
                 <strong>{priceLabel}</strong>
               </li>
             </ul>
             <div className="literary-hero__cta">
-              <button type="button" className="literary-btn literary-btn--primary" onClick={() => scrollTo('literary-passes')}>
-                Get passes →
+              <button type="button" className="literary-btn literary-btn--primary" onClick={() => scrollTo('literary-tickets')}>
+                Get tickets →
               </button>
               <button type="button" className="literary-btn literary-btn--ghost" onClick={() => scrollTo('literary-about')}>
-                About this session →
+                About this event →
               </button>
             </div>
           </div>
@@ -231,7 +233,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
             <strong>{venue.name}</strong>
           </div>
           <div className="literary-strip__item">
-            <span>Passes</span>
+            <span>Tickets</span>
             <strong>{priceLabel}</strong>
           </div>
         </div>
@@ -240,7 +242,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
       <section className="literary-body" id="literary-about">
         <div className="literary-wrap literary-grid">
           <div className="literary-col-main">
-            <p className="literary-eyebrow">About this session</p>
+            <p className="literary-eyebrow">About this event</p>
             <div className="literary-prose">
               {paragraphs.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
@@ -249,11 +251,11 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
           </div>
 
           <aside className="literary-rail">
-            <div className="literary-card literary-card--tickets" id="literary-passes">
-              <h2 className="literary-card__title">Passes</h2>
+            <div className="literary-card literary-card--tickets" id="literary-tickets">
+              <h2 className="literary-card__title">Tickets</h2>
               <div className="literary-card__rule" />
               {tickets.length === 0 ? (
-                <p className="literary-muted">Passes are not on sale yet.</p>
+                <p className="literary-muted">Tickets are not on sale yet.</p>
               ) : (
                 tickets.map((ticket) => {
                   const remaining = ticketRemaining(ticket);
@@ -303,9 +305,21 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                 disabled={ticketSalesClosed || isPurchasing || tickets.length === 0}
                 onClick={book}
               >
-                {ticketSalesClosed ? 'Sales closed' : isPurchasing ? 'Processing…' : 'BOOK YOUR PASSES'}
+                {ticketSalesClosed ? 'Sales closed' : isPurchasing ? 'Processing…' : 'BOOK YOUR TICKETS'}
               </button>
             </div>
+
+            {studentFormUrl ? (
+              <div className="literary-card">
+                <h2 className="literary-card__title">Student tickets</h2>
+                <div className="literary-card__rule" />
+                <p className="literary-card__text">Student tickets are free. Fill in the form to request yours.</p>
+                <a className="literary-chip" href={studentFormUrl} target="_blank" rel="noopener noreferrer">
+                  Get student ticket
+                  <span className="sr-only"> (opens a form in a new tab)</span>
+                </a>
+              </div>
+            ) : null}
 
             <div className="literary-card">
               <h2 className="literary-card__title">Venue</h2>

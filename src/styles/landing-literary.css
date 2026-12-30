@@ -371,6 +371,12 @@
   color: var(--literary-muted);
 }
 
+.literary-card__text {
+  margin: 0 0 18px;
+  line-height: 1.65;
+  color: var(--literary-muted);
+}
+
 .literary-card address b {
   display: block;
   margin-bottom: 6px;
