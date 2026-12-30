@@ -231,12 +231,7 @@ export function TicketPriceDisplay({
   const active = Boolean(ticket.earlyBird?.active);
   const sizeClass = size === 'lg' ? 'text-lg sm:text-xl' : size === 'sm' ? 'text-sm' : 'text-base';
   if (ticket.price <= 0 && !active) {
-    return (
-      <>
-        <span className={`landing-display ${sizeClass}`}>Complimentary</span>
-        <TicketApprovalNote ticket={ticket} />
-      </>
-    );
+    return <span className={`landing-display ${sizeClass}`}>Complimentary</span>;
   }
   return (
     <div>
@@ -690,6 +685,7 @@ export function TicketsList({
                   <div className="landing-type-h3 mt-2">
                     <TicketPriceDisplay ticket={ticket} size="lg" />
                   </div>
+                  <TicketApprovalNote ticket={ticket} />
                 </div>
               </div>
               <div className="flex items-center justify-end gap-2 sm:pt-1">

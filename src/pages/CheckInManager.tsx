@@ -88,6 +88,7 @@ export const CheckInManager: React.FC = () => {
   );
   const [pendingTransfers, setPendingTransfers] = useState(0);
   const [pendingRegistrations, setPendingRegistrations] = useState(0);
+  const activeTabRef = useRef<HTMLButtonElement>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [selectedAttendee, setSelectedAttendee] = useState<Attendee | null>(null);
   const [checkoutFields, setCheckoutFields] = useState<CheckoutFieldDefinition[]>([]);
@@ -335,6 +336,10 @@ export const CheckInManager: React.FC = () => {
     [load, offline.offlineEnabled]
   );
 
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [panel, pendingRegistrations, pendingTransfers]);
+
   const badges: Partial<Record<PanelView, number>> = {
     registrations: pendingRegistrations,
     transfers: pendingTransfers,
@@ -372,8 +377,8 @@ export const CheckInManager: React.FC = () => {
       maxWidth="wide"
     >
       <FlowPage className="max-w-6xl">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex w-full overflow-x-auto rounded-xl border p-1 sm:w-auto" style={cardStyle}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="inline-flex w-full max-w-full overflow-x-auto rounded-xl border p-1 sm:w-auto" style={cardStyle}>
             {(
               [
                 { id: 'scan' as const, label: 'Scanner', icon: ScanLine },
@@ -386,6 +391,7 @@ export const CheckInManager: React.FC = () => {
             ).map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
+                ref={panel === id ? activeTabRef : undefined}
                 type="button"
                 onClick={() => selectPanel(id)}
                 className={cn(

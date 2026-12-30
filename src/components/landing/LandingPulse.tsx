@@ -582,10 +582,10 @@ export function LandingPulsePage({
                           {remaining <= 0 ? (
                             <div className="pulse-schedule-time">Sold out</div>
                           ) : null}
+                          <TicketApprovalNote ticket={ticket} className="pulse-schedule-time block" />
                         </td>
                         <td data-label={priceLabel}>
                           <span className="pulse-price">{money(displayPrice)}</span>
-                          <TicketApprovalNote ticket={ticket} className="pulse-schedule-time block" />
                         </td>
                         <td data-label="Select">
                           {remaining > 0 ? (

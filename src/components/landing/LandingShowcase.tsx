@@ -20,6 +20,7 @@ import {
   LandingPageShell,
   pad2,
   resolveLandingOrganizerBrand,
+  TicketApprovalNote,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
@@ -352,6 +353,7 @@ function ShowcaseTickets({
                   <div className="landing-type-h3 mt-2">
                     <TicketPriceDisplay ticket={ticket} size="lg" />
                   </div>
+                  <TicketApprovalNote ticket={ticket} />
                 </div>
               </div>
               <div className="flex items-center justify-end gap-2 sm:pt-1">

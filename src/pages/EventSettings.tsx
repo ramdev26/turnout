@@ -1685,7 +1685,7 @@ export const EventSettings: React.FC = () => {
                             </span>
                           ) : null}
                           {ticket.requiresApproval || ticket.checkoutQuestions?.length ? (
-                            <span className="block text-xs" style={{ color: ui.textSubtle }}>
+                            <span className="block text-xs" style={{ color: ui.textMuted }}>
                               {[
                                 ticket.requiresApproval ? 'Approval required' : '',
                                 ticket.checkoutQuestions?.length
@@ -1755,7 +1755,7 @@ export const EventSettings: React.FC = () => {
                 </div>
               ) : null}
 
-              <p className="mt-4 text-xs" style={{ color: ui.textSubtle }}>
+              <p className="mt-4 text-xs" style={{ color: ui.textMuted }}>
                 Set the price to 0 for a free tier. Free tiers can have their own questions and approval.
               </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">

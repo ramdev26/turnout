@@ -228,7 +228,8 @@ const RegistrationCard: React.FC<{
               type="button"
               disabled={locked}
               onClick={() => onDecide('reject')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-600 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300/60 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              style={{ color: ui.isDark ? '#fecdd3' : '#be123c' }}
             >
               <X className="h-3.5 w-3.5" />
               Reject

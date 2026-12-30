@@ -115,6 +115,8 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   };
 
   const priceLabel = useMemo(() => (fromPrice == null ? '—' : formatRs(fromPrice)), [fromPrice]);
+  const paidFrom = lowestPrice(tickets.filter((t) => t.price > 0));
+  const priceRangeLabel = fromPrice === 0 && paidFrom != null ? `Free or from ${formatRs(paidFrom)}` : priceLabel;
 
   return (
     <div className="literary-page">
@@ -169,7 +171,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
           </div>
           <div className="literary-strip__item">
             <span>Passes</span>
-            <strong>{priceLabel}</strong>
+            <strong>{priceRangeLabel}</strong>
           </div>
         </div>
       </div>

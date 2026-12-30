@@ -20,6 +20,7 @@ import {
   LandingTopBar,
   pad2,
   resolveLandingOrganizerBrand,
+  TicketApprovalNote,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
@@ -275,6 +276,7 @@ function SpotlightTicketRow({
             {!soldOut && remaining <= 12 ? <span className="sp-badge-low">{remaining} left</span> : null}
           </div>
           <p className="sp-ticket-desc">{desc}</p>
+          <TicketApprovalNote ticket={ticket} />
         </div>
         <TicketPriceDisplay ticket={ticket} size="sm" />
       </div>

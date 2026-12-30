@@ -118,7 +118,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
             <div className="mb-3 flex items-center justify-between gap-2">
               <span
                 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide"
-                style={{ color: ui.textSubtle }}
+                style={{ color: ui.textMuted }}
               >
                 {forTicket ? 'Question' : 'Field'} {index + 1}
               </span>
@@ -155,7 +155,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                   Question label
                 </span>
                 <input
@@ -168,7 +168,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                   Field type
                 </span>
                 <TurnoutSelect
@@ -190,7 +190,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
               </label>
               {forTicket ? null : (
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                  <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                     Field key
                   </span>
                   <input
@@ -206,7 +206,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
               )}
               {supportsPlaceholder(type) ? (
                 <label className="flex flex-col gap-1.5 sm:col-span-2">
-                  <span className="text-xs font-semibold" style={{ color: ui.textSubtle }}>
+                  <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
                     Placeholder (optional)
                   </span>
                   <input
@@ -222,7 +222,7 @@ export function CheckoutFieldsEditor({ fields, onChange, ui, fieldClass, fieldSt
 
             {needsOptions(type) ? (
               <div className="mt-4 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: ui.textSubtle }}>
+                <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: ui.textMuted }}>
                   Options
                 </p>
                 {(field.options || []).map((opt, optIndex) => (

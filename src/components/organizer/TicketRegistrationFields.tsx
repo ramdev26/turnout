@@ -27,7 +27,7 @@ export function TicketRegistrationFields({ values, onChange, ui, idPrefix }: Pro
           <p className="text-sm font-semibold" style={{ color: ui.text }}>
             Approve registrations first
           </p>
-          <p className="mt-0.5 text-xs" style={{ color: ui.textSubtle }}>
+          <p className="mt-0.5 text-xs" style={{ color: ui.textMuted }}>
             {values.requiresApproval
               ? 'People send a request. Their ticket and QR code go out by email and SMS only after you approve it.'
               : 'Off: the ticket is sent as soon as someone registers.'}
@@ -46,7 +46,7 @@ export function TicketRegistrationFields({ values, onChange, ui, idPrefix }: Pro
         <p className="text-sm font-semibold" style={{ color: ui.text }}>
           Questions for this ticket
         </p>
-        <p className="mb-3 mt-0.5 text-xs" style={{ color: ui.textSubtle }}>
+        <p className="mb-3 mt-0.5 text-xs" style={{ color: ui.textMuted }}>
           Only asked when someone picks this free ticket.
         </p>
         <CheckoutFieldsEditor
