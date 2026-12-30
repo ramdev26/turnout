@@ -77,12 +77,15 @@ foreach ($tickets as $i => $name) {
   }
 }
 
-$take = static function () use ($outDir): array {
+$subjects = [];
+$take = static function () use ($outDir, &$subjects): array {
   $messages = [];
   foreach (glob($outDir . '/*.eml') ?: [] as $file) {
     [$head, $body] = preg_split("/\r?\n\r?\n/", (string)file_get_contents($file), 2);
     preg_match('/^To: (.*)$/mi', $head, $to);
     $messages[trim($to[1])] = $body;
+    preg_match('/^Subject: (.*)$/mi', $head, $subject);
+    $subjects[trim($to[1])] = trim($subject[1] ?? '');
     unlink($file);
   }
   return $messages;
@@ -94,6 +97,8 @@ $sent = $take();
 $out['buyer'] = $sent['buyer@example.test'] ?? '';
 $out['attendee'] = $sent['guest@example.test'] ?? '';
 $out['organizer'] = $sent['organizer@example.test'] ?? '';
+$out['buyerSubject'] = $subjects['buyer@example.test'] ?? '';
+$out['attendeeSubject'] = $subjects['guest@example.test'] ?? '';
 
 send_registration_rejected_email($pdo, 565);
 $out['rejected'] = $take()['buyer@example.test'] ?? '';
