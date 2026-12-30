@@ -1,7 +1,12 @@
 import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import type { Event, Ticket as EventTicket } from '../../types';
-import type { LandingTemplateProps } from '../../templates/templates';
+import {
+  isClubCtrlLayoutTemplate,
+  isClubCtrlEmberTemplate,
+  shouldShowPulseHeaderLink,
+  type LandingTemplateProps,
+} from '../../templates/templates';
 import { LandingFooter, LandingPageShell, ticketRemaining } from './LandingShared';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
@@ -79,18 +84,38 @@ function isTakeMyBassCopy(text: string): boolean {
   return /take\s*my\s*bass/i.test(text);
 }
 
-function isCtrlTemplate(event: Event): boolean {
-  return event.templateId === 'template-12';
-}
-
 /** Pulse (TMB) hides Club Ctrl room copy; Ctrl theme hides Take My Bass room copy. */
 function shouldHideSiblingBrand(event: Event, text: string): boolean {
-  return isCtrlTemplate(event) ? isTakeMyBassCopy(text) : isClubCtrlCopy(text);
+  return isClubCtrlLayoutTemplate(event.templateId)
+    ? isTakeMyBassCopy(text)
+    : isClubCtrlCopy(text);
+}
+
+/** Club CTRL Ember (January) runs 9 PM–5 AM; classic Ctrl stays 11 PM till very late. */
+function clubCtrlWindowKicker(templateId?: string | null): string {
+  return isClubCtrlEmberTemplate(templateId) ? '9 PM – 5 AM' : '11 PM TILL VERY LATE';
+}
+
+function clubCtrlScheduleTime(templateId?: string | null): string {
+  return isClubCtrlEmberTemplate(templateId) ? '9 PM – 5 AM' : '11 PM till very late';
+}
+
+/** Duplicated Ctrl events often keep pulseSchedule/pulseRooms with the classic 11 PM window. */
+function isLegacyClubCtrlWindowCopy(text: string): boolean {
+  return /11\s*pm/i.test(text) || /very\s*late/i.test(text);
+}
+
+function emberClubCtrlWindowText(templateId: string | null | undefined, text: string, kind: 'kicker' | 'time'): string {
+  const trimmed = text.trim();
+  if (!isClubCtrlEmberTemplate(templateId) || !isLegacyClubCtrlWindowCopy(trimmed)) {
+    return trimmed;
+  }
+  return kind === 'kicker' ? clubCtrlWindowKicker(templateId) : clubCtrlScheduleTime(templateId);
 }
 
 function isPreferredRoomTicket(event: Event, ticket: EventTicket): boolean {
   if (/both|combo|bundle/i.test(ticket.name)) return false;
-  if (isCtrlTemplate(event)) {
+  if (isClubCtrlLayoutTemplate(event.templateId)) {
     return isClubCtrlCopy(ticket.name);
   }
   return isTakeMyBassCopy(ticket.name);
@@ -111,7 +136,7 @@ function ticketsForTheme(event: Event, tickets: EventTicket[]): EventTicket[] {
 }
 
 function roomsFromTickets(event: Event, tickets: EventTicket[]): PulseRoom[] {
-  const ctrl = isCtrlTemplate(event);
+  const ctrl = isClubCtrlLayoutTemplate(event.templateId);
   const named = tickets.filter(
     (t) => !/both|combo|bundle/i.test(t.name) && !shouldHideSiblingBrand(event, t.name)
   );
@@ -128,7 +153,7 @@ function roomsFromTickets(event: Event, tickets: EventTicket[]): PulseRoom[] {
         (event.description || '').trim() ||
         'Darker, harder and heavier — late-night club energy until close.';
       return {
-        kicker: '11 PM TILL VERY LATE',
+        kicker: clubCtrlWindowKicker(event.templateId),
         title: ticket.name,
         body,
         tags: (tagsLine || 'DARK  INDUSTRIAL  HEAVY').replace(/[|/·•]+/g, '  ').trim(),
@@ -149,7 +174,7 @@ function roomsFromTickets(event: Event, tickets: EventTicket[]): PulseRoom[] {
 }
 
 function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
-  const ctrl = isCtrlTemplate(event);
+  const ctrl = isClubCtrlLayoutTemplate(event.templateId);
   const custom = event.customization?.pulseRooms;
   if (Array.isArray(custom) && custom.length > 0) {
     const cleaned = custom
@@ -158,9 +183,12 @@ function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
       )
       .slice(0, 1)
       .map((room) => ({
-        kicker:
+        kicker: emberClubCtrlWindowText(
+          event.templateId,
           (room.kicker || '').trim() ||
-          (ctrl ? '11 PM TILL VERY LATE' : 'ROOM ONE · 6 PM – 1 AM'),
+            (ctrl ? clubCtrlWindowKicker(event.templateId) : 'ROOM ONE · 6 PM – 1 AM'),
+          'kicker'
+        ),
         title: (room.title || '').trim() || event.title || (ctrl ? 'Club Ctrl' : 'Take My Bass'),
         body: (room.body || '').trim() || 'Details coming soon.',
         tags:
@@ -182,7 +210,7 @@ function resolveRooms(event: Event, tickets: EventTicket[]): PulseRoom[] {
   if (ctrl) {
     return [
       {
-        kicker: '11 PM TILL VERY LATE',
+        kicker: clubCtrlWindowKicker(event.templateId),
         title: event.title || 'Club Ctrl',
         body:
           (event.description || '').trim() ||
@@ -215,7 +243,11 @@ function resolveSchedule(event: Event, _tickets: EventTicket[]): PulseScheduleLi
       .slice(0, 2)
       .map((line) => ({
         label: (line.label || '').trim() || 'Session',
-        time: (line.time || '').trim() || 'TBA',
+        time: emberClubCtrlWindowText(
+          event.templateId,
+          (line.time || '').trim() || 'TBA',
+          'time'
+        ),
       }));
   }
 
@@ -226,8 +258,8 @@ function resolveSchedule(event: Event, _tickets: EventTicket[]): PulseScheduleLi
   }
 
   // Pulse (TMB) keeps the fixed open-air window; Ctrl is the late room.
-  if (isCtrlTemplate(event)) {
-    return [{ label: title, time: '11 PM till very late' }];
+  if (isClubCtrlLayoutTemplate(event.templateId)) {
+    return [{ label: title, time: clubCtrlScheduleTime(event.templateId) }];
   }
   return [{ label: title, time: '6 PM – 1 AM' }];
 }
@@ -274,15 +306,17 @@ export function LandingPulsePage({
   isPurchasing,
   ticketSalesClosed,
 }: LandingTemplateProps) {
-  const ctrlTheme = isCtrlTemplate(event);
+  const ctrlTheme = isClubCtrlLayoutTemplate(event.templateId);
+  const emberTheme = isClubCtrlEmberTemplate(event.templateId);
+  const showHeaderLink = shouldShowPulseHeaderLink(event.templateId);
   const brandLines = stackBrand(event.title || 'Event');
   const headerLinkLabel =
     (event.customization?.pulseHeaderLinkLabel || '').trim() ||
     (event.customization?.pulseEyebrow || '').trim() ||
-    (ctrlTheme ? 'Access Take My Bass' : 'Access Club Ctrl');
+    (ctrlTheme && !emberTheme ? 'Access Take My Bass' : 'Access Club Ctrl');
   const headerLinkUrl =
     (event.customization?.pulseHeaderLink || '').trim() ||
-    (ctrlTheme ? '/tmb' : '/cc');
+    (ctrlTheme && !emberTheme ? '/tmb' : '/cc');
   const storedHeadline = (event.customization?.pulseHeadline || '').trim();
   // Prefer event title over the old template default “TICKETS OPEN NOW.”
   const headlineRaw =
@@ -317,22 +351,24 @@ export function LandingPulsePage({
     ? venueNote
     : resolveEventLocationLabel(event.customization, event.location);
   const showVenue = venueValue.trim() !== '';
-  const cityLine =
-    (event.customization?.pulseCityLine || '').trim() ||
-    (venueTba ? '' : resolveEventLocationLabel(event.customization, event.location).toUpperCase());
+  // Optional extra city line; do not repeat the venue name (was duplicated as uppercase city).
+  const cityLine = (event.customization?.pulseCityLine || '').trim();
 
   const visibleTickets = useMemo(() => ticketsForTheme(event, tickets), [event, tickets]);
   const rooms = useMemo(() => resolveRooms(event, visibleTickets), [event, visibleTickets]);
   const schedule = useMemo(() => resolveSchedule(event, visibleTickets), [event, visibleTickets]);
-  // Second release is the current public wave (first release / early bird is done).
-  // If a limited second-release window is still flagged active via earlyBird, keep the On sale badge.
-  const releaseLabel = 'Second release';
+  // Ctrl/Pulse default to second release; Ember (January Club CTRL) uses early bird.
+  const releaseLabel = emberTheme ? 'Early bird' : 'Second release';
   const earlyBirdOnSale = visibleTickets.some((t) => Boolean(t.earlyBird?.active));
   const priceNote =
     (event.customization?.pulsePriceNote || '').trim() ||
-    (earlyBirdOnSale
-      ? 'Second release is limited. Select a room pass below, then continue to checkout.'
-      : 'Second release — select a room pass below, then continue to checkout.');
+    (emberTheme
+      ? earlyBirdOnSale
+        ? 'Early bird is limited. Select your tickets above, then continue to checkout.'
+        : 'Early bird — select your tickets above, then continue to checkout.'
+      : earlyBirdOnSale
+        ? 'Second release is limited. Select your tickets above, then continue to checkout.'
+        : 'Second release — select your tickets above, then continue to checkout.');
 
   const hasSelection = useMemo(
     () => !ticketSalesClosed && visibleTickets.some((t) => (selectedTickets[t.id] || 0) > 0),
@@ -359,15 +395,21 @@ export function LandingPulsePage({
 
   return (
     <LandingPageShell event={event} showcase>
-      <div className={ctrlTheme ? 'landing-pulse landing-pulse--ctrl' : 'landing-pulse'}>
+      <div
+        className={
+          ctrlTheme
+            ? `landing-pulse landing-pulse--ctrl${emberTheme ? ' landing-pulse--ember' : ''}`
+            : 'landing-pulse'
+        }
+      >
         <div className="pulse-shell">
-          <header className="pulse-header">
+          <header className={showHeaderLink ? 'pulse-header' : 'pulse-header pulse-header--solo'}>
             <h1 className="pulse-brand" aria-label={event.title}>
               {brandLines.map((line) => (
                 <span key={line}>{line}</span>
               ))}
             </h1>
-            {headerLinkUrl ? (
+            {showHeaderLink && headerLinkUrl ? (
               <a
                 className="pulse-eyebrow pulse-eyebrow-link"
                 href={headerLinkUrl}
@@ -379,14 +421,14 @@ export function LandingPulsePage({
                   →
                 </span>
               </a>
-            ) : (
+            ) : showHeaderLink ? (
               <p className="pulse-eyebrow pulse-eyebrow-link">
                 <span>{headerLinkLabel}</span>
                 <span className="pulse-eyebrow-arrow" aria-hidden>
                   →
                 </span>
               </p>
-            )}
+            ) : null}
           </header>
 
           <section className="pulse-hero" aria-label="Event overview">

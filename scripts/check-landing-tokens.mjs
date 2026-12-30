@@ -92,6 +92,7 @@ const TEMPLATE_CAPABILITIES = {
   'template-10': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
   'template-11': caps(['buttonShadow', 'underline']),
   'template-12': caps(['buttonShadow', 'underline']),
+  'template-13': caps(['buttonShadow', 'underline']),
 };
 
 /** Mirrors TEMPLATE_STYLE_FILES — each file checked alone (no parent merges). */
@@ -102,7 +103,7 @@ const TEMPLATE_STYLE_FILES = {
   'landing-arena-nova.css': ['template-10'],
   'landing-spotlight.css': ['template-7'],
   'landing-gather.css': ['template-8'],
-  'landing-pulse.css': ['template-11', 'template-12'],
+  'landing-pulse.css': ['template-11', 'template-12', 'template-13'],
 };
 
 function requiredVarsForTemplates(templateIds) {

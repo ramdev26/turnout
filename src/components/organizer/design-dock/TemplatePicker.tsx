@@ -114,6 +114,20 @@ export const TemplateThumb: React.FC<{
         </div>
       </div>
     ),
+    'template-13': (
+      <div className="flex h-full flex-col gap-1 p-1.5" style={{ background: '#121110' }}>
+        <div className="flex justify-between gap-1">
+          <div className="h-3 w-8 rounded-[2px] bg-[#ece4d8]/80" />
+          <div className="h-2 w-6 rounded-[2px] bg-[#e0564b]/80" />
+        </div>
+        <div className="h-5 w-4/5 rounded-[2px] bg-[#ece4d8]/65" />
+        <div className="h-2 w-1/2 rounded-[2px] bg-[#bc372d]/75" />
+        <div className="mt-auto grid grid-cols-2 gap-1">
+          <div className="h-4 rounded-[2px] border border-[#2b2422] bg-[#151312]" />
+          <div className="h-4 rounded-[2px] border border-[#bc372d]/50 bg-[#151312]" />
+        </div>
+      </div>
+    ),
   }[id];
 
   return (

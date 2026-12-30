@@ -34,7 +34,99 @@ export type TemplateId =
   | 'template-10'
   | 'template-11'
   | 'template-12'
+  | 'template-13'
   | 'template-canvas';
+
+/** January Club CTRL palette (Club CTRL Ember layout). */
+export const CLUB_CTRL_EMBER_PALETTE = {
+  pageBackgroundColor: '#121110',
+  text: '#ECE4D8',
+  buttonColor: '#BC372D',
+  buttonTextColor: '#161211',
+  accentRed: '#CF3A30',
+  smallRedText: '#E0564B',
+  mutedText: '#B5ACA0',
+  lines: '#2B2422',
+  surfaceColor: '#1A1816',
+  surfaceMutedColor: '#151312',
+} as const;
+
+/** Accents from Showcase / Pulse / Ctrl that must not bleed into Ember landings. */
+const STALE_CLUB_CTRL_EMBER_COLOR_HEX = new Set(
+  [
+    '#c0ff72',
+    '#0d585b',
+    '#b8f25a',
+    '#059669',
+    '#10b981',
+    '#e8342a',
+    '#ff2d8f',
+    '#000000',
+    '#ffffff',
+  ].map((h) => h.toLowerCase()),
+);
+
+function normalizedHexColor(value?: string | null): string | null {
+  const raw = (value || '').trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(raw)) return null;
+  return raw.toLowerCase();
+}
+
+/** Deep colour fields saved on events using Club CTRL Ember — single source for dock + API. */
+export function clubCtrlEmberCustomizationColors() {
+  const p = CLUB_CTRL_EMBER_PALETTE;
+  return {
+    primaryColor: p.accentRed,
+    secondaryColor: p.buttonColor,
+    pageBackgroundColor: p.pageBackgroundColor,
+    surfaceColor: p.surfaceColor,
+    surfaceMutedColor: p.surfaceMutedColor,
+    buttonColor: p.buttonColor,
+    buttonTextColor: p.buttonTextColor,
+    headingColor: p.text,
+    bodyTextColor: p.text,
+    mutedTextColor: p.mutedText,
+    borderColor: p.lines,
+    linkColor: p.smallRedText,
+    iconColor: p.accentRed,
+    displayMode: 'dark' as const,
+    landingStyle: 'minimal' as const,
+  };
+}
+
+/**
+ * Merge stored customization onto Ember defaults. Stale Showcase/Pulse/Ctrl hex values
+ * from duplicated events are replaced so the public page matches the Ember colour card.
+ */
+export function mergeClubCtrlEmberStoredColors(
+  stored: Record<string, string | undefined | null>,
+): ReturnType<typeof clubCtrlEmberCustomizationColors> {
+  const base = clubCtrlEmberCustomizationColors();
+  const pick = (storedKey: keyof typeof base, baseline: string): string => {
+    const hex = normalizedHexColor(stored[storedKey] as string | undefined);
+    if (!hex || STALE_CLUB_CTRL_EMBER_COLOR_HEX.has(hex)) return baseline;
+    if (storedKey === 'pageBackgroundColor' && hex === '#121110') return hex;
+    return hex;
+  };
+  return {
+    ...base,
+    primaryColor: pick('primaryColor', base.primaryColor),
+    secondaryColor: pick('secondaryColor', base.secondaryColor),
+    pageBackgroundColor: pick('pageBackgroundColor', base.pageBackgroundColor),
+    surfaceColor: pick('surfaceColor', base.surfaceColor),
+    surfaceMutedColor: pick('surfaceMutedColor', base.surfaceMutedColor),
+    buttonColor: pick('buttonColor', base.buttonColor),
+    buttonTextColor: pick('buttonTextColor', base.buttonTextColor),
+    headingColor: pick('headingColor', base.headingColor),
+    bodyTextColor: pick('bodyTextColor', base.bodyTextColor),
+    mutedTextColor: pick('mutedTextColor', base.mutedTextColor),
+    borderColor: pick('borderColor', base.borderColor),
+    linkColor: pick('linkColor', base.linkColor),
+    iconColor: pick('iconColor', base.iconColor),
+    displayMode: 'dark',
+    landingStyle: 'minimal',
+  };
+}
 
 /** Layout templates organizers can pick in the design console (excludes custom canvas). */
 export type LayoutTemplateId = Exclude<TemplateId, 'template-canvas'>;
@@ -49,15 +141,41 @@ export const LAYOUT_TEMPLATE_IDS: readonly LayoutTemplateId[] = [
   'template-10',
   'template-11',
   'template-12',
+  'template-13',
 ] as const;
 
 export function isLayoutTemplateId(id?: string | null): id is LayoutTemplateId {
   return !!id && (LAYOUT_TEMPLATE_IDS as readonly string[]).includes(id);
 }
 
-/** Pulse (pink) + Ctrl (Club Ctrl red) share the same poster landing layout. */
+/** Pulse (pink) + Club Ctrl layouts share the same poster landing layout. */
 export function isPulseFamilyTemplate(id?: string | null): boolean {
-  return id === 'template-11' || id === 'template-12';
+  return id === 'template-11' || id === 'template-12' || id === 'template-13';
+}
+
+/** Ctrl and Club CTRL Ember use Club Ctrl copy / ticket filtering (not Take My Bass). */
+export function isClubCtrlLayoutTemplate(id?: string | null): boolean {
+  return id === 'template-12' || id === 'template-13';
+}
+
+export function isClubCtrlEmberTemplate(id?: string | null): boolean {
+  return id === 'template-13';
+}
+
+/** Ember never shows the Pulse header cross-link (duplicate events may still have legacy fields). */
+export function shouldShowPulseHeaderLink(id?: string | null): boolean {
+  return id !== 'template-13';
+}
+
+/** Default Pulse header link values when creating or previewing (Ember omits link fields). */
+export function pulseHeaderLinkDefaultsForTemplate(
+  id?: string | null,
+): { pulseHeaderLinkLabel?: string; pulseHeaderLink?: string } {
+  if (!isPulseFamilyTemplate(id) || id === 'template-13') return {};
+  if (id === 'template-12') {
+    return { pulseHeaderLinkLabel: 'Access Take My Bass', pulseHeaderLink: '/tmb' };
+  }
+  return { pulseHeaderLinkLabel: 'Access Club Ctrl', pulseHeaderLink: '/cc' };
 }
 
 export const LANDING_LAYOUT_TEMPLATES: {
@@ -73,6 +191,11 @@ export const LANDING_LAYOUT_TEMPLATES: {
   { id: 'template-5', name: 'Classic', description: 'Clean single-column stack' },
   { id: 'template-11', name: 'Pulse', description: 'Dark club-poster layout with rooms and price table' },
   { id: 'template-12', name: 'Ctrl', description: 'Same club-poster layout in Club Ctrl red (#e8342a)' },
+  {
+    id: 'template-13',
+    name: 'Club CTRL Ember',
+    description: 'Club Ctrl poster layout with warm January ember palette (#121110 / #BC372D)',
+  },
 ];
 
 const LEGACY_TEMPLATE_IDS = new Set(['template-1', 'template-3', 'template-4']);
@@ -373,6 +496,14 @@ const TemplateCtrl: LandingTemplate = {
   render: (props) => <LandingPulsePage {...props} />,
 };
 
+const TemplateClubCtrlEmber: LandingTemplate = {
+  id: 'template-13',
+  name: 'Club CTRL Ember',
+  description: 'Club Ctrl poster layout with January ember palette — same structure as Ctrl.',
+  previewSeed: 'ctrl-ember-club',
+  render: (props) => <LandingPulsePage {...props} />,
+};
+
 export const landingTemplates: LandingTemplate[] = [
   TemplateShowcase,
   TemplateGather,
@@ -382,6 +513,7 @@ export const landingTemplates: LandingTemplate[] = [
   TemplateClassic,
   TemplatePulse,
   TemplateCtrl,
+  TemplateClubCtrlEmber,
 ];
 
 export function getLandingTemplate(id: string | undefined): LandingTemplate {

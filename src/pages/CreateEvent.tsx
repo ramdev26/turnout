@@ -1,6 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { isPulseFamilyTemplate, resolveLayoutTemplateId } from '../templates/templates';
+import {
+  CLUB_CTRL_EMBER_PALETTE,
+  clubCtrlEmberCustomizationColors,
+  isClubCtrlEmberTemplate,
+  isPulseFamilyTemplate,
+  pulseHeaderLinkDefaultsForTemplate,
+  resolveLayoutTemplateId,
+  type LayoutTemplateId,
+} from '../templates/templates';
+
+function pulseDefaultButtonColor(templateId: LayoutTemplateId): string {
+  if (templateId === 'template-13') return CLUB_CTRL_EMBER_PALETTE.buttonColor;
+  if (templateId === 'template-12') return '#E8342A';
+  return '#FF2D8F';
+}
 import { useFieldArray, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -668,20 +682,20 @@ export const CreateEvent: React.FC = () => {
         heroSubtext: (data.shortDescription || '').trim(),
         ...(isPulseFamilyTemplate(design.templateId)
           ? {
-              pulseHeaderLinkLabel:
-                design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl',
-              pulseHeaderLink: design.templateId === 'template-12' ? '/tmb' : '/cc',
-              // Headline uses event title on the landing — do not invent theme copy.
-              // Tagline comes from short description (heroSubtext).
+              ...pulseHeaderLinkDefaultsForTemplate(design.templateId),
+              ...(isClubCtrlEmberTemplate(design.templateId)
+                ? clubCtrlEmberCustomizationColors()
+                : {
+                    pageBackgroundColor: design.pageBackgroundColor || '#000000',
+                    surfaceColor: design.surfaceColor || '#141414',
+                    buttonColor:
+                      design.buttonColor ||
+                      design.primaryColor ||
+                      pulseDefaultButtonColor(design.templateId),
+                    buttonTextColor: design.buttonTextColor || '#000000',
+                    displayMode: 'dark' as const,
+                  }),
               pulseTagline: (data.shortDescription || '').trim() || undefined,
-              pageBackgroundColor: design.pageBackgroundColor || '#000000',
-              surfaceColor: design.surfaceColor || '#141414',
-              buttonColor:
-                design.buttonColor ||
-                design.primaryColor ||
-                (design.templateId === 'template-12' ? '#E8342A' : '#FF2D8F'),
-              buttonTextColor: design.buttonTextColor || '#000000',
-              displayMode: 'dark' as const,
             }
           : {}),
         layout: 'centered',
@@ -784,17 +798,19 @@ export const CreateEvent: React.FC = () => {
       fontFamily: design.fontFamily,
       ...(isPulseFamilyTemplate(design.templateId)
         ? {
-            pulseHeaderLinkLabel:
-              design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl',
-            pulseHeaderLink: design.templateId === 'template-12' ? '/tmb' : '/cc',
+            ...pulseHeaderLinkDefaultsForTemplate(design.templateId),
+            ...(isClubCtrlEmberTemplate(design.templateId)
+              ? clubCtrlEmberCustomizationColors()
+              : {
+                  pageBackgroundColor: design.pageBackgroundColor || '#000000',
+                  surfaceColor: design.surfaceColor || '#141414',
+                  buttonColor:
+                    design.buttonColor ||
+                    design.primaryColor ||
+                    pulseDefaultButtonColor(design.templateId),
+                  displayMode: 'dark' as const,
+                }),
             pulseTagline: (shortDescription || '').trim() || undefined,
-            pageBackgroundColor: design.pageBackgroundColor || '#000000',
-            surfaceColor: design.surfaceColor || '#141414',
-            buttonColor:
-              design.buttonColor ||
-              design.primaryColor ||
-              (design.templateId === 'template-12' ? '#E8342A' : '#FF2D8F'),
-            displayMode: 'dark' as const,
           }
         : {}),
     };

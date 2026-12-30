@@ -83,6 +83,14 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<LayoutTemplateId, TemplateDesignDe
     landingStyle: 'minimal',
     displayMode: 'dark',
   },
+  'template-13': {
+    templateId: 'template-13',
+    primaryColor: '#CF3A30',
+    secondaryColor: '#BC372D',
+    fontFamily: 'archivo',
+    landingStyle: 'minimal',
+    displayMode: 'dark',
+  },
 };
 
 export function resolveTemplateDesignDefaults(id?: string | null): TemplateDesignDefaults {

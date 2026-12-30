@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import {
   resolveLayoutTemplateId,
   LANDING_LAYOUT_TEMPLATES,
+  isClubCtrlEmberTemplate,
+  isClubCtrlLayoutTemplate,
   isPulseFamilyTemplate,
 } from '../templates/templates';
 import {
@@ -288,7 +290,7 @@ export const EventSettings: React.FC = () => {
       setShortDescription(ev.customization?.heroSubtext || '');
       setPulseHeaderLinkLabel(
         ev.customization?.pulseHeaderLinkLabel ||
-          (resolveLayoutTemplateId(ev.templateId) === 'template-12'
+          (isClubCtrlLayoutTemplate(resolveLayoutTemplateId(ev.templateId))
             ? 'Access Take My Bass'
             : 'Access Club Ctrl')
       );
@@ -508,12 +510,16 @@ export const EventSettings: React.FC = () => {
         layout: event.customization?.layout || 'standard',
         arenaGalleryImages,
         ...(isPulseFamilyTemplate(design.templateId)
-          ? {
-              pulseHeaderLinkLabel:
-                pulseHeaderLinkLabel.trim() ||
-                (design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl'),
-              pulseHeaderLink: pulseHeaderLink.trim() || undefined,
-            }
+          ? isClubCtrlEmberTemplate(design.templateId)
+            ? { pulseHeaderLinkLabel: undefined, pulseHeaderLink: undefined }
+            : {
+                pulseHeaderLinkLabel:
+                  pulseHeaderLinkLabel.trim() ||
+                  (isClubCtrlLayoutTemplate(design.templateId)
+                    ? 'Access Take My Bass'
+                    : 'Access Club Ctrl'),
+                pulseHeaderLink: pulseHeaderLink.trim() || undefined,
+              }
           : {}),
       },
     };
@@ -651,12 +657,16 @@ export const EventSettings: React.FC = () => {
         bannerUrl: bannerUrl || undefined,
         heroSubtext: shortDescription.trim(),
         ...(isPulseFamilyTemplate(design.templateId)
-          ? {
-              pulseHeaderLinkLabel:
-                pulseHeaderLinkLabel.trim() ||
-                (design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl'),
-              pulseHeaderLink: pulseHeaderLink.trim(),
-            }
+          ? isClubCtrlEmberTemplate(design.templateId)
+            ? { pulseHeaderLinkLabel: '', pulseHeaderLink: '' }
+            : {
+                pulseHeaderLinkLabel:
+                  pulseHeaderLinkLabel.trim() ||
+                  (isClubCtrlLayoutTemplate(design.templateId)
+                    ? 'Access Take My Bass'
+                    : 'Access Club Ctrl'),
+                pulseHeaderLink: pulseHeaderLink.trim(),
+              }
           : {}),
         scheduleTba,
         eventCategory: design.eventCategory,
@@ -731,7 +741,7 @@ export const EventSettings: React.FC = () => {
       setEventPolicyHtml(resolveEventPolicyHtml(res.event.customization?.eventPolicyHtml));
       setPulseHeaderLinkLabel(
         res.event.customization?.pulseHeaderLinkLabel ||
-          (resolveLayoutTemplateId(res.event.templateId) === 'template-12'
+          (isClubCtrlLayoutTemplate(resolveLayoutTemplateId(res.event.templateId))
             ? 'Access Take My Bass'
             : 'Access Club Ctrl')
       );
@@ -1354,7 +1364,8 @@ export const EventSettings: React.FC = () => {
               <p className="mb-4 text-xs" style={{ color: ui.textSubtle }}>
                 Shown under the title on your public page. Leave blank for no subtitle.
               </p>
-              {isPulseFamilyTemplate(design.templateId) ? (
+              {isPulseFamilyTemplate(design.templateId) &&
+              !isClubCtrlEmberTemplate(design.templateId) ? (
                 <div className="mb-4 space-y-3">
                   <div>
                     <label
@@ -1367,7 +1378,9 @@ export const EventSettings: React.FC = () => {
                       value={pulseHeaderLinkLabel}
                       onChange={(e) => setPulseHeaderLinkLabel(e.target.value)}
                       placeholder={
-                        design.templateId === 'template-12' ? 'Access Take My Bass' : 'Access Club Ctrl'
+                        isClubCtrlLayoutTemplate(design.templateId)
+                          ? 'Access Take My Bass'
+                          : 'Access Club Ctrl'
                       }
                       maxLength={80}
                       className={fieldClass}

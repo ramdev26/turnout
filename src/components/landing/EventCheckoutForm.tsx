@@ -15,6 +15,7 @@ import {
 } from '../../lib/payhereCheckout';
 import { formatApiError } from '../../utils/apiError';
 import { resolveEventPolicyHtml } from '../../utils/eventPolicy';
+import { currentEventPageUrl, personalizeLegalHtml } from '../../utils/legalHtml';
 import { resolveOrganizerTermsHtml } from '../../utils/organizerTerms';
 import { purchaseLimitsFromEvent, purchaseLimitsSummary } from '../../utils/purchaseLimits';
 import { computeEventExtraFeeLkr, eventExtraFeeFromEvent } from '../../utils/eventExtraFee';
@@ -214,13 +215,30 @@ export const EventCheckoutForm: React.FC<Props> = ({
     [event.customization?.checkoutFields]
   );
 
+  const officialPageUrl = useMemo(() => {
+    const fallback = event.slug
+      ? `/e/${event.slug}`
+      : event.id
+        ? `/events/${event.id}`
+        : '';
+    return currentEventPageUrl(fallback);
+  }, [event.id, event.slug]);
+
   const organizerTermsHtml = useMemo(
-    () => resolveOrganizerTermsHtml(event.organizerTermsHtml),
-    [event.organizerTermsHtml]
+    () =>
+      personalizeLegalHtml(
+        resolveOrganizerTermsHtml(event.organizerTermsHtml),
+        officialPageUrl
+      ),
+    [event.organizerTermsHtml, officialPageUrl]
   );
   const eventPolicyHtml = useMemo(
-    () => resolveEventPolicyHtml(event.customization?.eventPolicyHtml),
-    [event.customization?.eventPolicyHtml]
+    () =>
+      personalizeLegalHtml(
+        resolveEventPolicyHtml(event.customization?.eventPolicyHtml),
+        officialPageUrl
+      ),
+    [event.customization?.eventPolicyHtml, officialPageUrl]
   );
 
   // Reset policies / payment defaults when the form mounts (parent remounts modal via key).
@@ -585,7 +603,10 @@ export const EventCheckoutForm: React.FC<Props> = ({
     }
   };
 
-  const isPulse = event.templateId === 'template-11' || event.templateId === 'template-12';
+  const isPulse =
+    event.templateId === 'template-11' ||
+    event.templateId === 'template-12' ||
+    event.templateId === 'template-13';
 
   const inputStyle: React.CSSProperties = {
     borderColor: 'var(--landing-border)',

@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { Event, LandingDisplayMode, LandingStyle } from '../types';
-import type { LayoutTemplateId } from '../templates/templates';
+import {
+  CLUB_CTRL_EMBER_PALETTE,
+  mergeClubCtrlEmberStoredColors,
+  resolveLayoutTemplateId,
+  type LayoutTemplateId,
+} from '../templates/templates';
 import { isEventCategoryId, resolveEventCategory } from './eventCategories';
 import {
   resolveAvailableWeight,
@@ -227,6 +232,7 @@ export const TEMPLATE_CAPABILITIES: Record<LayoutTemplateId, ReadonlySet<DesignC
   'template-10': caps(['buttonOutline', 'buttonShadow', 'underline'], NO_BODY_TYPE_OR_BANNER),
   'template-11': caps(['buttonShadow', 'underline']),
   'template-12': caps(['buttonShadow', 'underline']),
+  'template-13': caps(['buttonShadow', 'underline']),
 };
 
 /** CSS file stem → layout template id(s) for the token check script. */
@@ -237,7 +243,7 @@ export const TEMPLATE_STYLE_FILES: Record<string, LayoutTemplateId[]> = {
   'landing-arena-nova': ['template-10'],
   'landing-spotlight': ['template-7'],
   'landing-gather': ['template-8'],
-  'landing-pulse': ['template-11', 'template-12'],
+  'landing-pulse': ['template-11', 'template-12', 'template-13'],
 };
 
 export type ContrastWarning = {
@@ -439,14 +445,25 @@ export function normalizeLandingCustomization(
   const category = resolveEventCategory(
     isEventCategoryId(migrated.eventCategory) ? migrated.eventCategory : 'default'
   );
-  const defaults = resolveTemplateDesignDefaults(templateId);
+  const resolvedTemplate = resolveLayoutTemplateId(templateId);
+  const defaults = resolveTemplateDesignDefaults(resolvedTemplate);
+
+  const emberColors =
+    resolvedTemplate === 'template-13'
+      ? mergeClubCtrlEmberStoredColors(migrated as Record<string, string | undefined>)
+      : null;
 
   return {
     ...migrated,
+    ...(emberColors ?? {}),
     themeId: 'minimal',
     eventCategory: category.id,
-    primaryColor: storedHexColor(migrated.primaryColor) ?? defaults.primaryColor,
-    secondaryColor: storedHexColor(migrated.secondaryColor) ?? defaults.secondaryColor,
+    primaryColor:
+      emberColors?.primaryColor ??
+      (storedHexColor(migrated.primaryColor) ?? defaults.primaryColor),
+    secondaryColor:
+      emberColors?.secondaryColor ??
+      (storedHexColor(migrated.secondaryColor) ?? defaults.secondaryColor),
     fontFamily: migrated.fontFamily?.trim()
       ? resolveLandingFontKey(migrated.fontFamily)
       : defaults.fontFamily,
@@ -831,6 +848,10 @@ export function resolveLandingDesign(
     });
     accentText = accentResolved.color;
     pushTicketRowFailures(contrastWarnings, accentText, accentResolved.failed, 4.5);
+  }
+
+  if (templateId === 'template-13') {
+    accentText = linkColor || CLUB_CTRL_EMBER_PALETTE.smallRedText;
   }
 
   const successResolved = resolveReadableOnSurfaces('#16a34a', readingSurfaces, 4.5);

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FileText, X } from 'lucide-react';
 import { resolveEventPolicyHtml } from '../../utils/eventPolicy';
+import { currentEventPageUrl, personalizeLegalHtml } from '../../utils/legalHtml';
 
 type Props = {
   html?: string | null;
@@ -45,10 +46,13 @@ export function EventPolicyViewerModal({
 
   if (!open) return null;
 
-  const content =
+  const officialPageUrl = currentEventPageUrl();
+  const content = personalizeLegalHtml(
     typeof html === 'string' && html.trim()
       ? html.trim()
-      : resolveEventPolicyHtml(html);
+      : resolveEventPolicyHtml(html),
+    officialPageUrl
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4">

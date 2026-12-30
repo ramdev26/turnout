@@ -3791,28 +3791,38 @@ if (preg_match('#^/events/(\\d+)/domain$#', $path, $m) && $method === 'GET') {
   $row = load_event_row_or_404($pdo, $eventId);
   deny_unless_event_row_access($pdo, $row, $uid, 'editor');
 
-  $customization = json_decode((string)($row['customization_json'] ?? ''), true);
-  if (!is_array($customization)) $customization = [];
-  $domain = trim((string)($row['custom_domain'] ?? ''));
-  if ($domain === '') $domain = normalize_event_hostname((string)($customization['customDomain'] ?? ''));
-  $domainPath = event_row_domain_path($row);
-  $dns = $domain !== '' ? domain_dns_instructions($domain) : null;
-  $vercel = $domain !== '' ? vercel_get_project_domain($domain) : ['ok' => false, 'skipped' => true];
-  $publicUrl = null;
-  if ($domain !== '') {
-    $publicUrl = 'https://' . $domain . ($domainPath ? ('/' . $domainPath) : '');
-  }
+  try {
+    ensure_events_custom_domain_column($pdo);
+    $customization = event_customization_array($row);
+    $domain = trim((string)($row['custom_domain'] ?? ''));
+    if ($domain === '') $domain = normalize_event_hostname((string)($customization['customDomain'] ?? ''));
+    $domainPath = event_row_domain_path($row);
+    $dns = $domain !== '' ? domain_dns_instructions($domain) : null;
+    $vercel = $domain !== '' ? vercel_get_project_domain($domain) : ['ok' => false, 'skipped' => true];
+    $publicUrl = null;
+    if ($domain !== '') {
+      $publicUrl = 'https://' . $domain . ($domainPath ? ('/' . $domainPath) : '');
+    }
 
-  json_response(200, [
-    'customDomain' => $domain !== '' ? $domain : null,
-    'customDomainPath' => $domainPath,
-    'publicUrl' => $publicUrl,
-    'defaultUrl' => '/e/' . $row['slug'],
-    'dns' => $dns,
-    'vercel' => $vercel,
-    'cnameTarget' => domain_cname_target(),
-    'apexIp' => domain_apex_ip(),
-  ]);
+    json_response(200, [
+      'customDomain' => $domain !== '' ? $domain : null,
+      'customDomainPath' => $domainPath,
+      'publicUrl' => $publicUrl,
+      'defaultUrl' => '/e/' . $row['slug'],
+      'dns' => $dns,
+      'vercel' => $vercel,
+      'cnameTarget' => domain_cname_target(),
+      'apexIp' => domain_apex_ip(),
+    ]);
+  } catch (Throwable $e) {
+    error_log(sprintf('[turnout] domain GET failed event=%d: %s', $eventId, $e->getMessage()));
+    json_response(500, [
+      'error' => 'domain_load_failed',
+      'message' => 'Could not load custom domain settings. Please try again in a moment.',
+      'requestId' => request_id(),
+      'debug' => is_debug_mode_enabled() ? $e->getMessage() : null,
+    ]);
+  }
 }
 
 if (preg_match('#^/events/(\\d+)/domain$#', $path, $m) && $method === 'POST') {
@@ -3860,6 +3870,7 @@ if (preg_match('#^/events/(\\d+)/domain$#', $path, $m) && $method === 'POST') {
     json_response(500, [
       'error' => 'domain_connect_failed',
       'message' => 'Could not connect this domain path. Please try again, or use a different path like tmb or cc.',
+      'requestId' => request_id(),
       'debug' => is_debug_mode_enabled() ? $e->getMessage() : null,
     ]);
   }
@@ -3881,53 +3892,65 @@ if (preg_match('#^/events/(\\d+)/domain/verify$#', $path, $m) && $method === 'PO
   $pdo = db();
   $row = load_event_row_or_404($pdo, $eventId);
   deny_unless_event_row_access($pdo, $row, $uid, 'editor');
-  $domain = (string)($row['custom_domain'] ?? '');
+  $customization = event_customization_array($row);
+  $domain = trim((string)($row['custom_domain'] ?? ''));
+  if ($domain === '') {
+    $domain = normalize_event_hostname((string)($customization['customDomain'] ?? ''));
+  }
   if ($domain === '') json_response(400, ['error' => 'domain_not_set']);
 
-  $vercel = vercel_get_project_domain($domain);
-  $dnsOk = false;
-  $records = @dns_get_record($domain, DNS_CNAME);
-  if (is_array($records)) {
-    foreach ($records as $rec) {
-      $val = strtolower((string)($rec['target'] ?? ''));
-      if (domain_cname_points_to_platform($val)) {
-        $dnsOk = true;
-        break;
-      }
-    }
-  }
-  if (!$dnsOk) {
-    $aRecords = @dns_get_record($domain, DNS_A);
-    if (is_array($aRecords)) {
-      foreach ($aRecords as $rec) {
-        if ((string)($rec['ip'] ?? '') === domain_apex_ip()) {
+  try {
+    $vercel = vercel_get_project_domain($domain);
+    $dnsOk = false;
+    $records = @dns_get_record($domain, DNS_CNAME);
+    if (is_array($records)) {
+      foreach ($records as $rec) {
+        $val = strtolower((string)($rec['target'] ?? ''));
+        if (domain_cname_points_to_platform($val)) {
           $dnsOk = true;
           break;
         }
       }
     }
-  }
+    if (!$dnsOk) {
+      $aRecords = @dns_get_record($domain, DNS_A);
+      if (is_array($aRecords)) {
+        foreach ($aRecords as $rec) {
+          if ((string)($rec['ip'] ?? '') === domain_apex_ip()) {
+            $dnsOk = true;
+            break;
+          }
+        }
+      }
+    }
 
-  if ($vercel['verified'] ?? false) {
-    $customization = json_decode((string)$row['customization_json'], true);
-    if (!is_array($customization)) $customization = [];
-    $customization['dnsConfigured'] = true;
-    $pdo->prepare('UPDATE events SET customization_json = ? WHERE id = ?')->execute([
-      json_encode($customization, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-      $eventId,
+    if ($vercel['verified'] ?? false) {
+      $customization['dnsConfigured'] = true;
+      $pdo->prepare('UPDATE events SET customization_json = ? WHERE id = ?')->execute([
+        encode_event_customization($customization),
+        $eventId,
+      ]);
+    }
+
+    $platformVerified = (bool)($vercel['verified'] ?? false);
+    $platformSkipped = (bool)($vercel['skipped'] ?? false);
+    $configured = $platformVerified || ($platformSkipped && $dnsOk);
+
+    json_response(200, [
+      'dnsDetected' => $dnsOk,
+      'vercel' => $vercel,
+      'configured' => $configured,
+      'platformVerified' => $platformVerified,
+    ]);
+  } catch (Throwable $e) {
+    error_log(sprintf('[turnout] domain verify failed event=%d: %s', $eventId, $e->getMessage()));
+    json_response(500, [
+      'error' => 'domain_verify_failed',
+      'message' => 'Could not check DNS for this domain. Please try again in a moment.',
+      'requestId' => request_id(),
+      'debug' => is_debug_mode_enabled() ? $e->getMessage() : null,
     ]);
   }
-
-  $platformVerified = (bool)($vercel['verified'] ?? false);
-  $platformSkipped = (bool)($vercel['skipped'] ?? false);
-  $configured = $platformVerified || ($platformSkipped && $dnsOk);
-
-  json_response(200, [
-    'dnsDetected' => $dnsOk,
-    'vercel' => $vercel,
-    'configured' => $configured,
-    'platformVerified' => $platformVerified,
-  ]);
 }
 
 // Organizer: publish/unpublish/cancel own event
@@ -4279,7 +4302,7 @@ if (preg_match('#^/events/(\\d+)/branding$#', $path, $m) && $method === 'POST') 
   }
 
   $templateId = trim((string)($body['templateId'] ?? ''));
-  $allowedTemplates = ['template-2', 'template-5', 'template-6', 'template-7', 'template-8', 'template-10', 'template-11', 'template-12', 'template-canvas'];
+  $allowedTemplates = ['template-2', 'template-5', 'template-6', 'template-7', 'template-8', 'template-10', 'template-11', 'template-12', 'template-13', 'template-canvas'];
   $legacyTemplates = ['template-1', 'template-3', 'template-4'];
   if ($templateId !== '' && in_array($templateId, $allowedTemplates, true)) {
     $row['template_id'] = $templateId;

@@ -73,6 +73,15 @@ const CLUB_CTRL_THEME = {
   lime: '#fca5a5',
 };
 
+const CLUB_CTRL_EMBER_THEME = {
+  primary: '#cf3a30',
+  secondary: '#bc372d',
+  button: '#bc372d',
+  buttonText: '#161211',
+  qrFg: '#cf3a30',
+  lime: '#e0564b',
+};
+
 type PassThemeColors = {
   primary: string;
   secondary: string;
@@ -116,11 +125,20 @@ const resolvePassTheme = (event: Event | null, ticketName?: string | null) => {
   const c = event?.customization;
   const templateId = event?.templateId || '';
   const defaults =
-    templateId === 'template-12'
-      ? CLUB_CTRL_THEME
-      : templateId === 'template-11'
-        ? TAKE_MY_BASS_THEME
-        : { primary: '#0d585b', secondary: '#b8f25a', button: '#0d585b', buttonText: '#f3ffe4', qrFg: '#0d585b', lime: '#b8f25a' };
+    templateId === 'template-13'
+      ? CLUB_CTRL_EMBER_THEME
+      : templateId === 'template-12'
+        ? CLUB_CTRL_THEME
+        : templateId === 'template-11'
+          ? TAKE_MY_BASS_THEME
+          : {
+              primary: '#0d585b',
+              secondary: '#b8f25a',
+              button: '#0d585b',
+              buttonText: '#f3ffe4',
+              qrFg: '#0d585b',
+              lime: '#b8f25a',
+            };
 
   const primary = normalizeHex(
     c?.ticketPdfPrimaryColor || c?.buttonColor || c?.primaryColor,
