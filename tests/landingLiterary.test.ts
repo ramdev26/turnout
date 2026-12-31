@@ -86,6 +86,66 @@ describe('LandingLiteraryPage footer', () => {
   });
 });
 
+const STUDENT_PASS = {
+  id: '42',
+  eventId: '1',
+  name: 'Free Student Pass',
+  price: 0,
+  quantity: 40,
+  sold: 1,
+  requiresApproval: true,
+};
+
+function renderPasses(tickets: Array<Record<string, unknown>>): string {
+  const props = {
+    event: {
+      id: '25',
+      slug: 'arundhati-roy-in-colombo-a19529',
+      title: 'Arundhati Roy in Colombo',
+      description: '',
+      date: '2027-01-22T11:00:00.000Z',
+      location: 'The Forum, Cinnamon Life at City of Dreams',
+      customization: {},
+    },
+    tickets,
+    selectedTickets: {},
+    onTicketChange: () => {},
+    onCheckout: () => {},
+    isPurchasing: false,
+    ticketSalesClosed: false,
+  } as unknown as LandingTemplateProps;
+  return renderToStaticMarkup(createElement(LandingLiteraryPage, props));
+}
+
+function heroPassesFrom(html: string): string {
+  const match = /<span>Passes from<\/span><strong>([^<]*)<\/strong>/.exec(html);
+  return match?.[1] ?? '';
+}
+
+describe('LandingLiteraryPage passes from', () => {
+  it('shows the lowest paid pass in the hero while the free student pass stays listed', () => {
+    const html = renderPasses([
+      { id: '40', eventId: '1', name: 'General Admission', price: 3750, quantity: 600, sold: 3 },
+      STUDENT_PASS,
+    ]);
+    expect(heroPassesFrom(html)).toBe('Rs. 3,750.00');
+    expect(html).toContain('Free Student Pass');
+    expect(html).toContain('>Free</span>');
+  });
+
+  it('still says Free when every active pass is free', () => {
+    const html = renderPasses([STUDENT_PASS]);
+    expect(heroPassesFrom(html)).toBe('Free');
+  });
+
+  it('keeps showing the paid amount when there is no free pass', () => {
+    const html = renderPasses([
+      { id: '40', eventId: '1', name: 'General Admission', price: 3750, quantity: 600, sold: 3 },
+    ]);
+    expect(heroPassesFrom(html)).toBe('Rs. 3,750.00');
+  });
+});
+
 describe('LandingLiteraryPage wording', () => {
   it.each([true, false])('says passes, never tickets (on sale: %j)', (onSale) => {
     const text = render({ onSale }).replace(/<[^>]*>/g, ' ');
