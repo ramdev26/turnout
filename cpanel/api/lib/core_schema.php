@@ -75,7 +75,8 @@ function ensure_core_schema_pgsql(PDO $pdo): void {
       early_bird_end_at TIMESTAMP NULL,
       early_bird_limit INTEGER NULL,
       early_bird_sold INTEGER NOT NULL DEFAULT 0,
-      bulk_offers_json TEXT NULL
+      bulk_offers_json TEXT NULL,
+      is_active SMALLINT NOT NULL DEFAULT 1
     )"
   );
   $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tickets_event ON tickets(event_id)');

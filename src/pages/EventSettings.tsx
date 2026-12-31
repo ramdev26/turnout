@@ -25,6 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api, toApiUrl } from '../api/client';
+import { FlowToggle } from '../components/event-flow/FlowToggle';
 import {
   Attendee,
   CheckoutFieldDefinition,
@@ -430,7 +431,7 @@ export const EventSettings: React.FC = () => {
       setExtraFee(normalizeEventExtraFee(ev.customization?.extraFee));
 
       const [ticketsRes, attendeesRes, statsRes] = await Promise.all([
-        api.get<{ tickets: EventTicket[] }>(`/api/events/${eventId}/tickets`),
+        api.get<{ tickets: EventTicket[] }>(`/api/events/${eventId}/tickets?includeInactive=1`),
         api.get<{ attendees: Attendee[]; stats: { total: number; checkedIn: number; pending: number } }>(
           `/api/events/${eventId}/attendees?limit=1`
         ),
@@ -558,7 +559,9 @@ export const EventSettings: React.FC = () => {
   ]);
 
   const previewTickets = useMemo((): EventTicket[] => {
-    if (tickets.length > 0) return tickets;
+    const offered = tickets.filter((ticket) => ticket.isActive !== false);
+    if (offered.length > 0) return offered;
+    if (tickets.length > 0) return [];
     if (!eventId) return [];
     return [
       {
@@ -1034,7 +1037,7 @@ export const EventSettings: React.FC = () => {
   const refreshTickets = async () => {
     if (!eventId) return;
     const [ticketsRes, statsRes] = await Promise.all([
-      api.get<{ tickets: EventTicket[] }>(`/api/events/${eventId}/tickets`),
+      api.get<{ tickets: EventTicket[] }>(`/api/events/${eventId}/tickets?includeInactive=1`),
       api.get<{ stats: { soldTickets: number; totalRevenue: number } }>(`/api/events/${eventId}/stats`),
     ]);
     setTickets(ticketsRes.tickets);
@@ -1108,6 +1111,17 @@ export const EventSettings: React.FC = () => {
       setError(e?.message || e?.error || 'Failed to save ticket');
     } finally {
       setSavingTicket(false);
+    }
+  };
+
+  const setTicketActive = async (ticketId: string, isActive: boolean) => {
+    if (!eventId) return;
+    try {
+      await api.post(`/api/events/${eventId}/tickets/${ticketId}/active`, { isActive });
+      await refreshTickets();
+      setFeedback(isActive ? 'Ticket is on sale again.' : 'Ticket is off. Buyers cannot see or buy it.');
+    } catch (e: any) {
+      setError(formatApiError(e, 'Failed to update ticket availability'));
     }
   };
 
@@ -1262,7 +1276,7 @@ export const EventSettings: React.FC = () => {
           )}
         >
           {/* Left */}
-          <div className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+          <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
             <BannerUploadSquare
               previewUrl={bannerUrl ? normalizeBannerUrl(bannerUrl) : undefined}
               disabled={isUploadingBanner}
@@ -1357,7 +1371,7 @@ export const EventSettings: React.FC = () => {
           </div>
 
           {/* Right */}
-          <div className="flex flex-col pb-24">
+          <div className="flex min-w-0 flex-col pb-24">
             {(error || feedback) && (
               <div
                 className={cn(
@@ -1652,16 +1666,23 @@ export const EventSettings: React.FC = () => {
               ui={ui}
             >
               <div className="space-y-3">
-                {tickets.map((ticket) => (
+                {tickets.map((ticket) => {
+                  const tierOn = ticket.isActive !== false;
+                  return (
                   <div
                     key={ticket.id}
-                    className="rounded-xl border p-4"
-                    style={cardMutedStyle}
+                    className="min-w-0 rounded-xl border p-4"
+                    style={{ ...cardMutedStyle, opacity: tierOn ? 1 : 0.78 }}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold" style={{ color: ui.text }}>
-                          {ticket.name}
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2 font-semibold" style={{ color: ui.text }}>
+                          <span>{ticket.name}</span>
+                          {!tierOn ? (
+                            <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide" style={{ borderColor: ui.borderColor, color: ui.textMuted }}>
+                              Off
+                            </span>
+                          ) : null}
                         </p>
                         <p className="text-sm" style={{ color: ui.textMuted }}>
                           {ticket.price <= 0 && !ticket.earlyBird?.active ? 'Free' : formatLKR(ticketEffectivePrice(ticket))}
@@ -1707,7 +1728,19 @@ export const EventSettings: React.FC = () => {
                           </Link>
                         ) : null}
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                        <div className="flex items-center gap-2 pr-1">
+                          <span className="text-xs font-semibold" style={{ color: ui.textMuted }}>
+                            {tierOn ? 'On' : 'Off'}
+                          </span>
+                          <FlowToggle
+                            checked={tierOn}
+                            onChange={(next) => void setTicketActive(ticket.id, next)}
+                            label={`${tierOn ? 'Turn off' : 'Turn on'} ${ticket.name}`}
+                            accent={ui.accent}
+                            offColor={ui.borderColor}
+                          />
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -1738,7 +1771,8 @@ export const EventSettings: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {Math.max(ticketForm.price, ticketForm.earlyBirdEnabled ? ticketForm.earlyBirdPrice : 0) > 0 &&
@@ -1755,8 +1789,8 @@ export const EventSettings: React.FC = () => {
                 </div>
               ) : null}
 
-              <p className="mt-4 text-xs" style={{ color: ui.textMuted }}>
-                Set the price to 0 for a free tier. Free tiers can have their own questions and approval.
+              <p className="mt-4 max-w-full break-words text-xs" style={{ color: ui.textMuted }}>
+                Set the price to 0 for a free tier. Free tiers can have their own questions and approval. Turn a tier off to hide it from buyers. Tickets already issued stay valid.
               </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 <input

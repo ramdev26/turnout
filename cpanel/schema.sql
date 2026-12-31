@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   bulk_offers_json TEXT NULL,
   requires_approval SMALLINT NOT NULL DEFAULT 0,
   checkout_questions_json TEXT NULL,
+  is_active SMALLINT NOT NULL DEFAULT 1,
   PRIMARY KEY (id),
   KEY idx_tickets_event (event_id),
   CONSTRAINT fk_tickets_event FOREIGN KEY (event_id) REFERENCES events(id)

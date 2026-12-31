@@ -106,7 +106,15 @@ function computeTicketPulse(tickets: EventTicket[] | null | undefined): TicketPu
   };
 }
 
-function ShowcaseHeader({ event, onTickets }: { event: Event; onTickets: () => void }) {
+function ShowcaseHeader({
+  event,
+  onTickets,
+  ticketsAvailable,
+}: {
+  event: Event;
+  onTickets: () => void;
+  ticketsAvailable: boolean;
+}) {
   const brand = resolveLandingOrganizerBrand(event);
   const scroll = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -146,8 +154,13 @@ function ShowcaseHeader({ event, onTickets }: { event: Event; onTickets: () => v
           </a>
         </nav>
 
-        <button type="button" onClick={onTickets} className="landing-showcase-btn-cta landing-type-btn shrink-0">
-          Get tickets
+        <button
+          type="button"
+          onClick={onTickets}
+          disabled={!ticketsAvailable}
+          className="landing-showcase-btn-cta landing-type-btn shrink-0 disabled:opacity-45"
+        >
+          {ticketsAvailable ? 'Get tickets' : 'Unavailable'}
         </button>
       </div>
     </header>
@@ -687,7 +700,7 @@ export function LandingShowcasePage(props: LandingTemplateProps) {
 
   return (
     <LandingPageShell event={event} showcase>
-      <ShowcaseHeader event={event} onTickets={scrollTickets} />
+      <ShowcaseHeader event={event} onTickets={scrollTickets} ticketsAvailable={tickets.length > 0 && !ticketSalesClosed} />
       <ShowcaseHero event={event} />
 
       <div className="landing-showcase-grid">
@@ -721,7 +734,7 @@ export function LandingShowcasePage(props: LandingTemplateProps) {
             isPurchasing={isPurchasing}
             ticketSalesClosed={ticketSalesClosed}
           />
-          {!ticketSalesClosed ? <ShowcaseTicketPulse tickets={tickets} onReserve={scrollTickets} /> : null}
+          {!ticketSalesClosed && tickets.length > 0 ? <ShowcaseTicketPulse tickets={tickets} onReserve={scrollTickets} /> : null}
         </aside>
       </div>
 

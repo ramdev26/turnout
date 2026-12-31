@@ -216,6 +216,7 @@ function ticket_to_api_shape(array $row, ?int $nowTs = null): array {
   $shape['bulkOffers'] = ticket_bulk_offers_from_row($row);
   $shape['requiresApproval'] = ticket_requires_approval($row);
   $shape['checkoutQuestions'] = ticket_questions_from_row($row);
+  $shape['isActive'] = ticket_is_active($row);
   return $shape;
 }
 
@@ -321,4 +322,99 @@ function tickets_include_paid_or_early_bird_price(array $tickets): bool {
     }
   }
   return false;
+}
+
+/**
+ * Ticket on/off. Missing or empty values stay on, so older rows and older code keep selling.
+ */
+function ticket_is_active(array $row): bool {
+  if (!array_key_exists('is_active', $row) || $row['is_active'] === null || $row['is_active'] === '') {
+    return true;
+  }
+  $value = $row['is_active'];
+  if ($value === false || $value === 'f' || $value === 'false' || $value === '0' || $value === 0) {
+    return false;
+  }
+  return (int)$value === 1 || $value === true || $value === 't' || $value === 'true';
+}
+
+function ticket_active_column_present(PDO $pdo): bool {
+  $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+  if ($driver === 'sqlite') {
+    foreach ($pdo->query('PRAGMA table_info(tickets)')->fetchAll(PDO::FETCH_ASSOC) as $col) {
+      if ((string)$col['name'] === 'is_active') return true;
+    }
+    return false;
+  }
+  $schema = $driver === 'pgsql' ? 'current_schema()' : 'DATABASE()';
+  $stmt = $pdo->query(
+    "SELECT 1 FROM information_schema.columns
+     WHERE table_schema = {$schema} AND table_name = 'tickets' AND column_name = 'is_active'
+     LIMIT 1"
+  );
+  return (bool)$stmt->fetchColumn();
+}
+
+/** Preview deployments use the production database, so only production may change its tables. */
+function ticket_active_migration_allowed(): bool {
+  if (function_exists('registration_migration_allowed')) return registration_migration_allowed();
+  $env = strtolower(trim((string)(getenv('VERCEL_ENV') ?: '')));
+  if ($env !== '') return $env !== 'preview';
+  $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+  return !str_ends_with(explode(':', $host)[0], '.vercel.app');
+}
+
+/** Adds tickets.is_active with a default of on. Preview deployments share production and must not migrate. */
+function ensure_ticket_active_column(PDO $pdo): bool {
+  static $ready = null;
+  if ($ready === true) return true;
+  if (ticket_active_column_present($pdo)) return $ready = true;
+  if ($pdo->inTransaction() || !ticket_active_migration_allowed()) return false;
+
+  $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+  $type = $driver === 'sqlite'
+    ? 'INTEGER NOT NULL DEFAULT 1'
+    : 'SMALLINT NOT NULL DEFAULT 1';
+  try {
+    if ($driver === 'pgsql') {
+      $pdo->exec('ALTER TABLE tickets ADD COLUMN IF NOT EXISTS is_active ' . $type);
+    } else {
+      $pdo->exec('ALTER TABLE tickets ADD COLUMN is_active ' . $type);
+    }
+  } catch (Throwable $e) {
+    error_log('[turnout] tickets.is_active could not be added: ' . $e->getMessage());
+  }
+  $ready = ticket_active_column_present($pdo) ? true : null;
+  return $ready === true;
+}
+
+function require_ticket_active_column(PDO $pdo): void {
+  if (ensure_ticket_active_column($pdo)) return;
+  json_response(503, [
+    'error' => 'ticket_toggle_unavailable',
+    'message' => 'Ticket availability cannot be changed right now. Please try again shortly.',
+  ]);
+}
+
+function parse_ticket_is_active(array $body, ?array $existingRow = null): bool {
+  if (array_key_exists('isActive', $body)) return !empty($body['isActive']);
+  if ($existingRow !== null) return ticket_is_active($existingRow);
+  return true;
+}
+
+function save_ticket_active(PDO $pdo, int $ticketId, bool $active): void {
+  if (!ensure_ticket_active_column($pdo)) {
+    if ($active) return;
+    require_ticket_active_column($pdo);
+  }
+  $stmt = $pdo->prepare('UPDATE tickets SET is_active = ? WHERE id = ?');
+  $stmt->execute([$active ? 1 : 0, $ticketId]);
+}
+
+function refuse_inactive_ticket(array $ticket): void {
+  if (ticket_is_active($ticket)) return;
+  json_response(400, [
+    'error' => 'ticket_inactive',
+    'message' => (string)($ticket['name'] ?? 'This ticket') . ' is not on sale right now.',
+  ]);
 }

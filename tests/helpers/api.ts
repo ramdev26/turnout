@@ -148,6 +148,11 @@ export async function startApi(env: Record<string, string> = {}) {
       sms.length = 0;
     },
     /** Puts the SQLite tables back to how they look before this feature's columns are added. */
+    dropTicketActiveColumn() {
+      const code = `chdir(${quote(api)}); require 'lib/http.php'; require 'lib/db.php'; db()->exec('ALTER TABLE tickets DROP COLUMN is_active');`;
+      const run = spawnSync('php', ['-r', code], { encoding: 'utf8' });
+      if (run.status !== 0) throw new Error(run.stderr || run.stdout);
+    },
     dropRegistrationColumns() {
       const code = `chdir(${quote(api)}); require 'lib/http.php'; require 'lib/db.php'; require 'lib/registrations.php';
         foreach (registration_column_types('sqlite') as $t => $cols) foreach ($cols as $c => $_) db()->exec("ALTER TABLE $t DROP COLUMN $c");`;

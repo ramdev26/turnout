@@ -28,7 +28,7 @@ export function LandingClassicPage(props: LandingTemplateProps) {
 
   return (
     <LandingPageShell event={event}>
-      <LandingTopBar event={event} onGetTickets={onCheckout} />
+      <LandingTopBar event={event} onGetTickets={onCheckout} ticketsAvailable={tickets.length > 0 && !ticketSalesClosed} />
 
       <main className="landing-classic-main mx-auto w-full max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:max-w-4xl lg:pb-20">
         {hasBanner ? (

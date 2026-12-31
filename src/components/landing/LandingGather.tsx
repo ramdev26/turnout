@@ -306,7 +306,7 @@ export function LandingGatherPage(props: LandingTemplateProps) {
 
   return (
     <LandingPageShell event={event} showcase>
-      <LandingTopBar event={event} onGetTickets={handleGetTickets} />
+      <LandingTopBar event={event} onGetTickets={handleGetTickets} ticketsAvailable={tickets.length > 0 && !props.ticketSalesClosed} />
 
       <div className="landing-gather">
         <div className="gt-shell">

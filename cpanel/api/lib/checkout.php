@@ -179,14 +179,14 @@ function mark_order_policy_acceptance(PDO $pdo, int $orderId): void {
   $stmt->execute([$orderId]);
 }
 
-function normalize_order_items_from_db(PDO $pdo, int $eventId, array $items): array {
+function normalize_order_items_from_db(PDO $pdo, int $eventId, array $items, bool $allowInactive = false): array {
   ensure_ticket_early_bird_columns($pdo);
+  ensure_ticket_active_column($pdo);
   $totalCents = 0;
   $normalizedItems = [];
   $nowTs = time();
   $ticketStmt = $pdo->prepare(
-    'SELECT id, name, price_cents, quantity, sold, early_bird_price_cents, early_bird_end_at, early_bird_limit, early_bird_sold, bulk_offers_json
-     FROM tickets WHERE id = ? AND event_id = ? LIMIT 1'
+    'SELECT * FROM tickets WHERE id = ? AND event_id = ? LIMIT 1'
   );
   foreach ($items as $it) {
     if (!is_array($it)) continue;
@@ -197,6 +197,7 @@ function normalize_order_items_from_db(PDO $pdo, int $eventId, array $items): ar
     $ticketStmt->execute([$ticketId, $eventId]);
     $ticket = $ticketStmt->fetch();
     if (!$ticket) json_response(400, ['error' => 'ticket_not_found']);
+    if (!$allowInactive) refuse_inactive_ticket($ticket);
 
     $available = max(0, (int)$ticket['quantity'] - (int)$ticket['sold']);
     if ($qty > $available) {

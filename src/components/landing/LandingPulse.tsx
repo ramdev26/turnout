@@ -497,8 +497,13 @@ export function LandingPulsePage({
               </div>
 
               <div className="pulse-hero-actions">
-                <button type="button" className="pulse-cta pulse-cta--inline landing-type-button" onClick={handleGetTickets}>
-                  {hasSelection ? 'Checkout →' : 'Get tickets →'}
+                <button
+                  type="button"
+                  className="pulse-cta pulse-cta--inline landing-type-button"
+                  onClick={handleGetTickets}
+                  disabled={Boolean(ticketSalesClosed) || visibleTickets.length === 0}
+                >
+                  {ticketSalesClosed || visibleTickets.length === 0 ? 'Unavailable' : hasSelection ? 'Checkout →' : 'Get tickets →'}
                 </button>
                 {visibleTickets.length > 0 ? (
                   <p className="pulse-hero-from">
@@ -612,15 +617,17 @@ export function LandingPulsePage({
                 type="button"
                 className="pulse-cta landing-type-button"
                 onClick={handleGetTickets}
-                disabled={isPurchasing || Boolean(ticketSalesClosed)}
+                disabled={isPurchasing || Boolean(ticketSalesClosed) || visibleTickets.length === 0}
               >
                 {ticketSalesClosed
                   ? 'Sales closed'
-                  : isPurchasing
-                    ? 'Processing…'
-                    : hasSelection
-                      ? 'Checkout →'
-                      : 'Get tickets →'}
+                  : visibleTickets.length === 0
+                    ? 'Unavailable'
+                    : isPurchasing
+                      ? 'Processing…'
+                      : hasSelection
+                        ? 'Checkout →'
+                        : 'Get tickets →'}
               </button>
               {hasSelection ? (
                 <p className="pulse-total">
@@ -674,15 +681,17 @@ export function LandingPulsePage({
               type="button"
               className="pulse-cta pulse-cta--bar landing-type-button"
               onClick={handleGetTickets}
-              disabled={isPurchasing || Boolean(ticketSalesClosed)}
+              disabled={isPurchasing || Boolean(ticketSalesClosed) || visibleTickets.length === 0}
             >
               {ticketSalesClosed
                 ? 'Sales closed'
-                : isPurchasing
-                  ? 'Processing…'
-                  : hasSelection
-                    ? 'Checkout →'
-                    : 'Get tickets →'}
+                : visibleTickets.length === 0
+                  ? 'Unavailable'
+                  : isPurchasing
+                    ? 'Processing…'
+                    : hasSelection
+                      ? 'Checkout →'
+                      : 'Get tickets →'}
             </button>
           </div>
         </div>

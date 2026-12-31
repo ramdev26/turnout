@@ -422,7 +422,7 @@ function SectionsRenderer(props: LandingTemplateProps & { design: SectionDesign 
 
   return (
     <LandingPageShell event={event}>
-      <LandingTopBar event={event} onGetTickets={props.onCheckout} />
+      <LandingTopBar event={event} onGetTickets={props.onCheckout} ticketsAvailable={props.tickets.length > 0 && !props.ticketSalesClosed} />
       <LandingContentGrid
         main={<div className="space-y-12">{design.blocks.map((b) => <div key={b.id}>{renderBlock(b)}</div>)}</div>}
         aside={checkoutAside(props)}
@@ -436,7 +436,7 @@ function CanvasRenderer(props: LandingTemplateProps) {
   if (!design) return TemplateShowcase.render(props);
   return (
     <LandingPageShell event={props.event}>
-      <LandingTopBar event={props.event} />
+      <LandingTopBar event={props.event} ticketsAvailable={props.tickets.length > 0 && !props.ticketSalesClosed} />
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-10">
         <div className="landing-showcase-card overflow-hidden" style={{ width: design.canvas.width, height: design.canvas.height, background: design.canvas.background }} />
       </div>

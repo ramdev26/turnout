@@ -83,7 +83,7 @@ export const EventLanding: React.FC<EventLandingProps> = ({ forcedSlug }) => {
 
   const loadTickets = async (id: string) => {
     const ticketRes = await api.get<{ tickets: Ticket[] }>(`/api/events/${id}/tickets`);
-    setTickets(ticketRes.tickets || []);
+    setTickets((ticketRes.tickets || []).filter((ticket) => ticket.isActive !== false));
   };
 
   const applyUnlockedEvent = async (next: Event, accessToken?: string | null) => {
