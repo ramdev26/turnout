@@ -98,6 +98,11 @@ function lowestPrice(tickets: EventTicket[]): number | null {
   return Math.min(...tickets.map((ticket) => ticketEffectivePrice(ticket)));
 }
 
+/** Lowest paid pass, so a free tier does not make "Passes from" say Free while paid passes are on sale. */
+function lowestPaidPrice(tickets: EventTicket[]): number | null {
+  return lowestPrice(tickets.filter((ticket) => ticketEffectivePrice(ticket) > 0));
+}
+
 export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   event,
   tickets,
@@ -113,6 +118,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   const venue = venueLines(location);
   const paragraphs = aboutParagraphs(event.description || '');
   const fromPrice = lowestPrice(tickets);
+  const paidFrom = lowestPaidPrice(tickets);
   const studentFormUrl = safeStudentFormUrl(event.customization?.studentFormUrl);
   const selectedCount = tickets.reduce((sum, ticket) => sum + (selectedTickets[ticket.id] || 0), 0);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
@@ -129,7 +135,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
   };
 
   const priceLabel = useMemo(() => (fromPrice == null ? '—' : formatRs(fromPrice)), [fromPrice]);
-  const paidFrom = lowestPrice(tickets.filter((t) => t.price > 0));
+  const heroPriceLabel = paidFrom != null ? formatRs(paidFrom) : priceLabel;
   const priceRangeLabel = fromPrice === 0 && paidFrom != null ? `Free or from ${formatRs(paidFrom)}` : priceLabel;
 
   return (
@@ -150,7 +156,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
               </li>
               <li>
                 <span>Passes from</span>
-                <strong>{priceLabel}</strong>
+                <strong>{heroPriceLabel}</strong>
               </li>
             </ul>
             <div className="literary-hero__cta">
