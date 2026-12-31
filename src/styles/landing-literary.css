@@ -506,6 +506,10 @@
 }
 
 .literary-footer p { margin: 0; }
+.literary-footer a.literary-powered-by {
+  color: inherit;
+  text-decoration: none;
+}
 
 @media (max-width: 1024px) {
   .literary-hero__inner { grid-template-columns: 1fr; }

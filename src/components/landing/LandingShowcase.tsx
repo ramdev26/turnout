@@ -661,11 +661,17 @@ function ShowcaseFooter({ event }: { event: Event }) {
     <footer className="landing-showcase-footer relative z-10">
       <div className="landing-showcase-footer-inner">
         <p className="text-xs sm:text-sm" style={{ color: 'var(--landing-text-muted)' }}>
-          Powered by{' '}
-          <span className="font-semibold" style={{ color: 'var(--landing-accent-text)' }}>
-            {brand.name}
-          </span>{' '}
-          © {year}
+          <a
+            href="https://bigturnout.co/"
+            className="landing-powered-by"
+            style={{ color: 'inherit', textDecoration: 'none' }}
+          >
+            Powered by{' '}
+            <span className="font-semibold" style={{ color: 'var(--landing-accent-text)' }}>
+              {brand.name}
+            </span>{' '}
+            © {year}
+          </a>
         </p>
         <nav className="landing-showcase-footer-links" aria-label="Footer">
           <a href="#landing-tickets" onClick={(e) => { e.preventDefault(); scroll('landing-tickets'); }}>

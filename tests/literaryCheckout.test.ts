@@ -43,6 +43,12 @@ describe('Literary Evening checkout', () => {
     expect(html).toContain('Town Hall');
     expect(html).toContain('LKR 3,750');
   });
+
+  it('links the checkout footer note to the Turnout home page', () => {
+    const html = checkout('template-14', 'page');
+    expect(html).toContain('Powered by Turnout');
+    expect(html).toMatch(/<a[^>]*href="https:\/\/bigturnout\.co\/"[^>]*>Powered by Turnout<\/a>/);
+  });
 });
 
 it('has no gold left in the Literary Evening styles', () => {
