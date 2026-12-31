@@ -3861,7 +3861,8 @@ if (preg_match('#^/events/(\\d+)/domain$#', $path, $m) && $method === 'POST') {
 
   // Allow pasting "tickets.example.com/cc" into the domain field.
   $domainRaw = preg_replace('#^https?://#i', '', $domainRaw) ?? $domainRaw;
-  if (($pathRaw === null || $pathRaw === '') && preg_match('#^([^/?#]+)/([a-z0-9][a-z0-9-]{0,30}[a-z0-9]?)$#i', $domainRaw, $dm)) {
+  // Use ~ delimiters: # appears in the character class and would end the pattern early.
+  if (($pathRaw === null || $pathRaw === '') && preg_match('~^([^/?#]+)/([a-z0-9][a-z0-9-]{0,30}[a-z0-9]?)$~i', $domainRaw, $dm)) {
     $domainRaw = $dm[1];
     $pathRaw = $dm[2];
   }
