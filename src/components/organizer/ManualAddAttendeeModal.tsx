@@ -74,7 +74,7 @@ export function ManualAddAttendeeModal({ open, eventId, checkoutFields, ui, onCl
       setLoadingTickets(true);
       setError(null);
       try {
-        const res = await api.get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets`);
+        const res = await api.get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets?includeInactive=1`);
         if (cancelled) return;
         const list = res.tickets || [];
         setTickets(list);

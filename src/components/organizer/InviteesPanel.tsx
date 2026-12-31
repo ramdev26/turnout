@@ -301,7 +301,7 @@ export function InviteesPanel({ eventId, ui, onFeedback, onError }: Props) {
     setLoading(true);
     try {
       const [ticketsRes, inviteesRes] = await Promise.all([
-        api.get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets`),
+        api.get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets?includeInactive=1`),
         api.get<{ invitees: VipInvitee[] }>(`/api/events/${eventId}/invitees`),
       ]);
       const list = ticketsRes.tickets || [];

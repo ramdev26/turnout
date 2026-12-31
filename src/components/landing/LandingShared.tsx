@@ -308,9 +308,11 @@ export function LandingPageShell({
 export function LandingTopBar({
   event,
   onGetTickets,
+  ticketsAvailable = true,
 }: {
   event: Event;
   onGetTickets?: () => void;
+  ticketsAvailable?: boolean;
 }) {
   const scrollToTickets = () => {
     if (onGetTickets) {
@@ -342,8 +344,13 @@ export function LandingTopBar({
             </p>
           </div>
         </div>
-        <button type="button" onClick={scrollToTickets} className="landing-showcase-btn-cta landing-type-btn shrink-0">
-          Get tickets
+        <button
+          type="button"
+          onClick={scrollToTickets}
+          disabled={!ticketsAvailable}
+          className="landing-showcase-btn-cta landing-type-btn shrink-0 disabled:opacity-45"
+        >
+          {ticketsAvailable ? 'Get tickets' : 'Unavailable'}
         </button>
       </div>
     </header>

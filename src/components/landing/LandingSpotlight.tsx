@@ -450,7 +450,7 @@ export function LandingSpotlightPage({
 
   return (
     <LandingPageShell event={event} showcase>
-      <LandingTopBar event={event} onGetTickets={handleGetTickets} />
+      <LandingTopBar event={event} onGetTickets={handleGetTickets} ticketsAvailable={tickets.length > 0 && !ticketSalesClosed} />
 
       <div className="landing-spotlight">
         <SpotlightHeroBanner event={event} />

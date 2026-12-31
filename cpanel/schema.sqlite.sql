@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   bulk_offers_json TEXT NULL,
   requires_approval INTEGER NOT NULL DEFAULT 0,
   checkout_questions_json TEXT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
   FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
 

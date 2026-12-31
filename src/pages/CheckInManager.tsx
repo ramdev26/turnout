@@ -207,7 +207,7 @@ export const CheckInManager: React.FC = () => {
       .then((res) => !cancelled && setPendingRegistrations(res.counts.pending))
       .catch(() => undefined);
     void api
-      .get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets`)
+      .get<{ tickets: Ticket[] }>(`/api/events/${eventId}/tickets?includeInactive=1`)
       .then((res) => !cancelled && setTickets(res.tickets || []))
       .catch(() => undefined);
     return () => {

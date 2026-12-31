@@ -603,6 +603,8 @@ export interface Ticket {
   requiresApproval?: boolean;
   /** Free tickets only: asked at checkout on top of the event's own checkout fields. */
   checkoutQuestions?: CheckoutFieldDefinition[];
+  /** False when the organizer has turned this tier off. Missing means on. */
+  isActive?: boolean;
 }
 
 export type Speaker = {

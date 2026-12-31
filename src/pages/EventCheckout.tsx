@@ -69,7 +69,7 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
     setPendingEventAccessContext(nextEvent.id);
     const ticketRes = await api.get<{ tickets: Ticket[] }>(`/api/events/${nextEvent.id}/tickets`);
     setEvent(nextEvent);
-    setTickets(ticketRes.tickets || []);
+    setTickets((ticketRes.tickets || []).filter((ticket) => ticket.isActive !== false));
     setAccessRequired(false);
 
     const fromState = locationState?.selectedTickets;
@@ -81,7 +81,16 @@ export const EventCheckout: React.FC<EventCheckoutProps> = ({ forcedSlug }) => {
       return;
     }
 
-    setSelectedTickets(selected);
+    const offered = new Set((ticketRes.tickets || []).map((ticket) => ticket.id));
+    const kept = Object.fromEntries(
+      Object.entries(selected).filter(([id, qty]) => offered.has(id) && Number(qty) > 0)
+    );
+    if (!Object.values(kept).some((qty) => Number(qty) > 0)) {
+      navigate(backHref, { replace: true });
+      return;
+    }
+
+    setSelectedTickets(kept);
   };
 
   useEffect(() => {

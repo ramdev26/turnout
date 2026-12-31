@@ -3503,6 +3503,7 @@ if ($path === '/events' && $method === 'POST') {
   $baseSlug = $requestedSlug !== '' ? slugify($requestedSlug) : slugify($title);
   $slug = unique_slug($pdo, $baseSlug);
   ensure_registration_columns($pdo);
+  ensure_ticket_active_column($pdo);
   $pdo->beginTransaction();
   try {
     $ins = $pdo->prepare('INSERT INTO events (organizer_user_id, slug, title, description, event_date, location, banner_url, template_id, customization_json, status, event_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -3553,7 +3554,9 @@ if ($path === '/events' && $method === 'POST') {
         $ebLimit,
         bulk_offers_json_from_list($bulkOffers),
       ]);
-      save_ticket_registration_settings($pdo, (int)$pdo->lastInsertId(), $registration);
+      $createdTicketId = (int)$pdo->lastInsertId();
+      save_ticket_registration_settings($pdo, $createdTicketId, $registration);
+      save_ticket_active($pdo, $createdTicketId, parse_ticket_is_active($t));
     }
 
     write_log($pdo, $uid, 'organizer', 'event.created', 'event', (string)$eventId, ['title' => $title]);
@@ -3625,6 +3628,7 @@ if (preg_match('#^/events/(\\d+)/duplicate$#', $path, $m) && $method === 'POST')
     $newEventId = (int)$pdo->lastInsertId();
 
     ensure_ticket_early_bird_columns($pdo);
+    ensure_ticket_active_column($pdo);
     $insTicket = $pdo->prepare(
       'INSERT INTO tickets (event_id, name, price_cents, quantity, sold, description, early_bird_price_cents, early_bird_end_at, early_bird_limit, early_bird_sold, bulk_offers_json)
        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 0, ?)'
@@ -3641,10 +3645,12 @@ if (preg_match('#^/events/(\\d+)/duplicate$#', $path, $m) && $method === 'POST')
         $t['early_bird_limit'] ?? null,
         $t['bulk_offers_json'] ?? null,
       ]);
-      save_ticket_registration_settings($pdo, (int)$pdo->lastInsertId(), [
+      $copiedId = (int)$pdo->lastInsertId();
+      save_ticket_registration_settings($pdo, $copiedId, [
         'requiresApproval' => ticket_requires_approval($t),
         'questions' => ticket_questions_from_row($t),
       ]);
+      save_ticket_active($pdo, $copiedId, ticket_is_active($t));
     }
     $pdo->commit();
   } catch (Exception $e) {
@@ -4434,13 +4440,20 @@ if (preg_match('#^/events/(\\d+)/tickets$#', $path, $m) && $method === 'GET') {
   $eventId = (int)$m[1];
   $pdo = db();
   ensure_ticket_early_bird_columns($pdo);
+  ensure_ticket_active_column($pdo);
   $row = load_event_row_or_404($pdo, $eventId);
   if (!can_view_event_row($row, current_user_id())) json_response(404, ['error' => 'event_not_found']);
   require_event_public_access($pdo, $row);
+  $includeInactive = !empty($_GET['includeInactive']);
+  $viewerId = current_user_id();
+  $canManage = $viewerId !== null && user_can_access_event_row($pdo, $row, $viewerId, 'viewer');
   $stmt = $pdo->prepare('SELECT * FROM tickets WHERE event_id = ? ORDER BY id ASC');
   $stmt->execute([$eventId]);
   $tickets = [];
   while ($ticketRow = $stmt->fetch()) {
+    if (!$includeInactive || !$canManage) {
+      if (!ticket_is_active($ticketRow)) continue;
+    }
     $tickets[] = ticket_to_api_shape($ticketRow);
   }
   json_response(200, ['tickets' => $tickets]);
@@ -4475,7 +4488,9 @@ if (preg_match('#^/events/(\\d+)/tickets$#', $path, $m) && $method === 'POST') {
   $bulkOffers = parse_bulk_offers_from_body($body);
   validate_ticket_bulk_offers($price, $bulkOffers);
   $registration = parse_ticket_registration_settings($body, $price);
+  $isActive = parse_ticket_is_active($body);
   ensure_registration_columns($pdo);
+  ensure_ticket_active_column($pdo);
   $pdo->beginTransaction();
   $ins = $pdo->prepare(
     'INSERT INTO tickets (event_id, name, price_cents, quantity, sold, description, early_bird_price_cents, early_bird_end_at, early_bird_limit, early_bird_sold, bulk_offers_json)
@@ -4494,6 +4509,7 @@ if (preg_match('#^/events/(\\d+)/tickets$#', $path, $m) && $method === 'POST') {
   ]);
   $ticketId = (int)$pdo->lastInsertId();
   save_ticket_registration_settings($pdo, $ticketId, $registration);
+  save_ticket_active($pdo, $ticketId, $isActive);
   $pdo->commit();
 
   $created = $pdo->prepare('SELECT * FROM tickets WHERE id = ? LIMIT 1');
@@ -4537,7 +4553,9 @@ if (preg_match('#^/events/(\\d+)/tickets/(\\d+)$#', $path, $m) && $method === 'P
 
   [$ebPriceCents, $ebEndAt, $ebLimit] = ticket_early_bird_db_values($earlyBird);
   $registration = parse_ticket_registration_settings($body, $price, $ticket);
+  $isActive = parse_ticket_is_active($body, $ticket);
   ensure_registration_columns($pdo);
+  ensure_ticket_active_column($pdo);
   $pdo->beginTransaction();
   $upd = $pdo->prepare(
     'UPDATE tickets SET name = ?, price_cents = ?, quantity = ?, description = ?, early_bird_price_cents = ?, early_bird_end_at = ?, early_bird_limit = ?, bulk_offers_json = ? WHERE id = ? AND event_id = ?'
@@ -4555,6 +4573,7 @@ if (preg_match('#^/events/(\\d+)/tickets/(\\d+)$#', $path, $m) && $method === 'P
     $eventId,
   ]);
   save_ticket_registration_settings($pdo, $ticketId, $registration);
+  save_ticket_active($pdo, $ticketId, $isActive);
   $pdo->commit();
 
   $updated = $pdo->prepare('SELECT * FROM tickets WHERE id = ? LIMIT 1');
@@ -4589,6 +4608,35 @@ if (preg_match('#^/events/(\\d+)/tickets/(\\d+)/delete$#', $path, $m) && $method
   $del = $pdo->prepare('DELETE FROM tickets WHERE id = ? AND event_id = ?');
   $del->execute([$ticketId, $eventId]);
   json_response(200, ['ok' => true]);
+}
+
+if (preg_match('#^/events/(\\d+)/tickets/(\\d+)/active$#', $path, $m) && $method === 'POST') {
+  $uid = require_organizer_user_id();
+  $eventId = (int)$m[1];
+  $ticketId = (int)$m[2];
+  $body = read_json_body();
+  if (!array_key_exists('isActive', $body)) {
+    json_response(400, ['error' => 'invalid_ticket_active', 'message' => 'Choose whether this ticket is on or off.']);
+  }
+
+  $pdo = db();
+  $owner = $pdo->prepare('SELECT organizer_user_id FROM events WHERE id = ? LIMIT 1');
+  $owner->execute([$eventId]);
+  $row = $owner->fetch();
+  if (!$row) json_response(404, ['error' => 'event_not_found']);
+  deny_unless_event_row_access($pdo, $row, $uid, 'editor');
+
+  $existing = $pdo->prepare('SELECT * FROM tickets WHERE id = ? AND event_id = ? LIMIT 1');
+  $existing->execute([$ticketId, $eventId]);
+  $ticket = $existing->fetch();
+  if (!$ticket) json_response(404, ['error' => 'ticket_not_found']);
+
+  require_ticket_active_column($pdo);
+  save_ticket_active($pdo, $ticketId, !empty($body['isActive']));
+
+  $updated = $pdo->prepare('SELECT * FROM tickets WHERE id = ? LIMIT 1');
+  $updated->execute([$ticketId]);
+  json_response(200, ['ticket' => ticket_to_api_shape($updated->fetch())]);
 }
 
 // ---- Private event access codes ----
@@ -6689,7 +6737,7 @@ if (preg_match('#^/events/(\\d+)/attendees$#', $path, $m) && $method === 'POST')
 
   $normalized = normalize_order_items_from_db($pdo, $eventId, [
     ['ticketId' => $ticketId, 'quantity' => 1],
-  ]);
+  ], true);
   $normalizedItems = $normalized['items'];
   $ticketPriceCents = (int)$normalized['totalCents'];
 
