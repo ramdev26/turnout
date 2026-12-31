@@ -77,6 +77,15 @@ describe('LandingLiteraryPage seats', () => {
   });
 });
 
+describe('LandingLiteraryPage footer', () => {
+  it('links Powered by Turnout to the Turnout home page', () => {
+    const html = render();
+    expect(html).toContain('Powered by Turnout');
+    expect(html).toContain('href="https://bigturnout.co/"');
+    expect(html).toMatch(/<a[^>]*href="https:\/\/bigturnout\.co\/"[^>]*>Powered by Turnout<\/a>/);
+  });
+});
+
 describe('LandingLiteraryPage wording', () => {
   it.each([true, false])('says passes, never tickets (on sale: %j)', (onSale) => {
     const text = render({ onSale }).replace(/<[^>]*>/g, ' ');

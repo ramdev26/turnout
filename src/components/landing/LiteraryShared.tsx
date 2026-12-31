@@ -90,7 +90,11 @@ export function LiteraryFooter({ event }: { event: Event }) {
     <footer className="literary-footer">
       <div className="literary-wrap literary-footer__inner">
         <p>© {new Date().getFullYear()} {event.organizerName || event.title}</p>
-        <p>Powered by Turnout</p>
+        <p>
+          <a href="https://bigturnout.co/" className="literary-powered-by">
+            Powered by Turnout
+          </a>
+        </p>
       </div>
     </footer>
   );

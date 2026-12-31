@@ -570,6 +570,12 @@
   filter: brightness(1.08);
 }
 
+.landing-powered-by,
+.landing-powered-by:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
 /* Event settings phone frame — force mobile layout regardless of desktop viewport */
 .event-settings-mobile-preview .landing-showcase-nav {
   display: none !important;
