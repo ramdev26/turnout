@@ -89,6 +89,7 @@ export const OrganizerOrderDetail: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [event, setEvent] = useState<Event | null>(null);
+  const [confirmMarkPaid, setConfirmMarkPaid] = useState(false);
 
   const load = async () => {
     if (!orderId) return;
@@ -137,6 +138,22 @@ export const OrganizerOrderDetail: React.FC = () => {
     }
   };
 
+  const markOrderPaid = async () => {
+    if (!orderId) return;
+    setActing(true);
+    setError(null);
+    try {
+      await api.post(`/api/orders/${orderId}/mark-paid`, {});
+      setFeedback('Order marked paid. Tickets issued and the ticket email sent.');
+      setConfirmMarkPaid(false);
+      await load();
+    } catch (e: unknown) {
+      setError(formatApiError(e, 'Could not mark this order as paid'));
+    } finally {
+      setActing(false);
+    }
+  };
+
   const confirmBankTransfer = async () => {
     if (!orderId) return;
     setActing(true);
@@ -171,6 +188,11 @@ export const OrganizerOrderDetail: React.FC = () => {
   const attendees = order?.attendees || [];
   const isPendingBank =
     order?.status === 'pending' && order?.paymentMethod === 'bank_transfer';
+  const canMarkPaid =
+    order?.status === 'pending' &&
+    order?.paymentMethod !== 'bank_transfer' &&
+    order?.approvalStatus !== 'pending' &&
+    order?.approvalStatus !== 'rejected';
 
   return (
     <OrganizerFlowShell
@@ -288,6 +310,54 @@ export const OrganizerOrderDetail: React.FC = () => {
                   >
                     Review registrations
                   </Link>
+                </div>
+              ) : null}
+
+              {canMarkPaid ? (
+                <div className="mt-5 rounded-2xl border p-4" style={cardMutedStyle}>
+                  <p className="font-semibold" style={{ color: ui.text }}>
+                    Payment still pending
+                  </p>
+                  <p className="mt-0.5 text-sm" style={{ color: ui.textMuted }}>
+                    If PayHere already shows this payment as successful, mark this one order paid.
+                    Tickets are issued and the same ticket email as a normal paid order is sent.
+                  </p>
+                  {confirmMarkPaid ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => void markOrderPaid()}
+                        className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold disabled:opacity-60"
+                        style={accentButtonStyleFor(ui)}
+                      >
+                        {acting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                        Confirm paid and send ticket email
+                      </button>
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => setConfirmMarkPaid(false)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold disabled:opacity-60"
+                        style={{ borderColor: ui.borderColor, color: ui.text }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={acting}
+                      onClick={() => {
+                        setError(null);
+                        setConfirmMarkPaid(true);
+                      }}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold disabled:opacity-60"
+                      style={accentButtonStyleFor(ui)}
+                    >
+                      Mark as paid
+                    </button>
+                  )}
                 </div>
               ) : null}
 
