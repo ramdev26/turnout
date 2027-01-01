@@ -287,7 +287,7 @@ function SpotlightTicketRow({
           <button type="button" disabled={soldOut || qty <= 0} onClick={() => onChange(qty - 1)} aria-label="Decrease">
             −
           </button>
-          <span>{qty}</span>
+          <span className={soldOut ? 'sold-out-qty' : undefined}>{qty}</span>
           <button
             type="button"
             disabled={soldOut || qty >= remaining}

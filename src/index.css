@@ -348,4 +348,9 @@ select optgroup {
   position: static;
 }
 
+.sold-out-qty {
+  color: #9ca3af !important;
+  opacity: 0.7;
+}
+
 

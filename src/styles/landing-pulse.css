@@ -982,6 +982,10 @@ a.pulse-eyebrow-link:hover {
   font-weight: 700;
 }
 
+.pulse-qty.is-soldout {
+  opacity: 0.7;
+}
+
 .pulse-prices-note {
   margin: 0.9rem 0 0;
   max-width: 42rem;

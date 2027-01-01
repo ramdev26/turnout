@@ -381,7 +381,7 @@ function ArenaNovaTicketCard({
         <button type="button" className="landing-arena-qty-btn" disabled={soldOut || qty <= 0} onClick={() => onChange(qty - 1)} aria-label="Decrease">
           −
         </button>
-        <span className="landing-arena-qty-value">{qty}</span>
+        <span className={`landing-arena-qty-value${soldOut ? ' sold-out-qty' : ''}`}>{qty}</span>
         <button type="button" className="landing-arena-qty-btn" disabled={soldOut || qty >= remaining} onClick={() => onChange(qty + 1)} aria-label="Increase">
           +
         </button>

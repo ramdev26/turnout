@@ -469,6 +469,20 @@
   appearance: textfield;
 }
 
+.literary-ticket.is-soldout .literary-qty button,
+.literary-ticket.is-soldout .literary-qty input,
+.literary-qty button:disabled,
+.literary-qty input:disabled {
+  color: #9aa3a4;
+  cursor: not-allowed;
+}
+
+.literary-ticket.is-soldout .literary-qty {
+  opacity: 0.55;
+  border-color: rgba(21, 41, 43, 0.08);
+  background: #f4f1ea;
+}
+
 .literary-qty input::-webkit-outer-spin-button,
 .literary-qty input::-webkit-inner-spin-button { appearance: none; }
 

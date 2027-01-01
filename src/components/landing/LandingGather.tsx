@@ -217,7 +217,7 @@ function GatherRegisterCard({
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="gt-qty-val">{qty}</span>
+                    <span className={`gt-qty-val${soldOut ? ' sold-out-qty' : ''}`}>{qty}</span>
                     <button
                       type="button"
                       className="gt-qty-btn"

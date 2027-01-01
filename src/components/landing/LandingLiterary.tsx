@@ -235,7 +235,7 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                         <button
                           type="button"
                           aria-label={`Decrease ${ticket.name}`}
-                          disabled={ticketSalesClosed || qty <= 0}
+                          disabled={ticketSalesClosed || soldOut || qty <= 0}
                           onClick={() => changeQty(qty - 1)}
                         >
                           −

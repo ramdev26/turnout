@@ -370,7 +370,7 @@ function ShowcaseTickets({
                 <QtyButton disabled={soldOut || qty <= 0} onClick={() => onTicketChange(ticket.id, qty - 1)}>
                   −
                 </QtyButton>
-                <span className="w-8 text-center text-lg font-bold tabular-nums" style={{ color: 'var(--landing-text)' }}>
+                <span className={`w-8 text-center text-lg font-bold tabular-nums${soldOut ? ' sold-out-qty' : ''}`} style={{ color: soldOut ? undefined : 'var(--landing-text)' }}>
                   {qty}
                 </span>
                 <QtyButton disabled={soldOut || qty >= remaining} onClick={() => onTicketChange(ticket.id, qty + 1)}>
