@@ -6,7 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { EventCheckoutForm } from '../src/components/landing/EventCheckoutForm';
 import type { Event } from '../src/types';
 
-function checkout(templateId: string, layout: 'page' | 'modal'): string {
+function checkout(
+  templateId: string,
+  layout: 'page' | 'modal',
+  tickets: Array<{ id: string; eventId: string; name: string; price: number; quantity: number; sold: number }> = [],
+  orderItems: Array<{ ticketId: string; name: string; price: number; quantity: number }> = [
+    { ticketId: '1', name: 'General Admission', price: 3750, quantity: 1 },
+  ],
+): string {
   const event = {
     id: '1',
     slug: 'event',
@@ -18,9 +25,9 @@ function checkout(templateId: string, layout: 'page' | 'modal'): string {
   } as unknown as Event;
   const form = createElement(EventCheckoutForm, {
     event,
-    tickets: [],
-    orderItems: [{ ticketId: '1', name: 'General Admission', price: 3750, quantity: 1 }],
-    totalAmount: 3750,
+    tickets,
+    orderItems,
+    totalAmount: orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
     layout,
     onClose: () => {},
   });
@@ -49,6 +56,31 @@ describe('Literary Evening checkout', () => {
     expect(html).toContain('Powered by Turnout');
     expect(html).toMatch(/<a[^>]*href="https:\/\/bigturnout\.co\/"[^>]*>Powered by Turnout<\/a>/);
   });
+
+  it.each(['template-14', 'template-2'] as const)(
+    'shows a sold out badge on %s checkout only for a listed tier with none left',
+    (templateId) => {
+      const html = checkout(
+        templateId,
+        'page',
+        [
+          { id: '40', eventId: '1', name: 'General Admission', price: 3750, quantity: 603, sold: 603 },
+          { id: '42', eventId: '1', name: 'Free Student Pass', price: 0, quantity: 41, sold: 1 },
+        ],
+        [
+          { ticketId: '40', name: 'General Admission', price: 3750, quantity: 1 },
+          { ticketId: '42', name: 'Free Student Pass', price: 0, quantity: 1 },
+        ],
+      );
+      const lines = [...html.matchAll(/<div class="checkout-order-line[\s\S]*?<\/div>/g)].map((match) => match[0]);
+      const general = lines.find((line) => line.includes('General Admission')) ?? '';
+      const student = lines.find((line) => line.includes('Free Student Pass')) ?? '';
+      expect(general).toContain('sold-out-badge');
+      expect(general).toContain('Sold out');
+      expect(student).not.toContain('sold-out-badge');
+      expect(student).not.toContain('Sold out');
+    },
+  );
 });
 
 it('has no gold left in the Literary Evening styles', () => {

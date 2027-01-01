@@ -21,11 +21,13 @@ import {
   pad2,
   resolveLandingOrganizerBrand,
   TicketApprovalNote,
+  isTicketSoldOut,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
 } from './LandingShared';
 import { EventPolicyLink } from './EventPolicyViewer';
+import { SoldOutBadge } from './SoldOutBadge';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketLineTotal } from '../../utils/ticketPricing';
 import { isOnlineEvent, resolveEventLocationLabel } from '../../utils/eventLocation';
@@ -321,7 +323,7 @@ function ShowcaseTickets({
     <div className="flex flex-col gap-3">
       {tickets.map((ticket) => {
         const remaining = ticketRemaining(ticket);
-        const soldOut = remaining <= 0;
+        const soldOut = isTicketSoldOut(ticket);
         const qty = selectedTickets[ticket.id] || 0;
         const selected = qty > 0;
         const { summary, perks } = ticketCopy(ticket);
@@ -345,12 +347,7 @@ function ShowcaseTickets({
                       {ticket.name}
                     </h3>
                     {soldOut ? (
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
-                        style={{ background: 'var(--landing-text)', color: 'var(--landing-surface)' }}
-                      >
-                        Sold out
-                      </span>
+                      <SoldOutBadge soldOut={soldOut} />
                     ) : remaining <= 12 ? (
                       <span
                         className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"

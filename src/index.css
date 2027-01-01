@@ -317,4 +317,35 @@ select optgroup {
   color: var(--landing-accent-text, var(--landing-accent-readable, var(--primary, #c0ff72)));
 }
 
+.sold-out-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #c81e1e;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  padding: 0.28rem 0.5rem;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.checkout-order-line {
+  position: relative;
+}
+
+.checkout-order-line__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.checkout-order-line .sold-out-badge {
+  position: static;
+}
+
 

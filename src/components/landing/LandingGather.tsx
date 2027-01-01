@@ -9,10 +9,12 @@ import {
   LandingTopBar,
   resolveLandingOrganizerBrand,
   TicketApprovalNote,
+  isTicketSoldOut,
   ticketRemaining,
   TicketPriceDisplay,
 } from './LandingShared';
 import { formatLKRWhole } from '../../utils/money';
+import { SoldOutBadge } from './SoldOutBadge';
 import { resolveEventCategory } from '../../themes/eventCategories';
 import {
   isLocationTba,
@@ -186,9 +188,10 @@ function GatherRegisterCard({
             {tickets.map((ticket) => {
               const remaining = ticketRemaining(ticket);
               const qty = selectedTickets[ticket.id] || 0;
-              const soldOut = remaining <= 0;
+              const soldOut = isTicketSoldOut(ticket);
               return (
-                <div key={ticket.id} className="gt-ticket">
+                <div key={ticket.id} className={`gt-ticket${soldOut ? ' is-soldout' : ''}`}>
+                  <SoldOutBadge soldOut={soldOut} />
                   <div className="gt-ticket-info">
                     <p className="gt-ticket-name">{ticket.name}</p>
                     <div className="gt-ticket-price">

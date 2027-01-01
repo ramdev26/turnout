@@ -393,10 +393,33 @@
   color: var(--literary-ink);
 }
 
+.literary-ticket {
+  position: relative;
+}
+
+.literary-ticket.is-soldout {
+  padding-top: 1.35rem;
+}
+
+.literary-ticket .sold-out-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
 .literary-ticket + .literary-ticket {
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--literary-line);
+}
+
+.literary-ticket.is-soldout + .literary-ticket,
+.literary-ticket + .literary-ticket.is-soldout {
+  padding-top: 1.55rem;
+}
+
+.literary-ticket + .literary-ticket .sold-out-badge {
+  top: 18px;
 }
 
 .literary-ticket__meta {

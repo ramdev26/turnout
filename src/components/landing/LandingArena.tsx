@@ -20,6 +20,7 @@ import {
   pad2,
   resolveLandingOrganizerBrand,
   TicketApprovalNote,
+  isTicketSoldOut,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
@@ -28,6 +29,7 @@ import { formatLKRWhole } from '../../utils/money';
 import { ticketLineTotal } from '../../utils/ticketPricing';
 import { resolveEventCategory } from '../../themes/eventCategories';
 import { resolveArenaCarouselSlides } from './arenaGallery';
+import { SoldOutBadge } from './SoldOutBadge';
 import { VenueMapEmbed } from './VenueMapEmbed';
 import {
   isLocationTba,
@@ -295,7 +297,7 @@ function ArenaTicketCard({
   onChange: (qty: number) => void;
 }) {
   const remaining = ticketRemaining(ticket);
-  const soldOut = remaining <= 0;
+  const soldOut = isTicketSoldOut(ticket);
   const Icon = ticketIcon(ticket);
   const desc = (ticket.description || 'Full event access').split('\n')[0]?.trim() || 'Full event access';
 
@@ -305,8 +307,9 @@ function ArenaTicketCard({
   };
 
   return (
-    <div className={`landing-arena-ticket${popular ? ' is-popular' : ''}`}>
+    <div className={`landing-arena-ticket${popular ? ' is-popular' : ''}${soldOut ? ' is-soldout' : ''}`}>
       {popular ? <span className="landing-arena-popular-badge">Most popular</span> : null}
+      <SoldOutBadge soldOut={soldOut} />
       <div className="landing-arena-ticket-top">
         <div className="landing-arena-ticket-icon">
           <Icon className="h-4 w-4" />

@@ -1,5 +1,9 @@
 /* Literary Evening checkout and confirmation. Palette comes from landing-literary.css. */
 
+.literary-checkout .checkout-order-line {
+  position: relative;
+}
+
 /* Shared checkout markup reads --landing-* tokens. Point them at this theme's fixed palette so
    colours and fonts saved on the event cannot leak in. */
 .literary-tokens {

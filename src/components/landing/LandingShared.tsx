@@ -17,6 +17,7 @@ import { formatEarlyBirdEndsLabel, ticketEffectivePrice, ticketHasEarlyBirdOffer
 import { resolveEventTheme } from '../../themes/eventThemes';
 import { useLandingDesign } from '../../themes/landingTokens';
 import { EventPolicyLink } from './EventPolicyViewer';
+import { SoldOutBadge } from './SoldOutBadge';
 import { isOnlineEvent, resolveEventLocationLabel } from '../../utils/eventLocation';
 
 /** Absolute URL for organizer logo (favicon + header). */
@@ -648,7 +649,7 @@ export function TicketsList({
     <div className="flex flex-col gap-3">
       {tickets.map((ticket) => {
         const remaining = ticketRemaining(ticket);
-        const soldOut = remaining <= 0;
+        const soldOut = isTicketSoldOut(ticket);
         const qty = selectedTickets[ticket.id] || 0;
         const selected = qty > 0;
 
@@ -671,12 +672,7 @@ export function TicketsList({
                       {ticket.name}
                     </h3>
                     {soldOut ? (
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
-                        style={{ background: 'var(--landing-text)', color: 'var(--landing-surface)' }}
-                      >
-                        Sold out
-                      </span>
+                      <SoldOutBadge soldOut={soldOut} />
                     ) : remaining <= 12 ? (
                       <span
                         className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"

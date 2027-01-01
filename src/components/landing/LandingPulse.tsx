@@ -7,7 +7,8 @@ import {
   shouldShowPulseHeaderLink,
   type LandingTemplateProps,
 } from '../../templates/templates';
-import { LandingFooter, LandingPageShell, TicketApprovalNote, ticketRemaining } from './LandingShared';
+import { LandingFooter, LandingPageShell, TicketApprovalNote, isTicketSoldOut, ticketRemaining } from './LandingShared';
+import { SoldOutBadge } from './SoldOutBadge';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import {
@@ -556,6 +557,7 @@ export function LandingPulsePage({
                   {visibleTickets.map((ticket, index) => {
                     const qty = selectedTickets[ticket.id] || 0;
                     const remaining = ticketRemaining(ticket);
+                    const soldOut = isTicketSoldOut(ticket);
                     const featured = isFeaturedTicket(ticket, index, visibleTickets.length);
                     const ticketEarlyActive = Boolean(ticket.earlyBird?.active);
                     const displayPrice = ticketEarlyActive
@@ -576,6 +578,7 @@ export function LandingPulsePage({
                           <div className="pulse-row-name-block">
                             <div className="pulse-row-heading">
                               <div className="pulse-row-name">{ticket.name}</div>
+                              <SoldOutBadge soldOut={soldOut} />
                               {featured ? <span className="pulse-best-value">Best value</span> : null}
                             </div>
                             {featured ? (

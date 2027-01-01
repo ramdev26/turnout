@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import type { Event, Ticket as EventTicket } from '../../types';
 import type { LandingTemplateProps } from '../../templates/templates';
-import { TicketApprovalNote, ticketRemaining } from './LandingShared';
+import { TicketApprovalNote, isTicketSoldOut, ticketRemaining } from './LandingShared';
+import { SoldOutBadge } from './SoldOutBadge';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import { resolveEventLocationLabel } from '../../utils/eventLocation';
 import { safeStudentFormUrl } from '../../utils/studentForm';
@@ -217,14 +218,15 @@ export const LandingLiteraryPage: React.FC<LandingTemplateProps> = ({
                 tickets.map((ticket) => {
                   const remaining = ticketRemaining(ticket);
                   const qty = selectedTickets[ticket.id] || 0;
-                  const soldOut = remaining <= 0;
+                  const soldOut = isTicketSoldOut(ticket);
                   const changeQty = (next: number) => {
                     const refused = next > remaining;
                     setRefusedTicketId(refused ? ticket.id : null);
                     if (!refused) onTicketChange(ticket.id, next);
                   };
                   return (
-                    <div className="literary-ticket" key={ticket.id}>
+                    <div className={`literary-ticket${soldOut ? ' is-soldout' : ''}`} key={ticket.id}>
+                      <SoldOutBadge soldOut={soldOut} />
                       <div className="literary-ticket__meta">
                         <strong>{ticket.name}</strong>
                         <span>{formatRs(ticketEffectivePrice(ticket))}</span>
