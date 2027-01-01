@@ -20,10 +20,12 @@ import {
   pad2,
   resolveLandingOrganizerBrand,
   TicketApprovalNote,
+  isTicketSoldOut,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
 } from './LandingShared';
+import { SoldOutBadge } from './SoldOutBadge';
 import { formatLKRWhole } from '../../utils/money';
 import {
   activeBulkOffers,
@@ -301,7 +303,7 @@ function ArenaNovaTicketCard({
   onChange: (qty: number) => void;
 }) {
   const remaining = ticketRemaining(ticket);
-  const soldOut = remaining <= 0;
+  const soldOut = isTicketSoldOut(ticket);
   const Icon = ticketIcon(ticket);
   const desc = (ticket.description || 'Full event access').split('\n')[0]?.trim() || 'Full event access';
   const bulkOffers = useMemo(() => activeBulkOffers(ticket), [ticket.bulkOffers]);
@@ -318,8 +320,9 @@ function ArenaNovaTicketCard({
   };
 
   return (
-    <div className={`landing-arena-ticket${popular ? ' is-popular' : ''}${bulkOffers.length ? ' has-bulk' : ''}`}>
+    <div className={`landing-arena-ticket${popular ? ' is-popular' : ''}${bulkOffers.length ? ' has-bulk' : ''}${soldOut ? ' is-soldout' : ''}`}>
       {popular ? <span className="landing-arena-popular-badge">Most popular</span> : null}
+      <SoldOutBadge soldOut={soldOut} />
       <div className="landing-arena-ticket-top">
         <div className="landing-arena-ticket-icon">
           <Icon className="h-4 w-4" />
@@ -378,7 +381,7 @@ function ArenaNovaTicketCard({
         <button type="button" className="landing-arena-qty-btn" disabled={soldOut || qty <= 0} onClick={() => onChange(qty - 1)} aria-label="Decrease">
           −
         </button>
-        <span className="landing-arena-qty-value">{qty}</span>
+        <span className={`landing-arena-qty-value${soldOut ? ' sold-out-qty' : ''}`}>{qty}</span>
         <button type="button" className="landing-arena-qty-btn" disabled={soldOut || qty >= remaining} onClick={() => onChange(qty + 1)} aria-label="Increase">
           +
         </button>

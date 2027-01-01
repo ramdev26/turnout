@@ -60,14 +60,46 @@ describe('LandingLiteraryPage seats', () => {
       }
       expect(html).not.toMatch(/\bleft\b|remaining|Unlimited|\bmax=|Sold out/i);
       expect(html).toContain('aria-label="Increase General Admission">');
+      expect(html).not.toContain('sold-out-badge');
     }
   );
 
   it('still says when a pass is sold out and blocks choosing it', () => {
     const html = render({ quantity: 613, sold: 613 });
+    expect(html).toContain('sold-out-badge');
+    expect(html).toContain('>Sold out</span>');
     expect(html).toContain('>Sold out</p>');
     expect(html).toContain('aria-label="Increase General Admission" disabled=""');
+    expect(html).toContain('aria-label="Decrease General Admission" disabled=""');
+    expect(html).toContain('disabled="" aria-label="Quantity for General Admission"');
     expect(html).not.toContain('613');
+  });
+
+  it('keeps quantity controls working on a tier that still has passes', () => {
+    const html = render({ quantity: 613, sold: 612 });
+    expect(html).toContain('aria-label="Increase General Admission">');
+    expect(html).toContain('aria-label="Quantity for General Admission"');
+    expect(html).not.toContain('disabled="" aria-label="Quantity for General Admission"');
+    expect(html).not.toContain('sold-out-badge');
+  });
+
+  it('shows the sold out badge only on the tier with no passes left', () => {
+    const html = renderPasses([
+      { id: '40', eventId: '25', name: 'General Admission', price: 3750, quantity: 603, sold: 603 },
+      { id: '42', eventId: '25', name: 'Free Student Pass', price: 0, quantity: 41, sold: 1, requiresApproval: true },
+    ]);
+    const general = html.slice(html.indexOf('literary-ticket is-soldout'), html.indexOf('Free Student Pass'));
+    const student = html.slice(html.indexOf('Free Student Pass'));
+    expect(general).toContain('sold-out-badge');
+    expect(general).toContain('Sold out');
+    expect(general).toContain('aria-label="Decrease General Admission" disabled=""');
+    expect(general).toContain('disabled="" aria-label="Quantity for General Admission"');
+    expect(student).not.toContain('sold-out-badge');
+    expect(student).not.toContain('Sold out');
+    expect(student).toContain('aria-label="Increase Free Student Pass">');
+    expect(student).not.toContain('disabled="" aria-label="Quantity for Free Student Pass"');
+    expect(html).not.toContain('603');
+    expect(html).not.toContain('41');
   });
 
   it('stops at the last pass without saying how many there were', () => {

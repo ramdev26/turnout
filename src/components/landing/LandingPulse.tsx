@@ -7,7 +7,8 @@ import {
   shouldShowPulseHeaderLink,
   type LandingTemplateProps,
 } from '../../templates/templates';
-import { LandingFooter, LandingPageShell, TicketApprovalNote, ticketRemaining } from './LandingShared';
+import { LandingFooter, LandingPageShell, TicketApprovalNote, isTicketSoldOut, ticketRemaining } from './LandingShared';
+import { SoldOutBadge } from './SoldOutBadge';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import {
@@ -272,22 +273,24 @@ function isFeaturedTicket(ticket: EventTicket, index: number, total: number): bo
 function PulseQty({
   qty,
   max,
+  disabled = false,
   onChange,
 }: {
   qty: number;
   max: number;
+  disabled?: boolean;
   onChange: (next: number) => void;
 }) {
   return (
-    <div className="pulse-qty" onClick={(e) => e.stopPropagation()}>
-      <button type="button" aria-label="Decrease" disabled={qty <= 0} onClick={() => onChange(Math.max(0, qty - 1))}>
+    <div className={`pulse-qty${disabled ? ' is-soldout' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <button type="button" aria-label="Decrease" disabled={disabled || qty <= 0} onClick={() => onChange(Math.max(0, qty - 1))}>
         −
       </button>
-      <span>{qty}</span>
+      <span className={disabled ? 'sold-out-qty' : undefined}>{qty}</span>
       <button
         type="button"
         aria-label="Increase"
-        disabled={qty >= max}
+        disabled={disabled || qty >= max}
         onClick={() => onChange(Math.min(max, qty + 1))}
       >
         +
@@ -556,6 +559,7 @@ export function LandingPulsePage({
                   {visibleTickets.map((ticket, index) => {
                     const qty = selectedTickets[ticket.id] || 0;
                     const remaining = ticketRemaining(ticket);
+                    const soldOut = isTicketSoldOut(ticket);
                     const featured = isFeaturedTicket(ticket, index, visibleTickets.length);
                     const ticketEarlyActive = Boolean(ticket.earlyBird?.active);
                     const displayPrice = ticketEarlyActive
@@ -576,6 +580,7 @@ export function LandingPulsePage({
                           <div className="pulse-row-name-block">
                             <div className="pulse-row-heading">
                               <div className="pulse-row-name">{ticket.name}</div>
+                              <SoldOutBadge soldOut={soldOut} />
                               {featured ? <span className="pulse-best-value">Best value</span> : null}
                             </div>
                             {featured ? (
@@ -593,15 +598,12 @@ export function LandingPulsePage({
                           <span className="pulse-price">{money(displayPrice)}</span>
                         </td>
                         <td data-label="Select">
-                          {remaining > 0 ? (
-                            <PulseQty
-                              qty={qty}
-                              max={remaining}
-                              onChange={(next) => onTicketChange(ticket.id, next)}
-                            />
-                          ) : (
-                            <span className="pulse-schedule-time">—</span>
-                          )}
+                          <PulseQty
+                            qty={qty}
+                            max={remaining}
+                            disabled={soldOut}
+                            onChange={(next) => onTicketChange(ticket.id, next)}
+                          />
                         </td>
                       </tr>
                     );

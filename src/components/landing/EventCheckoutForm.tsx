@@ -25,6 +25,8 @@ import { ticketWording } from '../../utils/ticketWording';
 import { getTrackedLinkCode } from '../../lib/trackedLinkStorage';
 import { EventPolicyViewerModal } from './EventPolicyViewer';
 import { LiteraryCheckoutHeader } from './LiteraryCheckoutChrome';
+import { SoldOutBadge } from './SoldOutBadge';
+import { isTicketSoldOut } from './LandingShared';
 import { LiteraryFooter, LiteraryTitle } from './LiteraryShared';
 import { isLiteraryTemplate, rememberLiteraryOrder } from '../../utils/literaryTheme';
 import { useEmailDeliverability } from '../../hooks/useEmailDeliverability';
@@ -205,6 +207,7 @@ export const EventCheckoutForm: React.FC<Props> = ({
   const orderLines = useMemo(
     () =>
       orderItems.map((it) => ({
+        ticketId: it.ticketId,
         name: it.name,
         qty: it.quantity,
         total: it.lineTotal ?? it.price * it.quantity,
@@ -662,16 +665,21 @@ export const EventCheckoutForm: React.FC<Props> = ({
           {say(`Ticket limit · ${limitsNote}`)}
         </p>
       ) : null}
-      {orderLines.map((line) => (
-        <div key={`${line.name}-${line.qty}`} className="flex justify-between py-1 text-sm" style={{ color: 'var(--landing-text-muted)' }}>
-          <span>
+      {orderLines.map((line) => {
+        const listedTicket = tickets.find((ticket) => ticket.id === line.ticketId);
+        const soldOut = listedTicket ? isTicketSoldOut(listedTicket) : false;
+        return (
+        <div key={`${line.ticketId}-${line.qty}`} className="checkout-order-line flex justify-between py-1 text-sm" style={{ color: 'var(--landing-text-muted)' }}>
+          <span className="checkout-order-line__name">
             {line.name} × {line.qty}
+            <SoldOutBadge soldOut={soldOut} />
           </span>
           <span className="font-semibold" style={{ color: 'var(--landing-text)' }}>
             {line.total <= 0 ? 'Free' : formatLKRWhole(line.total)}
           </span>
         </div>
-      ))}
+        );
+      })}
 
       {totalAmount > 0 ? (
         <div className="mt-3 space-y-2 border-t pt-3" style={{ borderColor: 'var(--landing-border)' }}>

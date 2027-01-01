@@ -21,11 +21,13 @@ import {
   pad2,
   resolveLandingOrganizerBrand,
   TicketApprovalNote,
+  isTicketSoldOut,
   ticketRemaining,
   TicketPriceDisplay,
   useCountdown,
 } from './LandingShared';
 import { VenueMapEmbed } from './VenueMapEmbed';
+import { SoldOutBadge } from './SoldOutBadge';
 import { formatLKRWhole } from '../../utils/money';
 import { ticketEffectivePrice } from '../../utils/ticketPricing';
 import { resolveEventCategory } from '../../themes/eventCategories';
@@ -260,7 +262,7 @@ function SpotlightTicketRow({
   onChange: (qty: number) => void;
 }) {
   const remaining = ticketRemaining(ticket);
-  const soldOut = remaining <= 0;
+  const soldOut = isTicketSoldOut(ticket);
   const desc = (ticket.description || 'Full event access').split('\n')[0]?.trim() || 'Full event access';
 
   return (
@@ -272,7 +274,7 @@ function SpotlightTicketRow({
         <div className="sp-ticket-copy">
           <div className="sp-ticket-title-row">
             <h3 className="sp-ticket-name">{ticket.name}</h3>
-            {soldOut ? <span className="sp-badge-sold">Sold out</span> : null}
+            <SoldOutBadge soldOut={soldOut} />
             {!soldOut && remaining <= 12 ? <span className="sp-badge-low">{remaining} left</span> : null}
           </div>
           <p className="sp-ticket-desc">{desc}</p>
@@ -285,7 +287,7 @@ function SpotlightTicketRow({
           <button type="button" disabled={soldOut || qty <= 0} onClick={() => onChange(qty - 1)} aria-label="Decrease">
             −
           </button>
-          <span>{qty}</span>
+          <span className={soldOut ? 'sold-out-qty' : undefined}>{qty}</span>
           <button
             type="button"
             disabled={soldOut || qty >= remaining}
