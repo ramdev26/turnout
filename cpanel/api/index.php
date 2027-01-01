@@ -5668,6 +5668,93 @@ if (preg_match('#^/orders/(\\d+)/confirm-bank-transfer$#', $path, $m) && $method
   json_response(200, ['ok' => true, 'orderId' => (string)$orderId, 'status' => 'paid']);
 }
 
+if (preg_match('#^/orders/(\\d+)/mark-paid$#', $path, $m) && $method === 'POST') {
+  $orderId = (int)$m[1];
+  $uid = require_organizer_user_id();
+  $pdo = db();
+  ensure_order_bank_transfer_columns($pdo);
+  ensure_payhere_tables($pdo);
+
+  $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1');
+  $stmt->execute([$orderId]);
+  $row = $stmt->fetch();
+  if (!$row) json_response(404, ['error' => 'order_not_found']);
+
+  $ev = load_event_row_or_404($pdo, (int)$row['event_id']);
+  deny_unless_event_row_access($pdo, $ev, $uid, 'editor');
+
+  if ((string)$row['status'] !== 'pending') {
+    json_response(400, [
+      'error' => 'order_not_pending',
+      'message' => 'Only a pending order can be marked paid.',
+    ]);
+  }
+
+  $approval = order_approval_status($row);
+  if ($approval !== null && $approval !== 'approved') {
+    json_response(400, [
+      'error' => 'order_needs_approval',
+      'message' => 'Approve this registration before marking it paid.',
+    ]);
+  }
+
+  $paymentMethod = trim((string)($row['payment_method'] ?? ''));
+  if ($paymentMethod === 'bank_transfer') {
+    json_response(400, [
+      'error' => 'not_payhere_order',
+      'message' => 'Confirm a bank transfer from the bank transfer review on this order.',
+    ]);
+  }
+
+  $pdo->beginTransaction();
+  try {
+    $curStmt = $pdo->prepare('SELECT status FROM orders WHERE id = ? LIMIT 1');
+    $curStmt->execute([$orderId]);
+    $cur = $curStmt->fetch();
+    if (!$cur || (string)$cur['status'] !== 'pending') {
+      $pdo->rollBack();
+      json_response(400, [
+        'error' => 'order_not_pending',
+        'message' => 'Only a pending order can be marked paid.',
+      ]);
+    }
+
+    payhere_fulfill_paid_order($pdo, $orderId, 'organizer_mark_paid:' . $orderId, null);
+
+    $paidStmt = $pdo->prepare('SELECT status FROM orders WHERE id = ? LIMIT 1');
+    $paidStmt->execute([$orderId]);
+    $paidRow = $paidStmt->fetch();
+    if (!$paidRow || (string)$paidRow['status'] !== 'paid') {
+      throw new Exception('mark_paid_incomplete');
+    }
+
+    $user = load_user_profile($uid);
+    write_log(
+      $pdo,
+      $uid,
+      (string)($user['role'] ?? 'organizer'),
+      'order.marked_paid',
+      'order',
+      (string)$orderId,
+      [
+        'previousStatus' => 'pending',
+        'paymentMethod' => $paymentMethod !== '' ? $paymentMethod : null,
+      ]
+    );
+    $pdo->commit();
+  } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+      $pdo->rollBack();
+    }
+    json_response(400, [
+      'error' => 'mark_paid_failed',
+      'message' => 'Could not mark this order as paid.',
+    ]);
+  }
+
+  json_response(200, ['ok' => true, 'orderId' => (string)$orderId, 'status' => 'paid']);
+}
+
 if (preg_match('#^/orders/(\\d+)/reject-bank-transfer$#', $path, $m) && $method === 'POST') {
   $orderId = (int)$m[1];
   $uid = require_organizer_user_id();
